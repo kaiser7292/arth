@@ -115,7 +115,7 @@
 
 **Where:** `app/insights/index.tsx` (renders `components/home/pages/InsightsPage.tsx`), `app/budget/vs-actual.tsx` (Budget vs actual, opened from the Budget tab), `app/insights/cash-flow.tsx` (money in and out over any period, from `services/cash-flow.ts`), `app/insights/compare.tsx`, `app/insights/forecast.tsx`, `app/insights/where-it-goes.tsx` (tabs `components/insights/MerchantsTab.tsx` and `RegularsTab.tsx`, bills from `services/regulars.ts`), `app/insights/insight-detail.tsx`, `app/insights/filtered.tsx`
 
-**Technical:** `services/insight-engine.ts` (generates the insight cards), `services/comparison-insights.ts`, `services/spending-insights.ts`, `services/financial-cockpit.ts`, `services/analytics/*` (classifier, pattern-learner, data-layer, lifecycle — the newer analytics engine that insight-engine and forecasting both draw from).
+**Technical:** `services/insight-engine.ts` (generates the insight cards), `services/comparison-insights.ts`, `services/spending-insights.ts`, `services/financial-cockpit.ts`, `services/analytics/*` (classifier, pattern-learner, lifecycle — the newer analytics engine that insight-engine and forecasting both draw from).
 
 ---
 

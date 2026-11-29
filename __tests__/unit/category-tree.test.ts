@@ -1,4 +1,4 @@
-import { buildCategoryTree, categoryPath, parentProblem, rollupCategoryId } from "../../utils/category-tree";
+import { buildCategoryTree, categoryPath, parentProblem } from "../../utils/category-tree";
 
 const cats = [
   { id: "food", name: "Food", parent_id: null },
@@ -20,11 +20,6 @@ describe("category tree (sub-categories, migration 095)", () => {
     expect(categoryPath(byId.get("groc")!, byId)).toBe("Food › Groceries");
     expect(categoryPath(byId.get("bills")!, byId)).toBe("Bills");
     expect(categoryPath(byId.get("orphan")!, byId)).toBe("Orphan");
-  });
-
-  it("rolls a sub-category up to its parent for budgets", () => {
-    expect(rollupCategoryId(byId.get("groc")!, byId)).toBe("food");
-    expect(rollupCategoryId(byId.get("bills")!, byId)).toBe("bills");
   });
 
   it("allows one level only", () => {

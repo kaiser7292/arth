@@ -57,22 +57,6 @@ describe("#1 Pension account creation flow", () => {
     expect(createManualAccount).toBeDefined();
   });
 
-  it("getPensionSummary includes newly created pension account", async () => {
-    const { getPensionSummary } = require("../../services/financial-account");
-    
-    mockRows["SELECT * FROM financial_accounts WHERE user_id = ? AND account_type = 'pension' AND is_active = 1 AND closed_at IS NULL"] = [
-      {
-        id: "acc-1",
-        last_known_balance: 50000,
-        last_balance_date: "2026-04-15",
-      },
-    ];
-
-    const summary = await getPensionSummary("u-1");
-
-    expect(summary.totalBalance).toBe(50000);
-    expect(summary.accountCount).toBe(1);
-  });
 });
 
 // ────────────────────────────────────────────────────────────────────────
@@ -102,10 +86,6 @@ describe("#3 Pension account balance ledger", () => {
 // ────────────────────────────────────────────────────────────────────────
 
 describe("#4 Fund balance for pension accounts", () => {
-  it("updateFundBalance function exists", async () => {
-    const { updateFundBalance } = require("../../services/financial-account");
-    expect(updateFundBalance).toBeDefined();
-  });
 
   it("getCurrentFundBalance function exists", async () => {
     const { getCurrentFundBalance } = require("../../services/financial-account");

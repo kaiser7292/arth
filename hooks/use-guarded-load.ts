@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { noteLoadFailed } from "@/services/refresh-stamp";
 import { logger } from "@/utils/logger";
 
 /**
@@ -13,6 +14,7 @@ export function useGuardedLoad(load: () => Promise<unknown> | unknown) {
       setFailed(false);
     } catch (e) {
       logger.warn("Screen load failed:", e);
+      noteLoadFailed();
       setFailed(true);
     }
   }, [load]);

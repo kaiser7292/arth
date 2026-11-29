@@ -271,6 +271,53 @@ export function analyzeMerchants(
   return results.sort((a, b) => b.totalSpent - a.totalSpent).slice(0, limit);
 }
 
+/** One stored merchant name's spending, added up by the database (getMerchantAnalytics). */
+export interface MerchantGroup {
+  merchant_name: string | null;
+  total: number;
+  count: number;
+  last_date: string;
+  /** The category of its latest transaction. */
+  last_category_id: string | null;
+}
+
+/**
+ * analyzeMerchants for spending the database has already added up per stored merchant name:
+ * names that differ only in case or spaces are merged the same way, so the answer is the same
+ * without handing every transaction over. Groups come latest first, like analyzeMerchants' rows.
+ */
+export function mergeMerchantGroups(groups: MerchantGroup[], limit: number = 10): MerchantInsight[] {
+  const merchantMap = new Map<string, { total: number; count: number; lastDate: string; categoryId: string | null }>();
+  const latestFirst = [...groups].sort((a, b) => (a.last_date < b.last_date ? 1 : a.last_date > b.last_date ? -1 : 0));
+  for (const g of latestFirst) {
+    const merchant = g.merchant_name ? g.merchant_name.trim().toLowerCase() : "unknown";
+    if (!merchant) continue;
+    const existing = merchantMap.get(merchant);
+    if (existing) {
+      existing.total += g.total;
+      existing.count += g.count;
+      if (g.last_date > existing.lastDate) {
+        existing.lastDate = g.last_date;
+        existing.categoryId = g.last_category_id;
+      }
+    } else {
+      merchantMap.set(merchant, { total: g.total, count: g.count, lastDate: g.last_date, categoryId: g.last_category_id });
+    }
+  }
+  const results: MerchantInsight[] = [];
+  for (const [merchant, data] of merchantMap) {
+    results.push({
+      merchant,
+      totalSpent: round2(data.total),
+      transactionCount: data.count,
+      avgAmount: round2(data.total / data.count),
+      lastDate: data.lastDate,
+      categoryId: data.categoryId,
+    });
+  }
+  return results.sort((a, b) => b.totalSpent - a.totalSpent).slice(0, limit);
+}
+
 /**
  * Simple merchant name normalization.
  * Strips common suffixes (repeatedly), lowercases, trims whitespace.

@@ -176,15 +176,6 @@ export async function countMerchantRulesForCategory(categoryName: string): Promi
   return row?.n ?? 0;
 }
 
-/** Move every rule from one category to another (used when hiding or deleting a category). */
-export async function moveMerchantRules(fromCategory: string, toCategory: string): Promise<number> {
-  const db = getDatabase();
-  const n = await countMerchantRulesForCategory(fromCategory);
-  await db.runAsync("UPDATE merchant_mappings SET category_name = ? WHERE category_name = ?;", toCategory, fromCategory);
-  bumpDataVersion();
-  return n;
-}
-
 export async function listLearnedMerchants(userId: string = DEFAULT_USER_ID): Promise<LearnedMerchant[]> {
   const rows = await getDatabase().getAllAsync<{
     id: string; merchant_keyword: string; category_id: string; name: string | null; correction_count: number;

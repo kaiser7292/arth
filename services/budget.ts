@@ -2,7 +2,6 @@ import { getDatabase } from "@/database";
 import { rolledUpCategorySql } from "@/services/category-rollup";
 import { generateUUID } from "@/utils/uuid";
 import { bumpDataVersion } from "@/services/settings";
-import { logger } from "@/utils/logger";
 import { cachedByVersion } from "@/services/version-cache";
 
 export interface Budget {
@@ -14,32 +13,12 @@ export interface Budget {
   notes: string | null;
 }
 
-export interface BudgetBreakdown {
-  id: string;
-  budget_id: string;
-  line_item: string;
-  formula: string | null;
-  amount: number;
-}
-
 export interface CreateBudgetInput {
   user_id: string;
   category_id: string;
   month: string;
   amount: number;
   notes?: string;
-}
-
-export interface UpdateBudgetInput {
-  amount?: number;
-  notes?: string | null;
-}
-
-export interface CreateBreakdownInput {
-  budget_id: string;
-  line_item: string;
-  formula?: string;
-  amount: number;
 }
 
 /**
@@ -103,17 +82,6 @@ export async function getBudget(
 }
 
 /**
- * Get a budget by ID.
- */
-export async function getBudgetById(id: string): Promise<Budget | null> {
-  const db = getDatabase();
-  return db.getFirstAsync<Budget>(
-    "SELECT * FROM budgets WHERE id = ?;",
-    id,
-  );
-}
-
-/**
  * Create or update a budget for a category/month.
  * Uses UPSERT (INSERT OR REPLACE) via unique constraint.
  * Returns the budget ID.
@@ -141,91 +109,6 @@ export async function upsertBudget(input: CreateBudgetInput): Promise<string> {
   bumpDataVersion();
   return id;
 }
-
-/**
- * Update a budget by ID.
- */
-export async function updateBudget(
-  id: string,
-  input: UpdateBudgetInput,
-): Promise<void> {
-  const db = getDatabase();
-  const fields: string[] = [];
-  const values: (string | number | null)[] = [];
-
-  if (input.amount !== undefined) {
-    fields.push("amount = ?");
-    values.push(input.amount);
-  }
-  if (input.notes !== undefined) {
-    fields.push("notes = ?");
-    values.push(input.notes);
-  }
-
-  if (fields.length === 0) return;
-
-  values.push(id);
-  await db.runAsync(
-    `UPDATE budgets SET ${fields.join(", ")} WHERE id = ?;`,
-    ...values,
-  );
-  bumpDataVersion();
-}
-
-/**
- * Delete a budget and its breakdowns.
- */
-export async function deleteBudget(id: string): Promise<void> {
-  const db = getDatabase();
-  if (__DEV__) {
-    const fk = await db.getFirstAsync<{ foreign_keys: number }>("PRAGMA foreign_keys;");
-    if (!fk?.foreign_keys) logger.warn("foreign_keys PRAGMA is OFF — cascading deletes may leave orphaned rows");
-  }
-  await db.withTransactionAsync(async () => {
-    await db.runAsync("DELETE FROM budget_breakdowns WHERE budget_id = ?;", id);
-    await db.runAsync("DELETE FROM budgets WHERE id = ?;", id);
-  });
-  bumpDataVersion();
-}
-
-/**
- * Get breakdowns for a budget.
- */
-export async function getBreakdowns(budgetId: string): Promise<BudgetBreakdown[]> {
-  const db = getDatabase();
-  return db.getAllAsync<BudgetBreakdown>(
-    "SELECT * FROM budget_breakdowns WHERE budget_id = ? ORDER BY rowid;",
-    budgetId,
-  );
-}
-
-/**
- * Add a breakdown line to a budget.
- */
-export async function addBreakdown(input: CreateBreakdownInput): Promise<string> {
-  const db = getDatabase();
-  const id = generateUUID();
-  await db.runAsync(
-    "INSERT INTO budget_breakdowns (id, budget_id, line_item, formula, amount) VALUES (?, ?, ?, ?, ?);",
-    id,
-    input.budget_id,
-    input.line_item,
-    input.formula ?? null,
-    input.amount,
-  );
-  bumpDataVersion();
-  return id;
-}
-
-/**
- * Delete a breakdown line.
- */
-export async function deleteBreakdown(id: string): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync("DELETE FROM budget_breakdowns WHERE id = ?;", id);
-  bumpDataVersion();
-}
-
 
 /**
  * Get the current month as YYYY-MM.

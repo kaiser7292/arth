@@ -1,3 +1,4 @@
+import { resetLocaleCache } from "@/services/locale-preferences";
 import { duplicateDismissalsStorage, minBalanceAcksStorage, settingsStorage } from "@/services/storage";
 
 /**
@@ -269,5 +270,8 @@ export function importSettings(values: SettingValue[] | undefined | null): numbe
     store.set(v.key, v.value);
     restored++;
   }
+  // Amounts and dates read the currency, grouping and date format from a cache: drop it so the
+  // restored ones show at once, not only after Arth is closed and opened again.
+  resetLocaleCache();
   return restored;
 }

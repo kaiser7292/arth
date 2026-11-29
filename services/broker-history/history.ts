@@ -80,8 +80,6 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const emptyQuarters = () => ({ 1: 0, 2: 0, 3: 0, 4: 0 });
 const fyRange = (fy: number) => ({ from: `${fy}-04-01`, to: `${fy + 1}-03-31` });
 
-export const CAPITAL_GAIN_CATEGORIES: GainCategory[] = ["short_term", "long_term", "crypto"];
-
 export const GAINS_BASIS: Partial<Record<HistoryBroker, string>> = {
   kite: "Zerodha's figures are before charges.",
   angel: "Angel One's figures are after charges, but before STT.",

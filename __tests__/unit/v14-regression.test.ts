@@ -1,7 +1,5 @@
 /**
  * v14.0.0 regression coverage for the six stability fixes:
- *   #2 Milestone Planned YoY — getTotalPlannedMilestonesForFY computes from
- *      active + completed milestones that overlap the FY.
  *   #3 Decimal precision — round2 is applied at every amount write boundary.
  *   #5 CC repayment ±0.5% matcher (findMatchingRepaymentForecast) +
  *      approveCcRepaymentCredit wires through markRepaymentAsPaid.

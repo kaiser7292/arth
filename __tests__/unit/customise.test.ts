@@ -14,7 +14,6 @@ import {
   getHomeCardOrder,
   getHomeCardBlocks,
   homeCardHeadings,
-  isDefaultHomeCardOrder,
   isHomeCardVisible,
   moveHomeCard,
   moveHomeBlock,
@@ -123,13 +122,12 @@ describe("titles on Home cards", () => {
 describe("the order of Home cards", () => {
   it("starts as Home has always been", () => {
     expect(getHomeCardOrder()).toEqual(HOME_CARD_DEFAULT_ORDER);
-    expect(isDefaultHomeCardOrder()).toBe(true);
   });
 
   it("moves one place at a time and stops at the ends", () => {
     moveHomeCard("my_month", -1);
     expect(getHomeCardOrder().slice(0, 2)).toEqual(["my_month", "check_ins"]);
-    expect(isDefaultHomeCardOrder()).toBe(false);
+    expect(getHomeCardOrder()).not.toEqual(HOME_CARD_DEFAULT_ORDER);
     moveHomeCard("my_month", -1);
     expect(getHomeCardOrder()[0]).toBe("my_month");
     const last = HOME_CARD_DEFAULT_ORDER[HOME_CARD_DEFAULT_ORDER.length - 1];

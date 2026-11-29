@@ -62,7 +62,6 @@ All business logic lives in `services/`. UI components call services; services c
 | `analytics/classifier.ts` | Spending classification engine |
 | `analytics/pattern-learner.ts` | Recurring pattern detection |
 | `analytics/forecast-engine-v2.ts` | Advanced forecasting (current) |
-| `analytics/data-layer.ts` | Shared query layer feeding pure analytics functions (expenses, budgets, categories, recurring, yearly plan) |
 | `analytics/lifecycle.ts` | Orchestrates classification seeding + pattern detection on app lifecycle events |
 | `analytics/seed-classifications.ts` | Seeds spend classifications from detected recurring transactions |
 | `forecast-engine.ts` | Legacy (v1) month/year-end forecast engine — superseded by `analytics/forecast-engine-v2.ts` for new code |

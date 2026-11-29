@@ -45,19 +45,6 @@ export async function getLinkForExpense(
   );
 }
 
-export async function getLinksForBucket(
-  bucketId: string,
-): Promise<ExpenseInvestmentLink[]> {
-  const db = getDatabase();
-  return db.getAllAsync<ExpenseInvestmentLink>(
-    `SELECT l.* FROM expense_investment_links l
-     JOIN expenses e ON e.id = l.expense_id
-     WHERE l.investment_bucket_id = ? AND e.deleted_at IS NULL
-     ORDER BY e.date DESC;`,
-    bucketId,
-  );
-}
-
 export async function getLinksForBucketEnriched(
   bucketId: string,
 ): Promise<Array<{
@@ -104,37 +91,6 @@ export async function getLinksForBucketEnriched(
     expense_description: r.expense_description,
     expense_amount: r.expense_amount,
   }));
-}
-
-/**
- * Linked expense IDs for a given month (for budget "Tracked via Buckets" strip).
- * Returns Set of expense IDs to exclude from category totals.
- */
-export async function getLinkedExpenseIdsForMonth(
-  userId: string,
-  yyyymm: string,
-): Promise<Set<string>> {
-  const db = getDatabase();
-  const rows = await db.getAllAsync<{ expense_id: string }>(
-    `SELECT l.expense_id FROM expense_investment_links l
-     JOIN expenses e ON e.id = l.expense_id
-     WHERE e.user_id = ? AND substr(e.date, 1, 7) = ? AND e.deleted_at IS NULL;`,
-    userId,
-    yyyymm,
-  );
-  return new Set(rows.map((r) => r.expense_id));
-}
-
-/** All linked expense IDs, for exclusion in insights/trends. */
-export async function getAllLinkedExpenseIds(userId: string): Promise<Set<string>> {
-  const db = getDatabase();
-  const rows = await db.getAllAsync<{ expense_id: string }>(
-    `SELECT l.expense_id FROM expense_investment_links l
-     JOIN expenses e ON e.id = l.expense_id
-     WHERE e.user_id = ? AND e.deleted_at IS NULL;`,
-    userId,
-  );
-  return new Set(rows.map((r) => r.expense_id));
 }
 
 // ─── Create / Delete ──────────────────────────────────────

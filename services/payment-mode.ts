@@ -125,28 +125,6 @@ export async function updatePaymentMode(
 }
 
 /**
- * Soft-delete a payment mode (set is_active = 0).
- * Returns the count of expenses linked to this payment mode.
- */
-export async function deletePaymentMode(id: string): Promise<number> {
-  const db = getDatabase();
-
-  const countRow = await db.getFirstAsync<{ count: number }>(
-    "SELECT COUNT(*) as count FROM expenses WHERE payment_mode_id = ? AND deleted_at IS NULL;",
-    id,
-  );
-  const linkedExpenses = countRow?.count ?? 0;
-
-  await db.runAsync(
-    "UPDATE payment_modes SET is_active = 0 WHERE id = ?;",
-    id,
-  );
-
-  bumpDataVersion();
-  return linkedExpenses;
-}
-
-/**
  * Get all inactive (soft-deleted) payment modes for the recycle bin.
  */
 export async function getInactivePaymentModes(userId: string): Promise<PaymentMode[]> {

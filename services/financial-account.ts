@@ -7,7 +7,6 @@
  */
 
 import { getDatabase } from "@/database";
-import { addCredit } from "@/services/account-credit";
 import type { MonthlyTotal } from "@/services/expense-types";
 import { bumpDataVersion } from "@/services/settings";
 import { todayIso } from "@/utils/date";
@@ -180,38 +179,6 @@ function typeBeforeDigits(body: string, last4: string): "savings" | "credit_card
  */
 export function isValidAccountType(type: string): type is AccountType {
   return ['savings', 'credit_card', 'loan', 'wallet', 'demat', 'pension', 'investment'].includes(type);
-}
-
-/**
- * Get pension account summary.
- * Returns total balance, account count, and last contribution date for all pension accounts.
- */
-export async function getPensionSummary(userId: string): Promise<{
-  totalBalance: number;
-  accountCount: number;
-  lastContributionDate: string | null;
-}> {
-  const db = getDatabase();
-  const accounts = await db.getAllAsync<FinancialAccount>(
-    `SELECT * FROM financial_accounts WHERE user_id = ? AND account_type = 'pension' AND is_active = 1 AND closed_at IS NULL`,
-    userId,
-  );
-
-  const totalBalance = accounts.reduce((sum, acc) => sum + (acc.last_known_balance ?? 0), 0);
-  const accountCount = accounts.length;
-
-  // Get the most recent balance date from any pension account
-  const lastContributionDate = accounts
-    .map((acc) => acc.last_balance_date)
-    .filter((date): date is string => date !== null)
-    .sort()
-    .pop() ?? null;
-
-  return {
-    totalBalance,
-    accountCount,
-    lastContributionDate,
-  };
 }
 
 /**
@@ -746,65 +713,6 @@ export async function getAccountLatestStaleCheckDates(
 }
 
 /**
- * Get a summary of all accounts: total balance, total credit available, total dues.
- */
-export async function getAccountSummary(userId: string): Promise<{
-  totalBalance: number;
-  totalCreditAvailable: number;
-  totalDues: number;
-  accountCount: number;
-}> {
-  const db = getDatabase();
-
-  const savingsSum = await db.getFirstAsync<{ total: number | null }>(
-    `SELECT SUM(last_known_balance) as total FROM financial_accounts
-     WHERE user_id = ? AND is_active = 1 AND closed_at IS NULL AND account_type = 'savings';`,
-    userId,
-  );
-
-  const creditSum = await db.getFirstAsync<{ total: number | null }>(
-    `SELECT SUM(last_known_balance) as total FROM financial_accounts
-     WHERE user_id = ? AND is_active = 1 AND closed_at IS NULL AND account_type = 'credit_card';`,
-    userId,
-  );
-
-  const duesSum = await db.getFirstAsync<{ total: number | null }>(
-    `SELECT SUM(total_due) as total FROM financial_accounts
-     WHERE user_id = ? AND is_active = 1 AND closed_at IS NULL AND total_due > 0;`,
-    userId,
-  );
-
-  const countRow = await db.getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) as count FROM financial_accounts WHERE user_id = ? AND is_active = 1 AND closed_at IS NULL;`,
-    userId,
-  );
-
-  return {
-    totalBalance: savingsSum?.total ?? 0,
-    totalCreditAvailable: creditSum?.total ?? 0,
-    totalDues: duesSum?.total ?? 0,
-    accountCount: countRow?.count ?? 0,
-  };
-}
-
-/**
- * Get expenses linked to a specific account.
- */
-export async function getAccountExpenses(
-  accountId: string,
-  limit = 50,
-): Promise<Array<{ id: string; amount: number; description: string | null; date: string }>> {
-  const db = getDatabase();
-  return db.getAllAsync(
-    `SELECT id, amount, description, date FROM expenses
-     WHERE account_id = ? AND status != 'rejected' AND deleted_at IS NULL
-     ORDER BY date DESC LIMIT ?;`,
-    accountId,
-    limit,
-  );
-}
-
-/**
  * Update the account type (savings, credit_card, loan, wallet).
  * Clears type-specific fields that don't apply to the new type.
  *
@@ -1018,19 +926,6 @@ export async function purgeAllInactiveAccounts(userId: string): Promise<number> 
 }
 
 /**
- * Set a user-friendly nickname for an account.
- */
-export async function renameAccount(accountId: string, label: string): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(
-    `UPDATE financial_accounts SET account_label = ?, updated_at = datetime('now') WHERE id = ?;`,
-    label,
-    accountId,
-  );
-  await bumpDataVersion();
-}
-
-/**
  * Update account dues from a due/reminder SMS.
  */
 export async function updateAccountDues(
@@ -1115,43 +1010,6 @@ export async function handlePaymentReceived(
 }
 
 /**
- * Handle a credit SMS (money received into savings, UPI credit, etc.).
- * Stores the credit in the account_credits table so the monthly ledger
- * includes it in the balance calculation (opening - expenses + credits = closing).
- * Also updates account balance info via discoverOrUpdateAccount (already called by caller).
- */
-export async function handleCreditReceived(
-  accountId: string,
-  userId: string,
-  parsed: ParsedSMS,
-): Promise<void> {
-  if (!parsed.amount) return;
-
-  // Build description from parsed SMS data
-  const parts: string[] = [];
-  if (parsed.merchant) parts.push(parsed.merchant);
-  if (parsed.bank && parsed.cardLast4) {
-    parts.push(`via ${parsed.bank} ****${parsed.cardLast4}`);
-  } else if (parsed.bank) {
-    parts.push(`via ${parsed.bank}`);
-  }
-  if (parsed.type === "upi_credit") parts.push("(UPI Credit)");
-  else parts.push("(Credit)");
-  const description = parts.join(" ") || "SMS credit";
-
-  const date = parsed.date ?? todayIso();
-
-  await addCredit({
-    accountId,
-    userId,
-    amount: parsed.amount,
-    description,
-    date,
-    source: "sms_auto",
-  });
-}
-
-/**
  * Apply a CC bill payment: decrease total_due.
  * Available limit is NOT written directly — it's derived from the ledger
  * (opening + credits − expenses). Callers that want the payment to appear
@@ -1233,40 +1091,9 @@ export async function updateNachInfo(
   await bumpDataVersion();
 }
 
-/**
- * Get all accounts with upcoming dues, sorted by due date ascending.
- */
-export async function getUpcomingDues(
-  userId: string,
-): Promise<FinancialAccount[]> {
-  const db = getDatabase();
-  return db.getAllAsync<FinancialAccount>(
-    `SELECT * FROM financial_accounts
-     WHERE user_id = ? AND is_active = 1 AND closed_at IS NULL AND total_due > 0 AND due_date IS NOT NULL
-     ORDER BY due_date ASC;`,
-    userId,
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Demat — Portfolio Snapshots
 // ---------------------------------------------------------------------------
-
-/**
- * Update fund balance (idle cash) on a demat account.
- *
- * v14.5.0: now creates/updates a fund snapshot for today rather than writing
- * the legacy `financial_accounts.fund_balance` scalar. Snapshots are the
- * single source of truth; the scalar is read-never and write-never now.
- */
-export async function updateFundBalance(
-  accountId: string,
-  amount: number,
-): Promise<void> {
-  // Local date, like portfolio snapshots. toISOString() is UTC, which in India files anything
-  // saved between midnight and 5:30 AM under the previous day.
-  await addOrUpdateFundSnapshot(accountId, todayIso(), toAmount(amount));
-}
 
 /** A money value from a broker API: missing, empty or non-numeric counts as 0. */
 export function toAmount(value: unknown): number {
@@ -1351,24 +1178,6 @@ export async function deleteSnapshot(snapshotId: string): Promise<void> {
 }
 
 /**
- * Get all snapshots for a demat account, most recent first.
- */
-export async function getSnapshots(
-  accountId: string,
-  limit = 100,
-): Promise<PortfolioSnapshot[]> {
-  const db = getDatabase();
-  return db.getAllAsync<PortfolioSnapshot>(
-    `SELECT * FROM demat_portfolio_snapshots
-     WHERE account_id = ?
-     ORDER BY snapshot_date DESC
-     LIMIT ?;`,
-    accountId,
-    limit,
-  );
-}
-
-/**
  * Get the most recent snapshot for a demat account.
  */
 export async function getLatestSnapshot(
@@ -1382,70 +1191,6 @@ export async function getLatestSnapshot(
      LIMIT 1;`,
     accountId,
   );
-}
-
-/**
- * Monthly portfolio trend for a single demat account.
- * For each of the last N months, picks the latest snapshot in that month.
- */
-export async function getMonthlyPortfolioTrend(
-  accountId: string,
-  monthCount = 6,
-): Promise<MonthlyTotal[]> {
-  const db = getDatabase();
-  const months = getLastNMonths(monthCount);
-
-  const rows = await db.getAllAsync<{ month: string; value: number }>(
-    `SELECT substr(snapshot_date, 1, 7) AS month,
-            portfolio_value AS value
-     FROM demat_portfolio_snapshots
-     WHERE account_id = ?
-       AND snapshot_date = (
-         SELECT MAX(s2.snapshot_date)
-         FROM demat_portfolio_snapshots s2
-         WHERE s2.account_id = demat_portfolio_snapshots.account_id
-           AND substr(s2.snapshot_date, 1, 7) = substr(demat_portfolio_snapshots.snapshot_date, 1, 7)
-       )
-     ORDER BY snapshot_date ASC;`,
-    accountId,
-  );
-
-  const monthMap = new Map(rows.map((r) => [r.month, r.value]));
-  return months.map((m) => ({ month: m, total: monthMap.get(m) ?? 0 }));
-}
-
-/**
- * Aggregate monthly portfolio trend across ALL active demat accounts.
- * For each month, sums the latest snapshot value from each account.
- */
-export async function getAggregatePortfolioTrend(
-  userId: string,
-  monthCount = 6,
-): Promise<MonthlyTotal[]> {
-  const db = getDatabase();
-  const months = getLastNMonths(monthCount);
-
-  const rows = await db.getAllAsync<{ month: string; total: number }>(
-    `SELECT substr(s.snapshot_date, 1, 7) AS month,
-            SUM(s.portfolio_value) AS total
-     FROM demat_portfolio_snapshots s
-     INNER JOIN financial_accounts fa ON fa.id = s.account_id
-     WHERE fa.user_id = ? AND fa.is_active = 1 AND fa.closed_at IS NULL
-       AND (fa.account_type = 'demat' OR (fa.account_type = 'investment'
-         AND fa.id IN (SELECT financial_account_id FROM investment_products WHERE valuation = 'market')))
-       AND s.snapshot_date = (
-         SELECT MAX(s2.snapshot_date)
-         FROM demat_portfolio_snapshots s2
-         WHERE s2.account_id = s.account_id
-           AND substr(s2.snapshot_date, 1, 7) = substr(s.snapshot_date, 1, 7)
-       )
-     GROUP BY substr(s.snapshot_date, 1, 7)
-     ORDER BY month ASC;`,
-    userId,
-  );
-
-  const monthMap = new Map(rows.map((r) => [r.month, r.total]));
-  return months.map((m) => ({ month: m, total: monthMap.get(m) ?? 0 }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1566,21 +1311,6 @@ export async function getSnapshotCountForAccount(accountId: string): Promise<num
   return row?.count ?? 0;
 }
 
-export async function getFundSnapshots(
-  accountId: string,
-  limit = 100,
-): Promise<FundSnapshot[]> {
-  const db = getDatabase();
-  return db.getAllAsync<FundSnapshot>(
-    `SELECT * FROM demat_fund_snapshots
-     WHERE account_id = ?
-     ORDER BY snapshot_date DESC
-     LIMIT ?;`,
-    accountId,
-    limit,
-  );
-}
-
 /**
  * Resolve the fund value "as of" a given date: latest snapshot on-or-before
  * that date. Falls back to financial_accounts.fund_balance when no snapshot
@@ -1655,125 +1385,8 @@ export async function getCurrentFundBalances(
 }
 
 // ---------------------------------------------------------------------------
-// Demat — Weekly Net Worth Trend (portfolio + fund combined per week)
+// Demat — snapshots within a month (portfolio + fund)
 // ---------------------------------------------------------------------------
-
-export interface WeeklyTotal {
-  weekStart: string; // "YYYY-MM-DD", the Sunday that starts the week
-  total: number;
-}
-
-/** Get the Sunday that starts the ISO-like week containing this date. */
-function getSundayStart(d: Date): Date {
-  const out = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  out.setDate(out.getDate() - out.getDay()); // getDay(): Sunday = 0
-  return out;
-}
-
-function formatYMD(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** Last N week-start dates (Sundays), oldest first. */
-function getLastNWeeks(count: number, offsetWeeks = 0): string[] {
-  const weeks: string[] = [];
-  const today = new Date();
-  const thisSunday = getSundayStart(today);
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(thisSunday);
-    d.setDate(d.getDate() - (i + offsetWeeks) * 7);
-    weeks.push(formatYMD(d));
-  }
-  return weeks;
-}
-
-/**
- * Weekly net-worth trend (portfolio + fund) for a single demat account.
- * For each of the last N weeks, takes the latest snapshot value on-or-before
- * the end of that week (Saturday). Missing weeks carry the prior value forward
- * so the line is continuous instead of dropping to 0.
- */
-export async function getWeeklyNetWorthTrend(
-  accountId: string,
-  weekCount = 12,
-  offsetWeeks = 0,
-): Promise<WeeklyTotal[]> {
-  const weeks = getLastNWeeks(weekCount, offsetWeeks);
-  const db = getDatabase();
-
-  // Perf (v14.8.0): fire all 2×weekCount queries in parallel rather than
-  // a for-await loop — 12 weeks goes from 24 serial round-trips to 2
-  // parallel batches. For a user with 4 demat accounts × 12 weeks the old
-  // aggregate path issued 96 serial queries; now it's 2 batches × 4 accounts.
-  const weekEnds = weeks.map((weekStart) => {
-    const sunday = new Date(weekStart);
-    const saturday = new Date(sunday);
-    saturday.setDate(saturday.getDate() + 6);
-    return formatYMD(saturday);
-  });
-
-  const [portRows, fundRows] = await Promise.all([
-    Promise.all(
-      weekEnds.map((weekEnd) =>
-        db.getFirstAsync<{ v: number }>(
-          `SELECT portfolio_value AS v FROM demat_portfolio_snapshots
-           WHERE account_id = ? AND snapshot_date <= ?
-           ORDER BY snapshot_date DESC LIMIT 1;`,
-          accountId,
-          weekEnd,
-        ),
-      ),
-    ),
-    Promise.all(
-      weekEnds.map((weekEnd) =>
-        db.getFirstAsync<{ v: number }>(
-          `SELECT fund_value AS v FROM demat_fund_snapshots
-           WHERE account_id = ? AND snapshot_date <= ?
-           ORDER BY snapshot_date DESC LIMIT 1;`,
-          accountId,
-          weekEnd,
-        ),
-      ),
-    ),
-  ]);
-
-  return weeks.map((weekStart, i) => ({
-    weekStart,
-    total: (portRows[i]?.v ?? 0) + (fundRows[i]?.v ?? 0),
-  }));
-}
-
-/**
- * Aggregate weekly net-worth trend across every active demat account.
- * Each week sums the latest-on-or-before portfolio + fund for each account.
- */
-export async function getAggregateWeeklyNetWorthTrend(
-  userId: string,
-  weekCount = 12,
-  offsetWeeks = 0,
-): Promise<WeeklyTotal[]> {
-  const db = getDatabase();
-  const accounts = await db.getAllAsync<{ id: string }>(
-    `SELECT id FROM financial_accounts
-     WHERE user_id = ? AND is_active = 1 AND closed_at IS NULL
-       AND (account_type = 'demat' OR (account_type = 'investment'
-         AND id IN (SELECT financial_account_id FROM investment_products WHERE valuation = 'market')));`,
-    userId,
-  );
-  if (accounts.length === 0) {
-    return getLastNWeeks(weekCount, offsetWeeks).map((w) => ({ weekStart: w, total: 0 }));
-  }
-
-  const perAccount = await Promise.all(
-    accounts.map((a) => getWeeklyNetWorthTrend(a.id, weekCount, offsetWeeks)),
-  );
-
-  const weeks = getLastNWeeks(weekCount);
-  return weeks.map((weekStart, i) => ({
-    weekStart,
-    total: perAccount.reduce((sum, series) => sum + series[i].total, 0),
-  }));
-}
 
 /**
  * All snapshots within a single month for a demat account (portfolio + fund).
@@ -2025,16 +1638,6 @@ export async function getDematTransferTotals(accountId: string): Promise<{
     totalDeposited: depositedRow?.total ?? 0,
     totalWithdrawn: withdrawnRow?.total ?? 0,
   };
-}
-
-function getLastNMonths(count: number, offsetMonths = 0): string[] {
-  const months: string[] = [];
-  const now = new Date();
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i - offsetMonths, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-  }
-  return months;
 }
 
 export interface AccountTypeDoubt {

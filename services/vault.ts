@@ -1,3 +1,4 @@
+import { bumpDataVersion } from "@/services/settings";
 import { getDatabase } from "@/database";
 import * as SecureStore from "expo-secure-store";
 import Aes from "react-native-aes-crypto";
@@ -187,6 +188,7 @@ export async function createVaultEntry(input: VaultEntryInput): Promise<string> 
       now,
     ],
   );
+  bumpDataVersion();
   return id;
 }
 
@@ -262,6 +264,7 @@ export async function updateVaultEntry(
     `UPDATE vault_entries SET ${sets.join(", ")} WHERE id = ? AND deleted_at IS NULL`,
     vals as string[],
   );
+  bumpDataVersion();
 }
 
 export async function deleteVaultEntry(id: string): Promise<void> {
@@ -270,6 +273,7 @@ export async function deleteVaultEntry(id: string): Promise<void> {
     `UPDATE vault_entries SET deleted_at = ? WHERE id = ?`,
     [new Date().toISOString(), id],
   );
+  bumpDataVersion();
 }
 
 export async function getDeletedVaultEntries(): Promise<VaultEntry[]> {
@@ -285,21 +289,25 @@ export async function restoreVaultEntry(id: string): Promise<void> {
     `UPDATE vault_entries SET deleted_at = NULL WHERE id = ?`,
     [id],
   );
+  bumpDataVersion();
 }
 
 export async function restoreAllVaultEntries(): Promise<void> {
   const db = getDatabase();
   await db.runAsync(`UPDATE vault_entries SET deleted_at = NULL WHERE deleted_at IS NOT NULL`);
+  bumpDataVersion();
 }
 
 export async function hardDeleteVaultEntry(id: string): Promise<void> {
   const db = getDatabase();
   await db.runAsync(`DELETE FROM vault_entries WHERE id = ?`, [id]);
+  bumpDataVersion();
 }
 
 export async function purgeAllDeletedVaultEntries(): Promise<void> {
   const db = getDatabase();
   await db.runAsync(`DELETE FROM vault_entries WHERE deleted_at IS NOT NULL`);
+  bumpDataVersion();
 }
 
 /**

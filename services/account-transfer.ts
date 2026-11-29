@@ -13,7 +13,6 @@
 
 import { getDatabase } from "@/database";
 import { bumpDataVersion } from "@/services/settings";
-import type { Expense } from "@/services/expense-types";
 import { generateUUID } from "@/utils/uuid";
 
 export interface AccountTransfer {
@@ -179,78 +178,6 @@ export async function getTransfersForUser(
 }
 
 /**
- * All transfers for a user in a date range (for monthly summary display).
- */
-export async function getUserTransfersForMonth(
-  userId: string,
-  startDate: string,
-  endDate: string,
-): Promise<AccountTransfer[]> {
-  const db = getDatabase();
-  return db.getAllAsync<AccountTransfer>(
-    `SELECT * FROM account_transfers
-     WHERE user_id = ? AND deleted_at IS NULL
-       AND date >= ? AND date <= ?
-     ORDER BY date DESC;`,
-    userId,
-    startDate,
-    endDate,
-  );
-}
-
-/**
- * Update an existing transfer (amount, description, date).
- *
- * Guardrail (v14.8.0): if the transfer has demat side-effects applied
- * (demat_target != NULL), amount and date edits are rejected. Those fields
- * drive fund/portfolio snapshot math + the linked investment_contribution
- * amount — changing them without a paired reverse/re-apply silently
- * corrupts bucket progress and milestone current_saved totals.
- *
- * To change a demat transfer's amount or date, the user must delete + re-
- * create it so reverse-side-effects fire cleanly.
- */
-export async function updateTransfer(
-  id: string,
-  params: { amount?: number; description?: string; date?: string },
-): Promise<void> {
-  const db = getDatabase();
-
-  // Demat-linked guardrail
-  if (params.amount !== undefined || params.date !== undefined) {
-    const row = await db.getFirstAsync<{ demat_target: string | null }>(
-      "SELECT demat_target FROM account_transfers WHERE id = ? AND deleted_at IS NULL;",
-      id,
-    );
-    if (row?.demat_target) {
-      throw new Error(
-        "This transfer is linked to a demat fund/portfolio update. Delete and re-create the transfer to change amount or date.",
-      );
-    }
-  }
-
-  const fields: string[] = [];
-  const values: (string | number | null)[] = [];
-
-  if (params.amount !== undefined) { fields.push("amount = ?"); values.push(params.amount); }
-  if (params.description !== undefined) { fields.push("description = ?"); values.push(params.description); }
-  if (params.date !== undefined) { fields.push("date = ?"); values.push(params.date); }
-
-  if (fields.length === 0) return;
-
-  const now = new Date().toISOString(); // Local time in ISO format
-  fields.push("updated_at = ?");
-  values.push(now);
-  values.push(id);
-
-  await db.runAsync(
-    `UPDATE account_transfers SET ${fields.join(", ")} WHERE id = ? AND deleted_at IS NULL;`,
-    ...values,
-  );
-  await bumpDataVersion();
-}
-
-/**
  * Soft-delete a transfer. If the transfer landed in a demat account and had
  * demat side-effects (fund/portfolio snapshot bump + optional investment
  * contribution), reverse those side-effects first so all connected dots
@@ -360,29 +287,6 @@ export async function getTransferByLinkedExpenseId(
     `SELECT * FROM account_transfers
      WHERE linked_expense_id = ? AND deleted_at IS NULL;`,
     expenseId,
-  );
-}
-
-/**
- * Get expenses that are linked to transfers.
- * Used to show expense rows in the transfers tab.
- */
-export async function getExpensesLinkedToTransfers(
-  userId: string,
-  startDate: string,
-  endDate: string,
-): Promise<any[]> {
-  const db = getDatabase();
-  return db.getAllAsync(
-    `SELECT e.* FROM expenses e
-     INNER JOIN account_transfers t ON t.linked_expense_id = e.id
-     WHERE e.user_id = ? AND e.deleted_at IS NULL
-       AND t.deleted_at IS NULL
-       AND e.date >= ? AND e.date <= ?
-     ORDER BY e.date DESC;`,
-    userId,
-    startDate,
-    endDate,
   );
 }
 
@@ -749,39 +653,3 @@ export async function undoTransfer(transferId: string): Promise<void> {
   await bumpDataVersion();
 }
 
-/**
- * Get expenses/credits that have been reclassified as transfers.
- * Used to show them in the transfers nature filter.
- */
-export async function getReclassifiedExpenses(
-  userId: string,
-  startDate: string,
-  endDate: string,
-): Promise<Expense[]> {
-  const db = getDatabase();
-
-  // Check if reclassification columns exist (migration 046)
-  const cols = await db.getAllAsync<{ name: string }>("PRAGMA table_info(expenses);");
-  const hasFlag = cols.some((c) => c.name === "reclassified_as_transfer");
-  const hasLinked = cols.some((c) => c.name === "linked_transfer_id");
-
-  if (!hasFlag || !hasLinked) {
-    // Migration hasn't run yet, return empty array
-    return [];
-  }
-
-  const expenses = await db.getAllAsync<Expense>(
-    `SELECT * FROM expenses
-     WHERE user_id = ?
-     AND reclassified_as_transfer = 1
-     AND deleted_at IS NULL
-     AND date >= ?
-     AND date <= ?
-     ORDER BY date DESC, created_at DESC;`,
-    userId,
-    startDate,
-    endDate,
-  );
-
-  return expenses;
-}

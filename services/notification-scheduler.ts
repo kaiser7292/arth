@@ -164,11 +164,6 @@ export async function syncAllScheduledNotifications(userId: string): Promise<voi
   await scheduleSmartDailyDigest(userId);
 }
 
-export async function forceSyncScheduledNotifications(userId: string): Promise<void> {
-  storage.set(LAST_SCHEDULE_SYNC_KEY, 0);
-  await syncAllScheduledNotifications(userId);
-}
-
 // ─── Background task registration ───
 
 export async function registerNotifBackgroundTask(): Promise<void> {

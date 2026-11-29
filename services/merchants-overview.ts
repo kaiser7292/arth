@@ -102,11 +102,6 @@ export async function listMerchants(userId: string = DEFAULT_USER_ID): Promise<M
   return [...byName.values()].sort((a, b) => b.txCount - a.txCount || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 }
 
-export async function getMerchant(name: string, userId: string = DEFAULT_USER_ID): Promise<MerchantSummary | null> {
-  const all = await listMerchants(userId);
-  return all.find((m) => m.name.toLowerCase() === name.toLowerCase()) ?? null;
-}
-
 /** What was spent at a merchant in all (spends only, not deleted): the "₹38,420 in total" on its page. */
 export async function getMerchantSpendTotal(userId: string, name: string): Promise<number> {
   const db = getDatabase();

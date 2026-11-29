@@ -94,7 +94,6 @@ export interface ComparisonPreset {
 
 // ─── Helpers ───
 
-
 function deltaPct(old: number, current: number): number {
   if (old === 0) return current > 0 ? 100 : 0;
   return round2(((current - old) / old) * 100);
@@ -116,7 +115,6 @@ function getWeekBounds(weekOffset: number): { start: string; end: string } {
 
   return { start: fmt(thisMonday), end: fmt(sunday) };
 }
-
 
 // ─── Core Query ───
 
@@ -411,26 +409,6 @@ async function getDateRangeComparisonUncached(
     byMerchant,
     byPaymentMode,
   };
-}
-
-/**
- * Compare spending between the current week and previous week.
- * Week = Monday to Sunday.
- */
-export async function getWeeklyComparison(
-  userId: string,
-  weekOffset: number = 0,
-): Promise<ComparisonResult> {
-  const currentWeek = getWeekBounds(weekOffset);
-  const previousWeek = getWeekBounds(weekOffset - 1);
-
-  return getDateRangeComparison(
-    userId,
-    previousWeek.start,
-    previousWeek.end,
-    currentWeek.start,
-    currentWeek.end,
-  );
 }
 
 /**

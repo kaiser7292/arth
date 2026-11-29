@@ -24,18 +24,6 @@ export interface ResolvedMerchantBrand {
   mcc: string | null;
 }
 
-export async function resolveBankFromIfsc(ifsc: string): Promise<string | null> {
-  const prefix = ifsc.slice(0, 4).toUpperCase();
-  if (prefix.length !== 4) return null;
-
-  const db = getDatabase();
-  const row = await db.getFirstAsync<{ bank_name: string }>(
-    "SELECT bank_name FROM ifsc_bank_registry WHERE ifsc_prefix = ?;",
-    prefix,
-  );
-  return row?.bank_name ?? null;
-}
-
 export async function resolveBankFromSender(code: string): Promise<string | null> {
   const normalised = code.toUpperCase();
 
@@ -71,11 +59,3 @@ export async function resolveMerchantBrand(raw: string): Promise<ResolvedMerchan
   };
 }
 
-export async function resolveCategoryFromMcc(code: string): Promise<string | null> {
-  const db = getDatabase();
-  const row = await db.getFirstAsync<{ category_name: string | null }>(
-    "SELECT category_name FROM mcc_codes WHERE code = ?;",
-    code,
-  );
-  return row?.category_name ?? null;
-}

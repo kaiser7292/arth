@@ -6,15 +6,6 @@
  *   user-facing noise or performance overhead remains.
  */
 
-type LogLevel = "error" | "warn";
-type ProductionLogHandler = (level: LogLevel, message: string, context?: object) => void;
-
-let productionHandler: ProductionLogHandler | null = null;
-
-export function attachProductionLogHandler(handler: ProductionLogHandler): void {
-  productionHandler = handler;
-}
-
 function noop(_message: string, _context?: unknown): void {
   // intentionally empty
 }

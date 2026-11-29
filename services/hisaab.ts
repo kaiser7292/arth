@@ -633,32 +633,6 @@ export async function getEntryById(
 }
 
 /**
- * Find a hisaab entry linked to a specific expense (for split display).
- */
-export async function getEntryByLinkedExpense(
-  expenseId: string,
-): Promise<HisaabEntry | null> {
-  const db = getDatabase();
-  return db.getFirstAsync<HisaabEntry>(
-    `SELECT * FROM hisaab_entries WHERE linked_expense_id = ?;`,
-    expenseId,
-  );
-}
-
-/**
- * Find the expense linked to a hisaab entry (reverse lookup for bidirectional nav).
- */
-export async function getExpenseByLinkedEntry(
-  entryId: string,
-): Promise<{ id: string; description: string | null; amount: number; date: string } | null> {
-  const db = getDatabase();
-  return db.getFirstAsync<{ id: string; description: string | null; amount: number; date: string }>(
-    `SELECT id, description, amount, date FROM expenses WHERE split_hisaab_entry_id = ? AND deleted_at IS NULL;`,
-    entryId,
-  );
-}
-
-/**
  * Get all entries for a person, ordered by date descending.
  */
 /** What each linked transaction actually is (Expense, Credit, Refund), by id. */

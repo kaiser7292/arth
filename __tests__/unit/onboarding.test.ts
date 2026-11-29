@@ -56,7 +56,6 @@ import { migrateExistingUser, getCurrentAppVersion } from "../../services/onboar
 import {
   getOnboardingCompletedVersion,
   setOnboardingCompletedVersion,
-  clearOnboardingCompletedVersion,
 } from "../../services/settings";
 
 describe("migrateExistingUser", () => {
@@ -115,11 +114,6 @@ describe("onboarding completion stamp", () => {
     expect(getOnboardingCompletedVersion()).toBe("15.0.0");
   });
 
-  it("clear removes the stamp", () => {
-    setOnboardingCompletedVersion("15.0.0");
-    clearOnboardingCompletedVersion();
-    expect(getOnboardingCompletedVersion()).toBeNull();
-  });
 });
 
 describe("getCurrentAppVersion", () => {

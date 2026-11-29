@@ -31,12 +31,7 @@ jest.mock("react-native-mmkv", () => ({
 
 import { runMigrations } from "../../database/migrations";
 import { seedDefaultUser } from "../../database/seed";
-import {
-  buildFirstScanSummary,
-  getPendingFirstScanSince,
-  lookbackStartDate,
-  runFirstScan,
-} from "../../services/first-scan";
+import { buildFirstScanSummary, lookbackStartDate } from "../../services/first-scan";
 
 let U = "";
 function add(id: string, nature: string, amount: number, date: string, extra: Record<string, unknown> = {}) {
@@ -86,17 +81,3 @@ it("summary keeps what on-device AI read out of the money figures, and counts it
   expect(s.readByAi).toBe(1);
 });
 
-it("a scan that outlives the wait finishes in the background and queues the Home summary", async () => {
-  let finish: () => void = () => {};
-  const scan = () => new Promise<void>((r) => (finish = r));
-  expect(await runFirstScan("2026-07-03", scan, 10)).toBe("background");
-  expect(getPendingFirstScanSince()).toBeNull();
-  finish();
-  await new Promise((r) => setTimeout(r, 0));
-  expect(getPendingFirstScanSince()).toBe("2026-07-03");
-});
-
-it("a quick scan is done in the foreground", async () => {
-  expect(await runFirstScan("2026-07-03", async () => {}, 1000)).toBe("done");
-  expect(getPendingFirstScanSince()).toBeNull();
-});

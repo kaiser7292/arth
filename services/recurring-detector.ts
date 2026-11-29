@@ -13,7 +13,6 @@ import { generateUUID } from "@/utils/uuid";
 import { normalizeMerchant } from "@/services/smart-categorizer";
 import { bumpDataVersion } from "@/services/settings";
 import { formatLocalDate } from "@/utils/fiscal-year";
-import { todayIso } from "@/utils/local-date";
 
 export type RecurringFrequency = "weekly" | "monthly" | "quarterly" | "yearly" | "last_day_of_month" | "nth_weekday";
 
@@ -330,77 +329,3 @@ export async function purgeAllDismissedRecurring(userId: string): Promise<number
   return result.changes;
 }
 
-/**
- * Get recurring transactions predicted within the next N days.
- */
-export async function getUpcomingRecurring(
-  userId: string,
-  days: number = 30,
-): Promise<RecurringTransaction[]> {
-  const db = getDatabase();
-  const today = todayIso();
-  return db.getAllAsync<RecurringTransaction>(
-    `SELECT * FROM recurring_transactions
-     WHERE user_id = ? AND is_active = 1
-       AND next_expected_date IS NOT NULL
-       AND next_expected_date >= ?
-       AND next_expected_date <= date(?, '+' || ? || ' days')
-     ORDER BY next_expected_date ASC;`,
-    userId,
-    today,
-    today,
-    days,
-  );
-}
-
-/**
- * After a new expense is approved, check if it matches a known recurring pattern.
- * Updates the recurring record with the new occurrence if found.
- */
-export async function checkNewExpenseForRecurring(
-  userId: string,
-  merchant: string | null,
-  amount: number,
-  date: string,
-  categoryId: string | null,
-  accountId: string | null,
-): Promise<void> {
-  if (!merchant) return;
-
-  const normalized = normalizeMerchant(merchant.split(" via ")[0]);
-  if (!normalized) return;
-
-  const db = getDatabase();
-  const existing = await db.getFirstAsync<{
-    id: string;
-    amount: number;
-    frequency: RecurringFrequency;
-    occurrence_count: number;
-  }>(
-    `SELECT id, amount, frequency, occurrence_count FROM recurring_transactions
-     WHERE user_id = ? AND merchant_normalized = ? AND is_active = 1;`,
-    userId,
-    normalized,
-  );
-
-  if (!existing) return;
-
-  // Check amount is within 5% tolerance
-  if (existing.amount === 0 ? amount !== 0 : Math.abs(amount - existing.amount) / existing.amount > 0.05) return;
-
-  const nextExpected = calculateNextDate(date, existing.frequency);
-
-  await db.runAsync(
-    `UPDATE recurring_transactions
-     SET last_seen_date = ?, next_expected_date = ?, occurrence_count = ?,
-         category_id = ?, account_id = ?, updated_at = datetime('now')
-     WHERE id = ?;`,
-    date,
-    nextExpected,
-    existing.occurrence_count + 1,
-    categoryId,
-    accountId,
-    existing.id,
-  );
-  await bumpDataVersion();
-}

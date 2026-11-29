@@ -25,8 +25,3 @@ export async function refreshPatternsIfDue(now: Date = new Date()): Promise<void
   }
 }
 
-/** After you confirm or correct a pattern, rebuild so the answer applies right away. */
-export async function refreshPatternsNow(): Promise<void> {
-  settingsStorage.delete(LAST_REBUILD_KEY);
-  await refreshPatternsIfDue();
-}

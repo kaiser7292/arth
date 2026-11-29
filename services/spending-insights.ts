@@ -13,12 +13,14 @@ import {
   calculateCategoryTrends,
   detectAnomalies,
   analyzeMerchants,
+  mergeMerchantGroups,
   analyzeDayPatterns,
   analyzePaymentModes,
   generateInsights,
   type InsightsSummary,
   type MonthlyCategory,
   type ExpenseRecord,
+  type MerchantGroup,
 } from "@/utils/spending-insights";
 import { getLastDayOfMonth } from "@/utils/date";
 import { effectiveAmountSql } from "./expense-effective-amount";
@@ -218,41 +220,29 @@ async function getMerchantAnalyticsUncached(
   limit: number = 20,
 ): Promise<ReturnType<typeof analyzeMerchants>> {
   const db = getDatabase();
+  const amount = effectiveAmountSql("expenses");
 
-  const rows = await db.getAllAsync<{
-    id: string;
-    amount: number;
-    description: string | null;
-    merchant_name: string | null;
-    date: string;
-    category_id: string | null;
-    payment_mode_id: string | null;
-  }>(
-    `SELECT id, ${effectiveAmountSql("expenses")} as amount, description, merchant_name, date, category_id, payment_mode_id
-     FROM expenses
-     WHERE user_id = ? AND status = 'approved' AND nature = 'realized' AND deleted_at IS NULL
-       AND date >= ? AND date <= ?
-       AND NOT EXISTS (SELECT 1 FROM expense_investment_links l WHERE l.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer') AND (expenses.reclassified_as_transfer IS NULL OR expenses.reclassified_as_transfer = 0)
-       AND NOT EXISTS (SELECT 1 FROM expense_loan_links ll WHERE ll.expense_id = expenses.id)
-     ORDER BY date DESC;`,
+  // Added up per stored merchant name by the database, then merged by name in mergeMerchantGroups:
+  // the same answer as handing every transaction over (a year is thousands of rows) and adding up here.
+  // MAX(date) makes SQLite take category_id from that latest row.
+  const groups = await db.getAllAsync<MerchantGroup>(
+    `SELECT merchant_name, SUM(amt) AS total, COUNT(*) AS count, MAX(date) AS last_date, category_id AS last_category_id
+     FROM (
+       SELECT merchant_name, date, category_id, ${amount} AS amt
+       FROM expenses
+       WHERE user_id = ? AND status = 'approved' AND nature = 'realized' AND deleted_at IS NULL
+         AND date >= ? AND date <= ?
+         AND NOT EXISTS (SELECT 1 FROM expense_investment_links l WHERE l.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer') AND (expenses.reclassified_as_transfer IS NULL OR expenses.reclassified_as_transfer = 0)
+         AND NOT EXISTS (SELECT 1 FROM expense_loan_links ll WHERE ll.expense_id = expenses.id)
+     )
+     WHERE amt > 0
+     GROUP BY merchant_name;`,
     userId,
     startDate,
     endDate,
   );
 
-  const expenses: ExpenseRecord[] = rows
-    .filter((r) => r.amount > 0)
-    .map((r) => ({
-      id: r.id,
-      amount: r.amount,
-      description: r.description,
-      merchantName: r.merchant_name,
-      date: r.date,
-      categoryId: r.category_id,
-      paymentModeId: r.payment_mode_id,
-    }));
-
-  return analyzeMerchants(expenses, limit);
+  return mergeMerchantGroups(groups, limit);
 }
 
 /**
@@ -347,160 +337,6 @@ export async function getMerchantDetail(
     totalSpent: Math.round(totalSpent * 100) / 100,
     avgAmount: rows.length > 0 ? Math.round((totalSpent / rows.length) * 100) / 100 : 0,
     transactionCount: rows.length,
-  };
-}
-
-/**
- * Get account-level spending analytics.
- */
-export async function getAccountAnalytics(
-  userId: string,
-  startDate: string,
-  endDate: string,
-): Promise<{
-  accounts: { account_id: string; total: number; count: number; pct: number }[];
-  monthlyByAccount: { account_id: string; month: string; total: number }[];
-}> {
-  const db = getDatabase();
-
-  const rows = await db.getAllAsync<{
-    account_id: string;
-    total: number;
-    count: number;
-  }>(
-    `SELECT account_id, SUM(${effectiveAmountSql("expenses")}) as total, COUNT(*) as count
-     FROM expenses
-     WHERE user_id = ? AND status = 'approved' AND nature = 'realized' AND (expenses.reclassified_as_transfer IS NULL OR expenses.reclassified_as_transfer = 0) AND NOT EXISTS (SELECT 1 FROM expense_investment_links il WHERE il.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer') AND deleted_at IS NULL
-       AND account_id IS NOT NULL
-       AND date >= ? AND date <= ?
-     GROUP BY account_id
-     ORDER BY total DESC;`,
-    userId,
-    startDate,
-    endDate,
-  );
-
-  const grandTotal = rows.reduce((s, r) => s + r.total, 0);
-  const accounts = rows.map((r) => ({
-    account_id: r.account_id,
-    total: Math.round(r.total * 100) / 100,
-    count: r.count,
-    pct: grandTotal > 0 ? Math.round((r.total / grandTotal) * 10000) / 100 : 0,
-  }));
-
-  const monthlyRows = await db.getAllAsync<{
-    account_id: string;
-    month: string;
-    total: number;
-  }>(
-    `SELECT account_id, strftime('%Y-%m', date) as month, SUM(${effectiveAmountSql("expenses")}) as total
-     FROM expenses
-     WHERE user_id = ? AND status = 'approved' AND nature = 'realized' AND (expenses.reclassified_as_transfer IS NULL OR expenses.reclassified_as_transfer = 0) AND NOT EXISTS (SELECT 1 FROM expense_investment_links il WHERE il.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer') AND deleted_at IS NULL
-       AND account_id IS NOT NULL
-       AND date >= ? AND date <= ?
-     GROUP BY account_id, strftime('%Y-%m', date)
-     ORDER BY month ASC;`,
-    userId,
-    startDate,
-    endDate,
-  );
-
-  return {
-    accounts,
-    monthlyByAccount: monthlyRows.map((r) => ({
-      account_id: r.account_id,
-      month: r.month,
-      total: Math.round(r.total * 100) / 100,
-    })),
-  };
-}
-
-/**
- * Get recent transactions for a specific account within a date range.
- */
-export async function getAccountTransactions(
-  userId: string,
-  accountId: string,
-  startDate: string,
-  endDate: string,
-  limit = 10,
-): Promise<{ id: string; amount: number; date: string; description: string | null }[]> {
-  const db = getDatabase();
-  return db.getAllAsync<{ id: string; amount: number; date: string; description: string | null }>(
-    `SELECT id, amount, date, description
-     FROM expenses
-     WHERE user_id = ? AND account_id = ? AND status = 'approved' AND nature = 'realized' AND (expenses.reclassified_as_transfer IS NULL OR expenses.reclassified_as_transfer = 0) AND NOT EXISTS (SELECT 1 FROM expense_investment_links il WHERE il.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer') AND deleted_at IS NULL
-       AND date >= ? AND date <= ?
-     ORDER BY date DESC
-     LIMIT ?;`,
-    userId,
-    accountId,
-    startDate,
-    endDate,
-    limit,
-  );
-}
-
-/**
- * Get payment mode spending trends over months.
- */
-export async function getPaymentModeTrend(
-  userId: string,
-  startDate: string,
-  endDate: string,
-): Promise<{
-  modes: { payment_mode_id: string; total: number; count: number; pct: number }[];
-  monthlyByMode: { payment_mode_id: string; month: string; total: number }[];
-}> {
-  const db = getDatabase();
-
-  const rows = await db.getAllAsync<{
-    payment_mode_id: string;
-    total: number;
-    count: number;
-  }>(
-    `SELECT COALESCE(payment_mode_id, 'unknown') as payment_mode_id, SUM(${effectiveAmountSql("expenses")}) as total, COUNT(*) as count
-     FROM expenses
-     WHERE user_id = ? AND status = 'approved' AND nature = 'realized' AND (expenses.reclassified_as_transfer IS NULL OR expenses.reclassified_as_transfer = 0) AND NOT EXISTS (SELECT 1 FROM expense_investment_links il WHERE il.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer') AND deleted_at IS NULL
-       AND date >= ? AND date <= ?
-     GROUP BY payment_mode_id
-     ORDER BY total DESC;`,
-    userId,
-    startDate,
-    endDate,
-  );
-
-  const grandTotal = rows.reduce((s, r) => s + r.total, 0);
-  const modes = rows.map((r) => ({
-    payment_mode_id: r.payment_mode_id,
-    total: Math.round(r.total * 100) / 100,
-    count: r.count,
-    pct: grandTotal > 0 ? Math.round((r.total / grandTotal) * 10000) / 100 : 0,
-  }));
-
-  const monthlyRows = await db.getAllAsync<{
-    payment_mode_id: string;
-    month: string;
-    total: number;
-  }>(
-    `SELECT COALESCE(payment_mode_id, 'unknown') as payment_mode_id, strftime('%Y-%m', date) as month, SUM(${effectiveAmountSql("expenses")}) as total
-     FROM expenses
-     WHERE user_id = ? AND status = 'approved' AND nature = 'realized' AND (expenses.reclassified_as_transfer IS NULL OR expenses.reclassified_as_transfer = 0) AND NOT EXISTS (SELECT 1 FROM expense_investment_links il WHERE il.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer') AND deleted_at IS NULL
-       AND date >= ? AND date <= ?
-     GROUP BY payment_mode_id, strftime('%Y-%m', date)
-     ORDER BY month ASC;`,
-    userId,
-    startDate,
-    endDate,
-  );
-
-  return {
-    modes,
-    monthlyByMode: monthlyRows.map((r) => ({
-      payment_mode_id: r.payment_mode_id,
-      month: r.month,
-      total: Math.round(r.total * 100) / 100,
-    })),
   };
 }
 

@@ -299,16 +299,6 @@ export async function updateItem(
   );
 }
 
-export async function getMatchedCount(sessionId: string): Promise<number> {
-  const db = getDatabase();
-  const row = await db.getFirstAsync<{ c: number }>(
-    `SELECT COUNT(*) as c FROM reconciliation_items
-     WHERE session_id = ? AND status = 'matched' AND deleted_at IS NULL`,
-    [sessionId],
-  );
-  return row?.c ?? 0;
-}
-
 // Mark unmatched AND extra (added) items with stmt_date < cutoffDate as pre_arth excluded
 export async function bulkMarkPreArth(sessionId: string, cutoffDate: string): Promise<number> {
   const db = getDatabase();
@@ -336,17 +326,6 @@ export async function undoPreArthItems(sessionId: string): Promise<void> {
      WHERE session_id = ? AND exclude_reason = 'pre_arth' AND deleted_at IS NULL`,
     [sessionId],
   );
-}
-
-// Get the effective pre-Arth cutoff for a session (derived from existing pre_arth items)
-export async function getPreArthCutoff(sessionId: string): Promise<string | null> {
-  const db = getDatabase();
-  const row = await db.getFirstAsync<{ max_date: string | null }>(
-    `SELECT MAX(stmt_date) as max_date FROM reconciliation_items
-     WHERE session_id = ? AND exclude_reason = 'pre_arth' AND deleted_at IS NULL`,
-    [sessionId],
-  );
-  return row?.max_date ?? null;
 }
 
 // Soft-delete a single item (used to clean up Extra placeholders after cross-linking)

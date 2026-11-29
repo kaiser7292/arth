@@ -19,17 +19,12 @@ import { consumeInsightsPreload } from "@/services/home-preload";
 import { LoadFailed } from "@/components/ui/ListToolbar";
 import { MonthStoryCard } from "@/components/insights/MonthStoryCard";
 import { kindsOff, setKindOff, showAllKinds, snoozeInsight, visibleInsights } from "@/services/insight-dismiss";
+// Shared with the background warm-up (services/report-warmup.ts), so it gets this card's cash flow ready under the same key.
+import { sixMonthsBack } from "@/utils/date";
 
 const preloaded = consumeInsightsPreload();
 
 const SHOWN_INSIGHTS = 3;
-
-/** The month five months before this one, so the card shows six in all. */
-function sixMonthsBack(month: string): string {
-  const [y, m] = month.split("-").map(Number);
-  const d = new Date(y, m - 6, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
 
 /**
  * The Insights dashboard: what's worth a look first, then the screens to explore (Nov 2026 redesign:
@@ -82,7 +77,6 @@ export function InsightsPage() {
   // "Not now" and "Don't show these" answers apply here (services/insight-dismiss.ts).
   const visible = visibleInsights(insights);
   const shownInsights = allInsights ? visible : visible.slice(0, SHOWN_INSIGHTS);
-
 
   return (
     <ScrollView

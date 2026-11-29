@@ -21,11 +21,19 @@ export const SPENDING_WHERE = `status = 'approved' AND nature = 'realized' AND d
   AND NOT EXISTS (SELECT 1 FROM expense_investment_links l WHERE l.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer')
   AND NOT EXISTS (SELECT 1 FROM expense_loan_links ll WHERE ll.expense_id = expenses.id)`;
 
+/**
+ * The columns spending readers use. Only these are read: an expense row has some 50 columns, among
+ * them the whole SMS it came from, and these reads cover months or years of rows at a time.
+ * A reader that needs another column adds it here (TypeScript points at any that is missing).
+ */
+export const SPENDING_ROW_COLUMNS = ["id", "date", "category_id", "merchant_name", "raw_merchant_name", "source"] as const;
+export type SpendingRow = Pick<Expense, (typeof SPENDING_ROW_COLUMNS)[number] | "amount">;
+
 /** Spending rows dated startDate..endDate (inclusive), oldest first, refund-adjusted amounts. */
-export async function getSpendingRows(userId: string, startDate: string, endDate: string): Promise<Expense[]> {
+export async function getSpendingRows(userId: string, startDate: string, endDate: string): Promise<SpendingRow[]> {
   const db = getDatabase();
-  return db.getAllAsync<Expense>(
-    `SELECT *, ${effectiveAmountSql("expenses")} AS amount FROM expenses
+  return db.getAllAsync<SpendingRow>(
+    `SELECT ${SPENDING_ROW_COLUMNS.join(", ")}, ${effectiveAmountSql("expenses")} AS amount FROM expenses
       WHERE user_id = ? AND date >= ? AND date <= ? AND ${SPENDING_WHERE}
       ORDER BY date ASC, created_at ASC;`,
     userId,

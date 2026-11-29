@@ -154,35 +154,9 @@ export async function seedOpeningBalance(
   await bumpDataVersion();
 }
 
-/**
- * Manually override the opening balance for a specific month.
- * Breaks the chain from the previous month — user takes control.
- *
- * @deprecated prefer adjustOpeningBalance which creates a visible, deletable
- * adjustment transaction instead of silently rewriting the opening value.
- * Kept for first-time seeding callers that need direct override.
- */
-export async function overrideOpeningBalance(
-  accountId: string,
-  month: string,
-  openingBalance: number,
-): Promise<void> {
-  await seedOpeningBalance(accountId, month, openingBalance);
-}
-
-/**
- * Marker string placed in the adjustment transaction's description so we can
- * find and delete it later. Keep stable across app versions.
- *
- * Direction suffixes (+ raises balance, - lowers balance) are parsed by the
- * ledger math helpers so a single nature = 'ledger_adjustment' row can
- * represent either direction without contaminating budget/savings queries.
- */
-export const OPENING_ADJUSTMENT_MARKER = "[Opening Adjustment]";
 export const OPENING_ADJUSTMENT_MARKER_POS = "[Opening Adjustment +]";
 export const OPENING_ADJUSTMENT_MARKER_NEG = "[Opening Adjustment -]";
 
-export const AVAILABLE_ADJUSTMENT_MARKER = "[Balance Adjustment]";
 export const AVAILABLE_ADJUSTMENT_MARKER_POS = "[Balance Adjustment +]";
 export const AVAILABLE_ADJUSTMENT_MARKER_NEG = "[Balance Adjustment -]";
 
@@ -428,28 +402,6 @@ export async function getAccountAdjustmentAbsTotal(
 }
 
 /**
- * Global adjustment drift for a user across all accounts in a date range.
- * Used as a fallback; most callers should use the type-scoped variant.
- */
-export async function getUserAdjustmentAbsTotal(
-  userId: string,
-  monthStart: string,
-  monthEnd: string,
-): Promise<{ total: number; count: number }> {
-  const db = getDatabase();
-  const row = await db.getFirstAsync<{ total: number | null; count: number }>(
-    `SELECT COALESCE(SUM(amount), 0) as total, COUNT(*) as count FROM expenses
-     WHERE user_id = ? AND deleted_at IS NULL
-       AND nature = 'ledger_adjustment' AND status = 'approved'
-       AND date >= ? AND date <= ?;`,
-    userId,
-    monthStart,
-    monthEnd,
-  );
-  return { total: row?.total ?? 0, count: row?.count ?? 0 };
-}
-
-/**
  * Adjustment drift filtered by account type (e.g. only credit_card or only savings).
  * Used by the reconciliation screens' overall summary to show how much course-
  * correction was done for that specific account type this month.
@@ -577,40 +529,6 @@ export async function getMonthBalanceSummary(
     closing_balance,
     is_manual_override: record.is_manual_override === 1,
   };
-}
-
-/**
- * Get multiple months of balance history for an account.
- * Returns them in reverse chronological order.
- */
-export async function getBalanceHistory(
-  accountId: string,
-  monthCount: number = 6,
-): Promise<MonthBalanceSummary[]> {
-  const result: MonthBalanceSummary[] = [];
-  let month = getCurrentMonth();
-
-  for (let i = 0; i < monthCount; i++) {
-    const summary = await getMonthBalanceSummary(accountId, month);
-    if (!summary) break; // No more chain
-    result.push(summary);
-    month = getPreviousMonth(month);
-  }
-
-  return result;
-}
-
-/**
- * Get the "current balance" for an account — opening balance for current month
- * minus expenses so far plus credits.
- * Returns null if no opening balance has been seeded.
- */
-export async function getCurrentBalance(
-  accountId: string,
-): Promise<number | null> {
-  const month = getCurrentMonth();
-  const summary = await getMonthBalanceSummary(accountId, month);
-  return summary?.closing_balance ?? null;
 }
 
 /**
@@ -1002,23 +920,6 @@ export async function getEarliestMonthForAccounts(
 }
 
 /**
- * Delete the opening balance record for a specific month.
- * This breaks the chain — the month will recompute from the previous month on next access.
- */
-export async function resetMonthBalance(
-  accountId: string,
-  month: string,
-): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(
-    "DELETE FROM account_month_balances WHERE account_id = ? AND month = ?;",
-    accountId,
-    month,
-  );
-  await bumpDataVersion();
-}
-
-/**
  * Adjust an account's available balance to a user-declared actual.
  *
  * For standalone accounts: delta = target − this account's closing.
@@ -1048,7 +949,6 @@ export async function adjustAccountAvailable(params: {
   const db = getDatabase();
   const today = todayIso();
   const month = today.substring(0, 7);
-  const { startDate, endDate } = getMonthDateRange(month);
 
   // Determine the relevant account set: siblings for shared CC pools, else just self.
   const account = await db.getFirstAsync<{

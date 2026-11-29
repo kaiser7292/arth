@@ -45,8 +45,6 @@ jest.mock("../../utils/logger", () => ({
 
 import { seedPublicData } from "../../services/public-data";
 import {
-  resolveBankFromIfsc,
-  resolveCategoryFromMcc,
   resolveMerchantBrand,
 } from "../../services/public-data/lookup";
 import {
@@ -164,28 +162,6 @@ describe("resolvers (Phase 2 — real DB paths)", () => {
     executedRuns = [];
     mockRows = {};
     jest.clearAllMocks();
-  });
-
-  it("resolveBankFromIfsc uppercases the prefix and queries ifsc_bank_registry", async () => {
-    mockRows["SELECT bank_name FROM ifsc_bank_registry WHERE ifsc_prefix = ?;"] =
-      [{ bank_name: "HDFC Bank" }];
-
-    const result = await resolveBankFromIfsc("hdfc0001234");
-    expect(result).toBe("HDFC Bank");
-  });
-
-  it("resolveBankFromIfsc returns null for invalid input", async () => {
-    const result = await resolveBankFromIfsc("abc");
-    expect(result).toBeNull();
-  });
-
-  it("resolveCategoryFromMcc returns the seeded category", async () => {
-    mockRows["SELECT category_name FROM mcc_codes WHERE code = ?;"] = [
-      { category_name: "Food" },
-    ];
-
-    const result = await resolveCategoryFromMcc("5812");
-    expect(result).toBe("Food");
   });
 
   it("resolveMerchantBrand returns null when no alias matches", async () => {

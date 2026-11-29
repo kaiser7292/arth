@@ -765,11 +765,6 @@ export async function waitForHomeSection(maxWaitMs: number): Promise<boolean> {
   return result;
 }
 
-/** Resolves once the app-start preload settles (immediately if none is running). */
-export async function waitForHomePreload(): Promise<void> {
-  if (homePreloadPromise) await homePreloadPromise.catch(() => {});
-}
-
 export function consumeAccountsPreload(): AccountsPreloadData | null {
   const data = cache.accounts;
   cache.accounts = null;

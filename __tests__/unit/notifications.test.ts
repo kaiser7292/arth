@@ -37,23 +37,15 @@ jest.mock("react-native", () => ({
 // Import the mocked module to get references for assertions
 import * as Notifications from "expo-notifications";
 const mockSchedule = Notifications.scheduleNotificationAsync as jest.Mock;
-const mockCancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
-const mockCancelAll = Notifications.cancelAllScheduledNotificationsAsync as jest.Mock;
-const mockGetAll = Notifications.getAllScheduledNotificationsAsync as jest.Mock;
 const mockGetPermissions = Notifications.getPermissionsAsync as jest.Mock;
 const mockRequestPermissions = Notifications.requestPermissionsAsync as jest.Mock;
 
 import {
   isNotificationEnabled,
   setNotificationEnabled,
-  getNotificationPreferences,
   requestNotificationPermissions,
   hasNotificationPermission,
   sendLocalNotification,
-  scheduleDelayedNotification,
-  cancelNotification,
-  cancelAllNotifications,
-  getPendingNotificationCount,
 } from "../../services/notifications";
 
 beforeEach(() => {
@@ -77,16 +69,6 @@ describe("Notification Preferences", () => {
     expect(isNotificationEnabled("upcoming_due")).toBe(true);
   });
 
-  it("getNotificationPreferences returns all categories", () => {
-    setNotificationEnabled("upcoming_due", false);
-    const prefs = getNotificationPreferences();
-    expect(prefs).toEqual({
-      overdue_forecast: true,
-      upcoming_due: false,
-      scheduled_backup: true,
-      new_transaction: true,
-    });
-  });
 });
 
 describe("Notification Permissions", () => {
@@ -135,34 +117,5 @@ describe("Send/Schedule Notifications", () => {
     });
   });
 
-  it("schedules delayed notification", async () => {
-    await scheduleDelayedNotification("Delayed", "Body", 60, { screen: "/delayed" });
-    expect(mockSchedule).toHaveBeenCalledWith({
-      content: {
-        title: "Delayed",
-        body: "Body",
-        data: { screen: "/delayed" },
-        sound: true,
-        channelId: "artha-default",
-      },
-      trigger: { type: "timeInterval", seconds: 60 },
-    });
-  });
-
-  it("cancels a notification by ID", async () => {
-    await cancelNotification("notif-123");
-    expect(mockCancel).toHaveBeenCalledWith("notif-123");
-  });
-
-  it("cancels all notifications", async () => {
-    await cancelAllNotifications();
-    expect(mockCancelAll).toHaveBeenCalled();
-  });
-
-  it("returns pending notification count", async () => {
-    mockGetAll.mockResolvedValueOnce([{}, {}, {}]);
-    const count = await getPendingNotificationCount();
-    expect(count).toBe(3);
-  });
 });
 

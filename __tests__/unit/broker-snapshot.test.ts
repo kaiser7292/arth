@@ -35,7 +35,7 @@ jest.mock("../../services/account-credit", () => ({ addCredit: jest.fn() }));
 jest.mock("../../services/settings", () => ({ bumpDataVersion: jest.fn() }));
 jest.mock("../../utils/date", () => ({ todayIso: () => "2026-09-25" }));
 
-import { saveBrokerSnapshot, toAmount, updateFundBalance } from "../../services/financial-account";
+import { saveBrokerSnapshot, toAmount } from "../../services/financial-account";
 
 beforeEach(() => {
   writes.length = 0;
@@ -68,13 +68,6 @@ describe("saveBrokerSnapshot", () => {
     const out = await saveBrokerSnapshot("acct", "12,000abc", undefined);
     expect(out).toEqual({ portfolio: 12, fund: 0 });
     expect(fundInsert()).toBeDefined();
-  });
-});
-
-describe("updateFundBalance", () => {
-  it("dates the fund with the local day, not UTC", async () => {
-    await updateFundBalance("acct", 900);
-    expect(fundInsert()!.args).toEqual(expect.arrayContaining(["2026-09-25", 900]));
   });
 });
 

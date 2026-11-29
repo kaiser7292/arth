@@ -41,6 +41,7 @@ import { settingsStorage } from "@/services/storage";
 import { hasIncoming, hrefForIncoming, onIncoming, setIncoming, takeIncoming } from "@/services/incoming-file";
 import { importHandedMessages, syncArrivalNotifyFile, takeOpenRequest } from "@/services/message-inbox";
 import { useShareIntent } from "expo-share-intent";
+import { timeJob } from "@/services/load-timings";
 import { logger } from "@/utils/logger";
 import * as BackgroundFetch from "expo-background-fetch";
 import * as Notifications from "expo-notifications";
@@ -279,7 +280,7 @@ export default function RootLayout(): React.JSX.Element {
         // the splash on it inflates cold-start time for users with long
         // history. Fire-and-forget — Home shows its own skeleton until the
         // preload cache settles. Any failure is logged but non-fatal.
-        preloadHomeData().catch((e) => logger.warn("Home preload failed (non-fatal):", e));
+        timeJob("home preload", preloadHomeData).catch((e) => logger.warn("Home preload failed (non-fatal):", e));
         setInitStepThrottled("Almost ready...");
         // v17.5.0 — Android 13+ needs an explicit runtime POST_NOTIFICATIONS
         // prompt (declared in manifest since v17.5.0). Without this, the OS
@@ -294,12 +295,12 @@ export default function RootLayout(): React.JSX.Element {
         // itself (docs/SPEED_AND_VOICE_PROPOSAL.md, fix 4). Every job here is idempotent and catches its own errors.
         setTimeout(() => {
           // Fire-and-forget: run immediate check + ensure background task is registered
-          runDailyNotificationCheck(DEFAULT_USER_ID).catch((e) => logger.warn("Daily notification check failed:", e));
+          timeJob("notifications check", () => runDailyNotificationCheck(DEFAULT_USER_ID)).catch((e) => logger.warn("Daily notification check failed:", e));
           // Phase 2 conversion catch-up (docs/INVESTMENT_ACCOUNTS_PROPOSAL.md section 4)
           // — idempotent, self-heals any 'demat'/'pension' rows a restored backup
           // reintroduces. Runs before the maturity pass, though nothing here
           // depends on ordering.
-          migrateLegacyDematPensionAccounts(DEFAULT_USER_ID)
+          timeJob("investment repairs", () => migrateLegacyDematPensionAccounts(DEFAULT_USER_ID))
             .catch((e) => logger.warn("Legacy investment account conversion failed:", e))
             // Withdrawals recorded before 4.10.1: move a cash shortfall to holdings sold, then set
             // bucket entries to the cost withdrawn rather than the whole amount. Both idempotent.
@@ -311,14 +312,14 @@ export default function RootLayout(): React.JSX.Element {
           // Idempotent FD-maturity catch-up pass (docs/INVESTMENT_ACCOUNTS_PROPOSAL.md
           // section 8) — must be correct on its own since there is no reliable
           // background trigger (Doze makes BackgroundFetch unreliable).
-          materialiseMaturedInvestments(DEFAULT_USER_ID).catch((e) => logger.warn("Investment maturity check failed:", e));
+          timeJob("FD maturities", () => materialiseMaturedInvestments(DEFAULT_USER_ID)).catch((e) => logger.warn("Investment maturity check failed:", e));
           syncNotifBackgroundTask().catch((e) => logger.warn("Notif background task sync failed:", e));
           syncBackupBackgroundTask().catch((e) => logger.warn("Backup background task sync failed:", e));
           syncBrokerCaptureTask().catch((e) => logger.warn("Broker capture task sync failed:", e));
           // Keep today's trades while they can still be fetched, a few seconds after launch so it
           // never competes with first paint. Each broker's trouble stays its own.
           setTimeout(() => {
-            captureAllBrokers()
+            timeJob("broker capture", () => captureAllBrokers())
               .then(() => runAutoSyncDue())
               .then(() => syncBrokerReminders())
               .catch((e) => logger.warn("Broker capture failed:", e));
@@ -326,15 +327,22 @@ export default function RootLayout(): React.JSX.Element {
           setupTransactionAlertCategory()
             .then(() => syncTransactionAlertTasks())
             .catch((e) => logger.warn("Transaction alert setup failed:", e));
-          syncCalendarIfDue(DEFAULT_USER_ID).catch((e) => logger.warn("Calendar sync failed:", e));
+          timeJob("calendar sync", () => syncCalendarIfDue(DEFAULT_USER_ID)).catch((e) => logger.warn("Calendar sync failed:", e));
         }, 4000);
         // Learned bill patterns (month-end projection, "Is this a monthly bill?"): once a day,
         // a few seconds after launch so it never competes with first paint.
         setTimeout(() => {
           import("@/services/analytics/lifecycle")
-            .then((m) => m.refreshPatternsIfDue())
+            .then((m) => timeJob("bill patterns", () => m.refreshPatternsIfDue()))
             .catch((e) => logger.warn("Pattern refresh failed:", e));
         }, 8000);
+        // Get the main reports ready in the background, and again after every save, so opening
+        // one doesn't wait for it to be worked out (services/report-warmup.ts). After the jobs above.
+        setTimeout(() => {
+          import("@/services/report-warmup")
+            .then((m) => m.startReportWarmup(0))
+            .catch((e) => logger.warn("Report warm-up failed to start:", e));
+        }, 12000);
         
         // Only set dbReady to true after successful initialization
         setDbReady(true);
@@ -370,7 +378,7 @@ export default function RootLayout(): React.JSX.Element {
       // already in the app and will see new items on the Home action card
       // or Review Queue; a push notification would be redundant noise (and
       // fires every single time the app is opened after new SMS arrived).
-      const outcome = await runSmsScan({ manual: false });
+      const outcome = await timeJob("message scan on opening", () => runSmsScan({ manual: false }));
       if (outcome.reason === "error") {
         logger.warn("App-open SMS scan failed:", outcome.error);
       }
@@ -388,7 +396,7 @@ export default function RootLayout(): React.JSX.Element {
     if (!appOpenScanRan.current) {
       appOpenScanRan.current = true;
       runScanIfDue();
-      void runScheduledBackupIfDue();
+      void timeJob("scheduled backup", () => runScheduledBackupIfDue());
     }
 
     const sub = AppState.addEventListener("change", (state) => {
@@ -643,8 +651,6 @@ export default function RootLayout(): React.JSX.Element {
         {/* Was unregistered, so it fell through to expo-router's default chrome. */}
         <Stack.Screen name="transfer" options={{ headerShown: false }} />
         <Stack.Screen name="search" options={{ headerShown: false }} />
-        {/* Ask Arth, from the ✦ in every header (app/ask.tsx sets its own header). */}
-        <Stack.Screen name="ask" />
         <Stack.Screen
           name="settings"
           options={{ headerShown: false }}

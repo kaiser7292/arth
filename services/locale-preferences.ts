@@ -33,16 +33,6 @@ const KEYS = {
   DECIMALS: "locale_decimals",
 } as const;
 
-export const LOCALE_PREFERENCES_KEYS = [
-  KEYS.CURRENCY,
-  KEYS.NUMBER_GROUPING,
-  KEYS.DATE_FORMAT,
-  KEYS.TIMEZONE,
-  KEYS.SHORT_AMOUNTS,
-  KEYS.REPORT_AMOUNTS,
-  KEYS.DECIMALS,
-] as const;
-
 /**
  * How short amounts read ("₹14.9K"): lakh and crore (K, L, Cr) or million and billion (K, M, B).
  * Owner, Nov 2026. Until chosen it follows the number format: Indian grouping gives lakh.

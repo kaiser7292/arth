@@ -45,13 +45,9 @@ import {
   updateAccountFromSMS,
   linkExpenseToAccount,
   getActiveAccounts,
-  getAccountSummary,
-  getAccountExpenses,
   deactivateAccount,
-  renameAccount,
   updateAccountDues,
   updateNachInfo,
-  getUpcomingDues,
 } from "../../services/financial-account";
 
 beforeEach(() => {
@@ -291,47 +287,6 @@ describe("getActiveAccounts", () => {
   });
 });
 
-// ═══════════════════════════════════════════════
-// getAccountSummary
-// ═══════════════════════════════════════════════
-
-describe("getAccountSummary", () => {
-  it("aggregates savings balance, credit available, dues, and count", async () => {
-    // Mock the 4 sequential queries
-    mockDb.getFirstAsync
-      .mockResolvedValueOnce({ total: 150000 })  // savings balance
-      .mockResolvedValueOnce({ total: 175000 })  // credit available
-      .mockResolvedValueOnce({ total: 25000 })   // dues
-      .mockResolvedValueOnce({ count: 5 });       // account count
-
-    const summary = await getAccountSummary("user-1");
-
-    expect(summary).toEqual({
-      totalBalance: 150000,
-      totalCreditAvailable: 175000,
-      totalDues: 25000,
-      accountCount: 5,
-    });
-  });
-
-  it("returns zeros when no accounts exist", async () => {
-    mockDb.getFirstAsync.mockResolvedValue(null);
-
-    const summary = await getAccountSummary("user-1");
-
-    expect(summary).toEqual({
-      totalBalance: 0,
-      totalCreditAvailable: 0,
-      totalDues: 0,
-      accountCount: 0,
-    });
-  });
-});
-
-// ═══════════════════════════════════════════════
-// deactivateAccount / renameAccount
-// ═══════════════════════════════════════════════
-
 describe("deactivateAccount", () => {
   it("sets is_active to 0", async () => {
     await deactivateAccount("acct-1");
@@ -340,17 +295,6 @@ describe("deactivateAccount", () => {
     expect(update).toBeDefined();
     expect(update!.sql).toContain("is_active = 0");
     expect(update!.params).toEqual(["acct-1"]);
-  });
-});
-
-describe("renameAccount", () => {
-  it("sets account_label", async () => {
-    await renameAccount("acct-1", "My ICICI Card");
-
-    const update = executedRuns.find((r) => r.sql.includes("UPDATE financial_accounts"));
-    expect(update).toBeDefined();
-    expect(update!.sql).toContain("account_label = ?");
-    expect(update!.params).toEqual(["My ICICI Card", "acct-1"]);
   });
 });
 
@@ -391,32 +335,6 @@ describe("updateAccountDues", () => {
 });
 
 // ═══════════════════════════════════════════════
-// getAccountExpenses
-// ═══════════════════════════════════════════════
-
-describe("getAccountExpenses", () => {
-  it("queries expenses for a specific account with default limit", async () => {
-    await getAccountExpenses("acct-1");
-
-    expect(mockDb.getAllAsync).toHaveBeenCalledWith(
-      expect.stringContaining("WHERE account_id = ?"),
-      "acct-1",
-      50,
-    );
-  });
-
-  it("uses custom limit when provided", async () => {
-    await getAccountExpenses("acct-1", 10);
-
-    expect(mockDb.getAllAsync).toHaveBeenCalledWith(
-      expect.stringContaining("LIMIT ?"),
-      "acct-1",
-      10,
-    );
-  });
-});
-
-// ═══════════════════════════════════════════════
 // updateNachInfo
 // ═══════════════════════════════════════════════
 
@@ -430,25 +348,6 @@ describe("updateNachInfo", () => {
     expect(update!.sql).toContain("nach_merchant = ?");
     expect(update!.sql).toContain("nach_amount = ?");
     expect(update!.params).toEqual(["NETFLIX", 199, "acct-1"]);
-  });
-});
-
-// ═══════════════════════════════════════════════
-// getUpcomingDues
-// ═══════════════════════════════════════════════
-
-describe("getUpcomingDues", () => {
-  it("queries accounts with positive dues ordered by due date", async () => {
-    await getUpcomingDues("user-1");
-
-    expect(mockDb.getAllAsync).toHaveBeenCalledWith(
-      expect.stringContaining("total_due > 0"),
-      "user-1",
-    );
-    expect(mockDb.getAllAsync).toHaveBeenCalledWith(
-      expect.stringContaining("ORDER BY due_date ASC"),
-      "user-1",
-    );
   });
 });
 

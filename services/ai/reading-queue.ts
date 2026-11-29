@@ -16,6 +16,7 @@
  * Every finished run is saved to Scan history as an "ai" run, next to the SMS scans.
  */
 
+import { timeJob } from "@/services/load-timings";
 import { AppState } from "react-native";
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
@@ -395,7 +396,7 @@ export function scheduleAiQueue(delayMs = 4000): void {
   scheduled = setTimeout(() => {
     scheduled = null;
     if (AppState.currentState !== "active") return;
-    void runAiQueue({ limit: BACKGROUND_LIMIT });
+    void timeJob("AI reading", () => runAiQueue({ limit: BACKGROUND_LIMIT }));
   }, delayMs);
 }
 

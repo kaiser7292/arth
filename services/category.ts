@@ -191,43 +191,6 @@ export async function setCategoryParent(id: string, parentId: string | null): Pr
   bumpDataVersion();
 }
 
-/** How many sub-categories sit under this one. */
-export async function getSubcategoryCount(id: string): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ n: number }>(
-    "SELECT COUNT(*) as n FROM categories WHERE parent_id = ? AND is_active = 1;",
-    id,
-  );
-  return row?.n ?? 0;
-}
-
-/**
- * Soft-delete a category (set is_active = 0).
- * Returns the count of expenses linked to this category.
- *
- * Its sub-categories move up to the top level, so they stay usable and keep their transactions.
- * (Deleting them too would hide spending the owner never asked to hide.)
- */
-export async function deleteCategory(id: string): Promise<number> {
-  const db = getDatabase();
-
-  // Count only realized expenses for the user-facing message (matches what they
-  // see in expense lists). Credits/forecasts are not surfaced here.
-  const countRow = await db.getFirstAsync<{ count: number }>(
-    "SELECT COUNT(*) as count FROM expenses WHERE category_id = ? AND nature = 'realized' AND deleted_at IS NULL;",
-    id,
-  );
-  const linkedExpenses = countRow?.count ?? 0;
-
-  await db.runAsync(
-    "UPDATE categories SET is_active = 0 WHERE id = ?;",
-    id,
-  );
-  await db.runAsync("UPDATE categories SET parent_id = NULL WHERE parent_id = ?;", id);
-
-  bumpDataVersion();
-  return linkedExpenses;
-}
-
 /**
  * Get all inactive (soft-deleted) categories for the recycle bin.
  */

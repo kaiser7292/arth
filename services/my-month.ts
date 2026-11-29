@@ -82,6 +82,19 @@ export const NOT_PUT_AWAY = `${REAL_DEBIT}
 /** What's left of a debit after the part linked to goals, which counts as saved instead. */
 export const LINKED_PART = `COALESCE((SELECT SUM(l.contribution_amount) FROM expense_investment_links l WHERE l.expense_id = expenses.id), 0)`;
 
+/** Spending: real debits that weren't money put away. Sum MAX(0, amount − LINKED_PART) per category. */
+export const SPENT_WHERE = `${REAL_DEBIT}
+         AND COALESCE(money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer')`;
+/** Deposits and SIPs Arth spotted on a debit that isn't linked to a goal yet. */
+export const SPOTTED_WHERE = `${NOT_PUT_AWAY}
+         AND money_event IN ('fd_open', 'sip', 'investment')`;
+/** Transactions still waiting for review. */
+export const WAITING_WHERE = `status = 'pending_review'
+         AND nature IN ('realized', 'credit') AND deleted_at IS NULL`;
+/** Bills you paid for others: sum split_original_amount − amount. */
+export const OTHERS_SHARE_WHERE = `${NOT_PUT_AWAY}
+         AND household_ref IS NULL AND split_original_amount > amount`;
+
 async function getMyMonthUncached(userId: string, month: string): Promise<MyMonth> {
   const db = getDatabase();
   const { startDate, endDate } = getMonthDateRange(month);
@@ -94,29 +107,25 @@ async function getMyMonthUncached(userId: string, month: string): Promise<MyMont
     invested(userId, startDate, endDate),
     db.getAllAsync<{ category_id: string | null; total: number }>(
       `SELECT category_id, SUM(MAX(0, ${amount} - ${LINKED_PART})) AS total FROM expenses
-       WHERE user_id = ? AND date >= ? AND date <= ? AND ${REAL_DEBIT}
-         AND COALESCE(money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer')
+       WHERE user_id = ? AND date >= ? AND date <= ? AND ${SPENT_WHERE}
        GROUP BY category_id ORDER BY total DESC;`,
       userId, startDate, endDate,
     ),
     db.getAllAsync<{ money_event: string; total: number }>(
       `SELECT money_event, SUM(${amount}) AS total FROM expenses
-       WHERE user_id = ? AND date >= ? AND date <= ? AND ${NOT_PUT_AWAY}
-         AND money_event IN ('fd_open', 'sip', 'investment')
+       WHERE user_id = ? AND date >= ? AND date <= ? AND ${SPOTTED_WHERE}
        GROUP BY money_event;`,
       userId, startDate, endDate,
     ),
     db.getFirstAsync<{ n: number }>(
       `SELECT COUNT(*) AS n FROM expenses
-       WHERE user_id = ? AND date >= ? AND date <= ? AND status = 'pending_review'
-         AND nature IN ('realized', 'credit') AND deleted_at IS NULL;`,
+       WHERE user_id = ? AND date >= ? AND date <= ? AND ${WAITING_WHERE};`,
       userId, startDate, endDate,
     ),
     getCategories(userId),
     db.getFirstAsync<{ total: number | null }>(
       `SELECT SUM(split_original_amount - amount) AS total FROM expenses
-       WHERE user_id = ? AND date >= ? AND date <= ? AND ${NOT_PUT_AWAY}
-         AND household_ref IS NULL AND split_original_amount > amount;`,
+       WHERE user_id = ? AND date >= ? AND date <= ? AND ${OTHERS_SHARE_WHERE};`,
       userId, startDate, endDate,
     ),
     db.getAllAsync<{ amount: number; description: string | null; account_type: string }>(

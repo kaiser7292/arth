@@ -8,7 +8,7 @@
  * sublabels, not primary values.
  */
 
-import { getCurrency, getDecimalsStyle, getNumberGrouping, getReportAmountStyle, getShortAmountStyle, type ShortAmountStyle } from "@/services/locale-preferences";
+import { getCurrency, getDecimalsStyle, getNumberGrouping, getShortAmountStyle, type ShortAmountStyle } from "@/services/locale-preferences";
 import { isAmountsHidden } from "@/services/privacy-mode";
 import { getCurrencyDef, type CurrencyCode, type NumberGrouping } from "@/constants/currencies";
 
@@ -138,11 +138,6 @@ export function formatReportShort(n: number): string {
   }
   const sign = n < 0 && /[1-9]/.test(body) ? "-" : "";
   return sign + symbol + body;
-}
-
-/** A report figure as the user chose to see them: in full, or short (formatReportShort). */
-export function formatReportAmount(n: number): string {
-  return getReportAmountStyle() === "short" ? formatReportShort(n) : formatAmount(n);
 }
 
 /**

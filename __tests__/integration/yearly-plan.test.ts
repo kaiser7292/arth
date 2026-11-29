@@ -34,11 +34,9 @@ jest.mock("../../utils/uuid", () => ({
 
 import {
   getYearlyPlans,
-  getYearlyPlanById,
   getYearlyPlanByFY,
   createYearlyPlan,
   updateYearlyPlan,
-  deleteYearlyPlan,
   getInvestmentBuckets,
   getInvestmentBucketById,
   createInvestmentBucket,
@@ -66,16 +64,6 @@ describe("YearlyPlan", () => {
       expect(mockDb.getAllAsync).toHaveBeenCalledWith(
         expect.stringContaining("ORDER BY financial_year DESC"),
         "user-1",
-      );
-    });
-  });
-
-  describe("getYearlyPlanById", () => {
-    it("queries by ID", async () => {
-      await getYearlyPlanById("plan-1");
-      expect(mockDb.getFirstAsync).toHaveBeenCalledWith(
-        expect.stringContaining("WHERE id = ?"),
-        "plan-1",
       );
     });
   });
@@ -173,23 +161,6 @@ describe("YearlyPlan", () => {
     });
   });
 
-  describe("deleteYearlyPlan", () => {
-    it("cascades delete: contributions → buckets → plan", async () => {
-      await deleteYearlyPlan("plan-1");
-
-      expect(executedRuns.length).toBe(3);
-      // First: delete investment contributions
-      expect(executedRuns[0].sql).toContain(
-        "DELETE FROM investment_contributions",
-      );
-      // Second: delete investment buckets
-      expect(executedRuns[1].sql).toContain(
-        "DELETE FROM investment_buckets",
-      );
-      // Third: delete the plan itself
-      expect(executedRuns[2].sql).toContain("DELETE FROM yearly_plans");
-    });
-  });
 });
 
 // ─── InvestmentBucket CRUD ──────────────────────────────────

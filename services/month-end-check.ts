@@ -61,12 +61,6 @@ export function confirmMonthEnd(accountId: string, cycle: string = getCycleMonth
   settingsStorage.set(CONFIRMED_PREFIX + cycle, JSON.stringify([...set]));
 }
 
-export function unconfirmMonthEnd(accountId: string, cycle: string = getCycleMonth()): void {
-  const set = loadConfirmed(cycle);
-  set.delete(accountId);
-  settingsStorage.set(CONFIRMED_PREFIX + cycle, JSON.stringify([...set]));
-}
-
 /** Pure: compare Arth's figure with the bank's. */
 export function classifyBalance(info: Pick<BalanceSourceInfo, "calculatedBalance" | "autoDetectedBalance" | "isStale">): {
   status: MonthEndStatus;

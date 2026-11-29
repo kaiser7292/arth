@@ -96,7 +96,8 @@ export default function HouseholdScreen() {
     }
     setLoaded(true);
   }, []);
-  useDataRefresh(load);
+  // The join requests live on the relay, the pending join in secure storage: read them every visit.
+  useDataRefresh(load, { reloadOnFocus: true });
 
   // Inline rather than a sheet, so the keyboard can't cover the field.
   const [renaming, setRenaming] = useState(false);

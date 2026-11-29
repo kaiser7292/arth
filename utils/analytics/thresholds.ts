@@ -75,4 +75,3 @@ export const THRESHOLDS = {
   FORECAST_HISTORICAL_WEIGHT_LATE: 0.2,
 } as const;
 
-export type ThresholdKey = keyof typeof THRESHOLDS;

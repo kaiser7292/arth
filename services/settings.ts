@@ -117,8 +117,6 @@ export function subscribeDataVersion(callback: () => void): { remove: () => void
   return { remove: () => listener.remove() };
 }
 
-
-
 // Backup staleness tracking ----------------------------------------------------
 
 /** Record the time of a successful backup (ISO string). */
@@ -204,12 +202,4 @@ export function getOnboardingCompletedVersion(): string | null {
 /** Stamp onboarding complete for the current app version. */
 export function setOnboardingCompletedVersion(appVersion: string): void {
   storage.set(KEYS.ONBOARDING_COMPLETED_VERSION, appVersion);
-}
-
-/**
- * Clear the completed stamp. Called from Settings → Redo onboarding so the
- * wizard runs again on next reload.
- */
-export function clearOnboardingCompletedVersion(): void {
-  storage.delete(KEYS.ONBOARDING_COMPLETED_VERSION);
 }

@@ -35,11 +35,6 @@ export function mergeSiblingKeys(deck: readonly CatchUpCard[], card: Extract<Cat
     .map((c) => c.key);
 }
 
-/** Cards that are a decision about the AI, not a transaction. Resolved by their own key. */
-export function isAiCard(card: CatchUpCard): card is Extract<CatchUpCard, { kind: "ai_reply" | "ai_template" | "ai_merge" }> {
-  return card.kind === "ai_reply" || card.kind === "ai_template" || card.kind === "ai_merge";
-}
-
 function oldestFirst(a: Expense, b: Expense): number {
   if (a.date !== b.date) return a.date < b.date ? -1 : 1;
   return (a.created_at ?? "") < (b.created_at ?? "") ? -1 : 1;
@@ -73,11 +68,6 @@ export function buildCatchUpDeck(snapshot: ReviewQueueSnapshot, ai?: CatchUpAiIt
   ai?.templates.forEach((t) => deck.push({ kind: "ai_template", key: `ai-template-${t.key}`, offerKey: t.key, offer: t.offer }));
   ai?.merges.forEach((offer) => deck.push({ kind: "ai_merge", key: `ai-merge-${offer.key}`, offer }));
   return deck;
-}
-
-/** How many cards Catch Up would show, from a snapshot. Cheap enough for an entry-point badge. */
-export function countCatchUpItems(snapshot: ReviewQueueSnapshot, ai?: CatchUpAiItems): number {
-  return buildCatchUpDeck(snapshot, ai).length;
 }
 
 /**

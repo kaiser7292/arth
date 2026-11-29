@@ -35,7 +35,6 @@ import {
   getPaymentModeById,
   createPaymentMode,
   updatePaymentMode,
-  deletePaymentMode,
   seedDefaultPaymentModes,
 } from "../../services/payment-mode";
 
@@ -94,22 +93,6 @@ describe("updatePaymentMode", () => {
   it("does nothing when no fields provided", async () => {
     await updatePaymentMode("pm-1", {});
     expect(executedRuns.length).toBe(0);
-  });
-});
-
-describe("deletePaymentMode", () => {
-  it("soft-deletes and returns linked expense count", async () => {
-    mockRows["SELECT COUNT(*) as count FROM expenses WHERE payment_mode_id = ? AND deleted_at IS NULL;"] = [
-      { count: 7 },
-    ];
-
-    const linked = await deletePaymentMode("pm-1");
-    expect(linked).toBe(7);
-
-    const update = executedRuns.find((r) =>
-      r.sql.includes("UPDATE payment_modes SET is_active = 0"),
-    );
-    expect(update).toBeDefined();
   });
 });
 

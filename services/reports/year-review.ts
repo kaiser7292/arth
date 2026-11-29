@@ -119,11 +119,14 @@ export async function categoryNames(userId: string): Promise<Map<string, { name:
   return new Map(rows.map((r) => [r.id, { name: r.name, color: r.color }]));
 }
 
+/** A credit that settles money someone owed you (Hisaab): a repayment, not income. */
+export const IS_SETTLEMENT = `EXISTS (SELECT 1 FROM hisaab_entries h WHERE h.linked_expense_id = e.id AND h.type = 'settlement')`;
+
 /** Income: credits that are real money in (see MONEY_IN_FROM), leaving out someone repaying you. */
 export async function moneyIn(userId: string, startDate: string, endDate: string): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ total: number | null }>(
     `SELECT COALESCE(SUM(e.amount), 0) AS total ${MONEY_IN_FROM}
-       AND NOT EXISTS (SELECT 1 FROM hisaab_entries h WHERE h.linked_expense_id = e.id AND h.type = 'settlement');`,
+       AND NOT ${IS_SETTLEMENT};`,
     userId, startDate, endDate,
   );
   return row?.total ?? 0;
@@ -133,7 +136,7 @@ export async function moneyIn(userId: string, startDate: string, endDate: string
 export async function repaymentsIn(userId: string, startDate: string, endDate: string): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ total: number | null }>(
     `SELECT COALESCE(SUM(e.amount), 0) AS total ${MONEY_IN_FROM}
-       AND EXISTS (SELECT 1 FROM hisaab_entries h WHERE h.linked_expense_id = e.id AND h.type = 'settlement');`,
+       AND ${IS_SETTLEMENT};`,
     userId, startDate, endDate,
   );
   return row?.total ?? 0;
@@ -147,15 +150,31 @@ export const TRANSFERS_TO_INVESTMENTS_FROM = `FROM account_transfers t
          AND dst.account_type IN ('demat', 'investment', 'pension')
          AND src.account_type NOT IN ('demat', 'investment', 'pension')`;
 
+/** Debits linked to goals; takes user id, start date, end date. Sum COALESCE(l.contribution_amount, e.amount). */
+export const INVESTMENT_LINKS_FROM = `FROM expense_investment_links l
+       JOIN expenses e ON e.id = l.expense_id
+       WHERE e.user_id = ? AND e.deleted_at IS NULL AND e.status = 'approved'
+         AND e.date >= ? AND e.date <= ?`;
+
+/** Money moved out of an investment account into a bank or wallet; takes user id, start date, end date. */
+export const TRANSFERS_FROM_INVESTMENTS_FROM = `FROM account_transfers t
+       JOIN financial_accounts src ON src.id = t.from_account_id
+       JOIN financial_accounts dst ON dst.id = t.to_account_id
+       WHERE src.user_id = ? AND t.deleted_at IS NULL AND t.date >= ? AND t.date <= ?
+         AND src.account_type IN ('demat', 'investment', 'pension')
+         AND dst.account_type NOT IN ('demat', 'investment', 'pension')`;
+
+/** A redemption flagged from its SMS that the user hasn't sorted yet; takes user id, start date, end date. */
+export const UNSORTED_WITHDRAWALS_FROM = `FROM expenses e
+       WHERE e.user_id = ? AND e.date >= ? AND e.date <= ?
+         AND e.nature = 'credit' AND e.status = 'approved' AND e.deleted_at IS NULL
+         AND e.money_event = 'investment_withdrawal'`;
+
 export async function invested(userId: string, startDate: string, endDate: string): Promise<{ amount: number; linked: number; transfers: number; fdsOpened: number }> {
   const db = getDatabase();
   const [links, transfers, fds] = await Promise.all([
     db.getFirstAsync<{ total: number | null }>(
-      `SELECT COALESCE(SUM(COALESCE(l.contribution_amount, e.amount)), 0) AS total
-       FROM expense_investment_links l
-       JOIN expenses e ON e.id = l.expense_id
-       WHERE e.user_id = ? AND e.deleted_at IS NULL AND e.status = 'approved'
-         AND e.date >= ? AND e.date <= ?;`,
+      `SELECT COALESCE(SUM(COALESCE(l.contribution_amount, e.amount)), 0) AS total ${INVESTMENT_LINKS_FROM};`,
       userId, startDate, endDate,
     ),
     db.getFirstAsync<{ total: number | null }>(
@@ -187,20 +206,11 @@ export async function investmentReturns(userId: string, startDate: string, endDa
   const db = getDatabase();
   const [transfers, unsorted] = await Promise.all([
     db.getFirstAsync<{ total: number | null }>(
-      `SELECT COALESCE(SUM(t.amount), 0) AS total
-       FROM account_transfers t
-       JOIN financial_accounts src ON src.id = t.from_account_id
-       JOIN financial_accounts dst ON dst.id = t.to_account_id
-       WHERE src.user_id = ? AND t.deleted_at IS NULL AND t.date >= ? AND t.date <= ?
-         AND src.account_type IN ('demat', 'investment', 'pension')
-         AND dst.account_type NOT IN ('demat', 'investment', 'pension');`,
+      `SELECT COALESCE(SUM(t.amount), 0) AS total ${TRANSFERS_FROM_INVESTMENTS_FROM};`,
       userId, startDate, endDate,
     ),
     db.getFirstAsync<{ total: number | null }>(
-      `SELECT COALESCE(SUM(e.amount), 0) AS total FROM expenses e
-       WHERE e.user_id = ? AND e.date >= ? AND e.date <= ?
-         AND e.nature = 'credit' AND e.status = 'approved' AND e.deleted_at IS NULL
-         AND e.money_event = 'investment_withdrawal';`,
+      `SELECT COALESCE(SUM(e.amount), 0) AS total ${UNSORTED_WITHDRAWALS_FROM};`,
       userId, startDate, endDate,
     ),
   ]);

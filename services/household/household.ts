@@ -171,6 +171,7 @@ export async function createInvite(): Promise<Invite> {
     b: me?.name ?? "",
   };
   if (h.relay_url !== DEFAULT_RELAY_URL) params.r = h.relay_url;
+  bumpDataVersion();
   return { id, link: `${INVITE_PAGE_URL}#${encodeParams(params)}`, expiresAt };
 }
 
@@ -264,6 +265,7 @@ export async function declineJoin(inviteId: string): Promise<void> {
   const key = await getHouseholdKey(h.id, h.key_version);
   if (key) await relay.declineInvite(h.relay_url, relayToken(key), inviteId).catch(() => undefined);
   await writePendingInvites((await readPendingInvites()).filter((i) => i.id !== inviteId));
+  bumpDataVersion();
 }
 
 // ─── Join (the joining phone) ───
@@ -339,6 +341,7 @@ export async function requestToJoin(link: InviteLink, myName: string): Promise<s
   const code = checkCode(link.inviterBoxPublic, keys.boxPublic, secret);
   const pending: PendingJoin = { link, myName: name, keys, code };
   await SecureStore.setItemAsync(PENDING_JOIN, JSON.stringify(pending));
+  bumpDataVersion();
   return code;
 }
 
@@ -355,6 +358,7 @@ export async function getPendingJoin(): Promise<{ code: string; householdName: s
 
 export async function cancelPendingJoin(): Promise<void> {
   await SecureStore.deleteItemAsync(PENDING_JOIN);
+  bumpDataVersion();
 }
 
 interface AcceptBundle {
