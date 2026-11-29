@@ -22,7 +22,6 @@ import {
   detectBreaches,
   acknowledgeBreach,
   isAcknowledged,
-  clearAcknowledgement,
   unacknowledgedBreaches,
   type BreachedAccount,
 } from "../../services/min-balance";
@@ -156,12 +155,6 @@ describe("ack MMKV flow", () => {
     expect(isAcknowledged("b", "2026-04")).toBe(false);
   });
 
-  it("clearAcknowledgement removes the ack", () => {
-    acknowledgeBreach("a", "2026-04");
-    expect(isAcknowledged("a", "2026-04")).toBe(true);
-    clearAcknowledgement("a", "2026-04");
-    expect(isAcknowledged("a", "2026-04")).toBe(false);
-  });
 });
 
 describe("unacknowledgedBreaches", () => {

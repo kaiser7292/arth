@@ -416,11 +416,3 @@ export async function unmergeMerchantAlias(
   return { smsName: alias.sms_name, expensesUpdated: result.changes };
 }
 
-/**
- * Delete a merchant alias.
- */
-export async function deleteMerchantAlias(aliasId: string): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(`DELETE FROM merchant_aliases WHERE id = ?;`, aliasId);
-  bumpDataVersion();
-}

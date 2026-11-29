@@ -31,59 +31,15 @@ export type SheetType =
   | "summary"
   | "unknown";
 
-/** Column mapping from Excel column → app field. */
-export interface ColumnMapping {
-  excelColumn: string;
-  appField: string;
-}
-
-/** Fields that an expense row can map to. */
-export const EXPENSE_FIELDS = [
-  { key: "date", label: "Date", required: true },
-  { key: "amount", label: "Amount", required: true },
-  { key: "description", label: "Description", required: false },
-  { key: "merchant", label: "Merchant", required: false },
-  { key: "category", label: "Category", required: false },
-  { key: "payment_mode", label: "Payment Mode", required: false },
-  { key: "is_right_spend", label: "Right Spend", required: false },
-  { key: "skip", label: "- Skip -", required: false },
-] as const;
-
-export type ExpenseField = (typeof EXPENSE_FIELDS)[number]["key"];
-
-/** Result of parsing an expense sheet. */
-export interface ParsedExpenseRow {
-  date: string; // YYYY-MM-DD
-  amount: number;
-  description: string | null;
-  merchantName: string | null;
-  categoryName: string | null;
-  paymentModeName: string | null;
-  isRightSpend: number | null; // 0 or 1
-}
-
 // ---------------------------------------------------------------------------
 // File picking
 // ---------------------------------------------------------------------------
-
-/** Max field lengths for imported data — matches manual entry limits. */
-const MAX_LEN = { description: 200, merchant: 100, category: 50, paymentMode: 50 } as const;
-
-/** Truncate a string to a max length, or return null if empty. */
-function truncate(val: unknown, maxLen: number): string | null {
-  if (val === null || val === undefined) return null;
-  const s = String(val).trim();
-  return s ? s.slice(0, maxLen) : null;
-}
 
 /** Max file size for Excel/CSV imports: 10 MB. */
 const MAX_IMPORT_FILE_SIZE = 10 * 1024 * 1024;
 
 /** Allowed extensions for Excel/CSV imports. */
 const ALLOWED_IMPORT_EXTENSIONS = [".xlsx", ".xls", ".csv"];
-
-/** Max rows to import from a single sheet. */
-export const MAX_IMPORT_ROWS = 5000;
 
 /**
  * Opens the document picker and returns file URI + name, or null if cancelled.
@@ -228,89 +184,6 @@ function classifySheet(name: string, columns: string[]): SheetType {
 }
 
 // ---------------------------------------------------------------------------
-// Auto-mapping columns
-// ---------------------------------------------------------------------------
-
-/**
- * Suggest column mappings based on column name heuristics.
- */
-export function suggestColumnMappings(
-  columns: string[],
-): Record<string, ExpenseField> {
-  const mappings: Record<string, ExpenseField> = {};
-
-  for (const col of columns) {
-    const lower = col.toLowerCase().trim();
-
-    if (lower === "date" || lower.includes("date") || lower === "dt") {
-      if (!Object.values(mappings).includes("date")) {
-        mappings[col] = "date";
-      }
-    } else if (
-      lower === "amount" ||
-      lower === "amt" ||
-      lower.includes("amount")
-    ) {
-      if (!Object.values(mappings).includes("amount")) {
-        mappings[col] = "amount";
-      }
-    } else if (
-      lower === "description" ||
-      lower === "desc" ||
-      lower.includes("description") ||
-      lower === "particulars" ||
-      lower === "narration"
-    ) {
-      if (!Object.values(mappings).includes("description")) {
-        mappings[col] = "description";
-      }
-    } else if (
-      lower === "merchant" ||
-      lower.includes("merchant") ||
-      lower === "vendor" ||
-      lower === "payee" ||
-      lower === "shop"
-    ) {
-      if (!Object.values(mappings).includes("merchant")) {
-        mappings[col] = "merchant";
-      }
-    } else if (
-      lower === "category" ||
-      lower === "cat" ||
-      lower.includes("category")
-    ) {
-      if (!Object.values(mappings).includes("category")) {
-        mappings[col] = "category";
-      }
-    } else if (
-      lower === "payment mode" ||
-      lower === "payment" ||
-      lower === "mode" ||
-      lower.includes("payment") ||
-      lower === "paid via" ||
-      lower === "paid by"
-    ) {
-      if (!Object.values(mappings).includes("payment_mode")) {
-        mappings[col] = "payment_mode";
-      }
-    } else if (
-      lower === "right spend" ||
-      lower.includes("right") ||
-      lower === "rs" ||
-      lower === "right_spend"
-    ) {
-      if (!Object.values(mappings).includes("is_right_spend")) {
-        mappings[col] = "is_right_spend";
-      }
-    } else {
-      mappings[col] = "skip";
-    }
-  }
-
-  return mappings;
-}
-
-// ---------------------------------------------------------------------------
 // Date parsing
 // ---------------------------------------------------------------------------
 
@@ -410,84 +283,6 @@ export function parseRightSpend(value: unknown): number | null {
   if (str === "yes" || str === "y" || str === "1" || str === "true") return 1;
   if (str === "no" || str === "n" || str === "0" || str === "false") return 0;
   return null;
-}
-
-// ---------------------------------------------------------------------------
-// Expense import
-// ---------------------------------------------------------------------------
-
-/**
- * Parse expense rows from a sheet using the provided column mappings.
- */
-export function parseExpenseRows(
-  workbook: XLSXType.WorkBook,
-  sheetName: string,
-  mappings: Record<string, ExpenseField>,
-): ParsedExpenseRow[] {
-  const XLSX = loadXLSX();
-  const sheet = workbook.Sheets[sheetName];
-  const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: null,
-  });
-
-  const rows: ParsedExpenseRow[] = [];
-  const capped = json.slice(0, MAX_IMPORT_ROWS);
-
-  // Build reverse mapping: field → column
-  const fieldToCol: Partial<Record<ExpenseField, string>> = {};
-  for (const [col, field] of Object.entries(mappings)) {
-    if (field !== "skip") {
-      fieldToCol[field] = col;
-    }
-  }
-
-  for (const row of capped) {
-    const rawDate = fieldToCol.date
-      ? (row as Record<string, unknown>)[fieldToCol.date]
-      : null;
-    const rawAmount = fieldToCol.amount
-      ? (row as Record<string, unknown>)[fieldToCol.amount]
-      : null;
-
-    const date = parseDate(rawDate);
-    const amount = parseAmount(rawAmount);
-
-    // Skip rows without valid date or amount
-    if (!date || !amount) continue;
-
-    const description = fieldToCol.description
-      ? truncate((row as Record<string, unknown>)[fieldToCol.description], MAX_LEN.description)
-      : null;
-
-    const merchantName = fieldToCol.merchant
-      ? truncate((row as Record<string, unknown>)[fieldToCol.merchant], MAX_LEN.merchant)
-      : null;
-
-    const categoryName = fieldToCol.category
-      ? truncate((row as Record<string, unknown>)[fieldToCol.category], MAX_LEN.category)
-      : null;
-
-    const paymentModeName = fieldToCol.payment_mode
-      ? truncate((row as Record<string, unknown>)[fieldToCol.payment_mode], MAX_LEN.paymentMode)
-      : null;
-
-    const rawRS = fieldToCol.is_right_spend
-      ? (row as Record<string, unknown>)[fieldToCol.is_right_spend]
-      : null;
-    const isRightSpend = parseRightSpend(rawRS);
-
-    rows.push({
-      date,
-      amount,
-      description,
-      merchantName,
-      categoryName,
-      paymentModeName,
-      isRightSpend,
-    });
-  }
-
-  return rows;
 }
 
 // ---------------------------------------------------------------------------

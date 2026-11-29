@@ -132,6 +132,21 @@ export async function getDismissedDuplicateGroups(
   return result;
 }
 
+/**
+ * The columns the duplicate rules compare. The scan reads only these for six months of
+ * transactions, then reads whole rows just for the few that turn out to be duplicates (the cards
+ * show them in full). A rule that needs another column adds it here; TypeScript points at it.
+ */
+const SCAN_COLUMNS = [
+  "id", "date", "due_date", "created_at", "amount", "split_original_amount", "account_id",
+  "merchant_name", "description", "nature", "refund_of_expense_id", "purchase_group_id",
+] as const;
+type ScanRow = Pick<Expense, (typeof SCAN_COLUMNS)[number]>;
+interface Group<T> {
+  expenses: T[];
+  reason: string;
+}
+
 export interface DuplicateGroup {
   /** All expenses in this duplicate group */
   expenses: Expense[];
@@ -175,7 +190,7 @@ function merchantsMatch(a: string | null, b: string | null): boolean {
  * Uses split_original_amount when present (the full transaction amount before split),
  * so a split expense of 250 (from 500) correctly matches another 500 expense.
  */
-function effectiveAmount(exp: Expense): number {
+function effectiveAmount(exp: ScanRow): number {
   return exp.split_original_amount ?? exp.amount;
 }
 
@@ -201,7 +216,7 @@ function sameSign(a: number, b: number): boolean {
  * Two legs of the same split-tender purchase (same purchase_group_id) must
  * never be clustered as duplicates — they are deliberate siblings, not dupes.
  */
-function sameSplitTenderGroup(a: Expense, b: Expense): boolean {
+function sameSplitTenderGroup(a: ScanRow, b: ScanRow): boolean {
   return (
     a.purchase_group_id != null &&
     b.purchase_group_id != null &&
@@ -230,12 +245,12 @@ function descriptionsDistinct(a: string | null | undefined, b: string | null | u
  * Groups expenses by (effectiveAmount, date), then clusters by
  * merchant similarity + account compatibility.
  */
-function findDuplicateGroups(
-  expenses: Expense[],
+function findDuplicateGroups<T extends ScanRow>(
+  expenses: T[],
   labelPrefix: string,
-): DuplicateGroup[] {
+): Group<T>[] {
   // Group by (effective amount, date) composite key
-  const groupMap = new Map<string, Expense[]>();
+  const groupMap = new Map<string, T[]>();
 
   for (const exp of expenses) {
     // Defense-in-depth: refunds are filtered at the SQL layer too, but skip
@@ -255,13 +270,13 @@ function findDuplicateGroups(
   }
 
   // Find groups with 2+ expenses that also have matching merchants + compatible accounts
-  const duplicateGroups: DuplicateGroup[] = [];
+  const duplicateGroups: Group<T>[] = [];
 
   for (const [, group] of groupMap) {
     if (group.length < 2) continue;
 
     // Within this amount+date group, cluster by merchant similarity + account compatibility
-    const clusters: Expense[][] = [];
+    const clusters: T[][] = [];
 
     for (const exp of group) {
       let foundCluster = false;
@@ -308,11 +323,11 @@ function findDuplicateGroups(
  * accidental double-entries without the false-positive noise of same-month
  * detection (which flags any identical-price recurring purchase).
  */
-function findNearbyDuplicateGroups(
-  expenses: Expense[],
-  sameDayGroups: DuplicateGroup[],
+function findNearbyDuplicateGroups<T extends ScanRow>(
+  expenses: T[],
+  sameDayGroups: Group<T>[],
   labelPrefix: string,
-): DuplicateGroup[] {
+): Group<T>[] {
   const alreadyFlagged = new Set<string>();
   for (const group of sameDayGroups) {
     for (const exp of group.expenses) alreadyFlagged.add(exp.id);
@@ -327,7 +342,7 @@ function findNearbyDuplicateGroups(
   );
 
   // Group by (nature, effectiveAmount) — no date bucket; window handled below.
-  const amountMap = new Map<string, Expense[]>();
+  const amountMap = new Map<string, T[]>();
   for (const exp of candidates) {
     const key = `${exp.nature}|${effectiveAmount(exp)}`;
     const existing = amountMap.get(key);
@@ -335,14 +350,14 @@ function findNearbyDuplicateGroups(
     else amountMap.set(key, [exp]);
   }
 
-  const duplicateGroups: DuplicateGroup[] = [];
+  const duplicateGroups: Group<T>[] = [];
   const usedIds = new Set<string>();
 
   for (const [, group] of amountMap) {
     if (group.length < 2) continue;
 
     // Cluster by merchant similarity + account compatibility (same as same-day).
-    const clusters: Expense[][] = [];
+    const clusters: T[][] = [];
     for (const exp of group) {
       let placed = false;
       for (const cluster of clusters) {
@@ -379,7 +394,7 @@ function findNearbyDuplicateGroups(
         const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
 
         // Collect entries within 3 days of the anchor (different date only).
-        const window: Expense[] = [anchor];
+        const window: T[] = [anchor];
         for (let j = i + 1; j < sorted.length; j++) {
           const exp = sorted[j];
           if (usedIds.has(exp.id)) continue;
@@ -402,6 +417,25 @@ function findNearbyDuplicateGroups(
   }
 
   return duplicateGroups;
+}
+
+/** Whole rows for the transactions in the groups, in the same order (the cards show them in full). */
+async function withWholeRows(groups: Group<ScanRow>[], asShown: (e: Expense) => Expense = (e) => e): Promise<DuplicateGroup[]> {
+  const ids = [...new Set(groups.flatMap((g) => g.expenses.map((e) => e.id)))];
+  if (ids.length === 0) return [];
+  const db = getDatabase();
+  const byId = new Map<string, Expense>();
+  // In batches, well under SQLite's limit on query parameters.
+  for (let i = 0; i < ids.length; i += 500) {
+    const batch = ids.slice(i, i + 500);
+    const rows = await db.getAllAsync<Expense>(`SELECT * FROM expenses WHERE id IN (${batch.map(() => "?").join(",")});`, ...batch);
+    for (const r of rows) byId.set(r.id, asShown(r));
+  }
+  return groups
+    .map((g) => ({ reason: g.reason, expenses: g.expenses.map((e) => byId.get(e.id)).filter((e): e is Expense => e != null) }))
+    // A transaction gone between the two reads (deleted meanwhile): leave its group out, so a card's
+    // "3 transactions of …" never shows two.
+    .filter((g, i) => g.expenses.length === groups[i].expenses.length);
 }
 
 /**
@@ -430,8 +464,8 @@ export async function scanForDuplicates(
   // of anything else, and clustering a refund with its own original (or with
   // another unrelated refund of the same amount/merchant/month) produces
   // noisy false positives in the review queue.
-  const expenses = await db.getAllAsync<Expense>(
-    `SELECT * FROM expenses
+  const expenses = await db.getAllAsync<ScanRow>(
+    `SELECT ${SCAN_COLUMNS.join(", ")} FROM expenses
      WHERE user_id = ? AND nature IN ('realized', 'credit') AND status != 'rejected'
        AND deleted_at IS NULL AND date >= ?
        AND refund_of_expense_id IS NULL
@@ -442,7 +476,7 @@ export async function scanForDuplicates(
 
   const sameDayGroups = findDuplicateGroups(expenses, "");
   const monthlyGroups = findNearbyDuplicateGroups(expenses, sameDayGroups, "");
-  const groups = [...sameDayGroups, ...monthlyGroups];
+  const groups = await withWholeRows([...sameDayGroups, ...monthlyGroups]);
 
   return {
     groups,
@@ -461,8 +495,8 @@ export async function scanForDuplicateForecasts(
 ): Promise<DuplicateScanResult> {
   const db = getDatabase();
 
-  const forecasts = await db.getAllAsync<Expense>(
-    `SELECT * FROM expenses
+  const forecasts = await db.getAllAsync<ScanRow>(
+    `SELECT ${SCAN_COLUMNS.join(", ")} FROM expenses
      WHERE user_id = ? AND nature = 'forecast' AND status != 'rejected' AND deleted_at IS NULL
        AND refund_of_expense_id IS NULL
      ORDER BY due_date ASC, created_at DESC;`,
@@ -473,7 +507,8 @@ export async function scanForDuplicateForecasts(
   const mapped = forecasts.map((f) => ({ ...f, date: f.due_date ?? f.date }));
   const sameDayGroups = findDuplicateGroups(mapped, "Upcoming: ");
   const monthlyGroups = findNearbyDuplicateGroups(mapped, sameDayGroups, "Upcoming: ");
-  const groups = [...sameDayGroups, ...monthlyGroups];
+  // Shown with the due date as the date, as they were compared.
+  const groups = await withWholeRows([...sameDayGroups, ...monthlyGroups], (f) => ({ ...f, date: f.due_date ?? f.date }));
 
   return {
     groups,

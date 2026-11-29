@@ -1,6 +1,6 @@
 import { getDatabase } from "@/database";
 import { getMonthDateRange, getDaysElapsed, getDaysRemaining } from "@/utils/budget-helpers";
-import { getSpendingRows, median } from "./spending-rows";
+import { getSpendingRows, median, type SpendingRow } from "./spending-rows";
 import { THRESHOLDS } from "@/utils/analytics/thresholds";
 import type {
   RealisticForecast,
@@ -11,7 +11,6 @@ import type {
   ConfidenceLevel,
   YearEndForecast,
 } from "@/utils/analytics/types";
-import type { Expense } from "@/services/expense-types";
 import type { ExpenseClassificationRow } from "./classifier";
 import {
   getActiveClassifications,
@@ -25,7 +24,7 @@ import { normalizeMerchant } from "@/services/smart-categorizer";
 export interface ForecastInput {
   userId: string;
   month: string;
-  expenses: Expense[];
+  expenses: SpendingRow[];
   classifications: ExpenseClassificationRow[];
   budgets: Budget[];
   historicalVariableAvg: number;
@@ -45,8 +44,8 @@ export async function forecastMonthEndRealistic(input: ForecastInput): Promise<R
   const fixedClassifications = getFixedClassifications(classifications);
 
   // Classify current month expenses
-  const fixedExpenses: Expense[] = [];
-  const variableExpenses: Expense[] = [];
+  const fixedExpenses: SpendingRow[] = [];
+  const variableExpenses: SpendingRow[] = [];
 
   for (const e of expenses) {
     const cls = classifyExpense(e, classifications);
@@ -187,14 +186,14 @@ export async function forecastMonthEndRealistic(input: ForecastInput): Promise<R
 }
 
 export function forecastCategoryRealistic(
-  expenses: Expense[],
+  expenses: SpendingRow[],
   classifications: ExpenseClassificationRow[],
   budgets: Budget[],
   month: string
 ): CategoryForecast[] {
   const daysLeft = getDaysRemaining(month);
   const variableDays = getDaysElapsed(month);
-  const categoryMap = new Map<string, { fixed: number; variable: Expense[] }>();
+  const categoryMap = new Map<string, { fixed: number; variable: SpendingRow[] }>();
 
   for (const e of expenses) {
     const catId = e.category_id ?? "__uncategorized__";
@@ -334,7 +333,7 @@ function blendProjection(
 }
 
 function calculateCategoryPaces(
-  variableExpenses: Expense[],
+  variableExpenses: SpendingRow[],
   daysElapsed: number,
   daysLeft: number,
   budgets: Budget[]

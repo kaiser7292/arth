@@ -16,16 +16,6 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Longer than this, the calendar shows one cell per month instead of per day. */
 const DAY_GRID_MAX_DAYS = 62;
 
-/** Spending per day of a month, from the Budget tab's spending rows (index 0 is day 1). Pure. */
-export function perDayFrom(rows: { date: string; amount: number }[], days: number): number[] {
-  const out = new Array<number>(days).fill(0);
-  for (const r of rows) {
-    const d = Number(r.date.slice(8, 10));
-    if (d >= 1 && d <= days) out[d - 1] += r.amount;
-  }
-  return out;
-}
-
 /** 0 (nothing) to 4 (one of the biggest), by where a value sits among the ones with spending. Pure. */
 export function shadeOf(v: number, all: number[]): number {
   if (v <= 0) return 0;

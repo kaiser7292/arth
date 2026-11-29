@@ -33,16 +33,6 @@ export function changePctColor(pct: number): string {
   return STATUS_COLORS.neutral;
 }
 
-/** Account type categorical colours — fixed, semantically tied to account meaning. */
-export const ACCOUNT_TYPE_COLORS: Record<string, string> = DATA_HEX.accountType;
-
-/** Right-spend score colour based on percentage. */
-export function rightSpendColor(pct: number): string {
-  if (pct >= 70) return STATUS_COLORS.success;
-  if (pct >= 50) return STATUS_COLORS.warning;
-  return STATUS_COLORS.error;
-}
-
 /**
  * Chart colours (axis labels, gridlines, point fills). Separate from STATUS_COLORS because they
  * convey hierarchy, not meaning.

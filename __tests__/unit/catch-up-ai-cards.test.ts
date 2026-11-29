@@ -4,7 +4,7 @@
  */
 
 import type { Expense } from "../../services/expense";
-import { buildCatchUpDeck, countCatchUpItems, isAiCard, isCardStale, mergeSiblingKeys } from "../../services/catch-up";
+import { buildCatchUpDeck, isCardStale, mergeSiblingKeys } from "../../services/catch-up";
 import type { CatchUpAiItems } from "../../services/catch-up-ai";
 import type { MergeOffer } from "../../services/ai/tasks/merchant-merge";
 import type { TemplateOffer } from "../../services/ai/tasks/graduate-template";
@@ -36,17 +36,11 @@ describe("Catch Up AI cards", () => {
       ai({ replyWaiting: true, templates: [{ key: "t1", offer: template }], merges: [merge] }),
     );
     expect(deck.map((c) => c.kind)).toEqual(["ai_reply", "pending", "uncategorized", "ai_template", "ai_merge"]);
-    expect(deck.filter(isAiCard)).toHaveLength(3);
   });
 
   it("makes no AI cards when nothing waits, or when none are passed", () => {
     expect(buildCatchUpDeck(snap({ pending: [exp("p1")] }), ai()).map((c) => c.kind)).toEqual(["pending"]);
     expect(buildCatchUpDeck(snap({ pending: [exp("p1")] })).map((c) => c.kind)).toEqual(["pending"]);
-  });
-
-  it("counts AI cards with the deck's other cards", () => {
-    expect(countCatchUpItems(snap(), ai({ replyWaiting: true, merges: [merge] }))).toBe(2);
-    expect(countCatchUpItems(snap())).toBe(0);
   });
 
   it("sets aside other Same place? cards that share a name once one pair merges", () => {

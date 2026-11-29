@@ -30,13 +30,7 @@ jest.mock("../../utils/uuid", () => ({
 import {
   getBudgetsForMonth,
   getBudget,
-  getBudgetById,
   upsertBudget,
-  updateBudget,
-  deleteBudget,
-  getBreakdowns,
-  addBreakdown,
-  deleteBreakdown,
   getCurrentMonth,
 } from "../../services/budget";
 
@@ -66,16 +60,6 @@ describe("getBudget", () => {
       "user-1",
       "cat-1",
       "2026-04",
-    );
-  });
-});
-
-describe("getBudgetById", () => {
-  it("queries by ID", async () => {
-    await getBudgetById("budget-1");
-    expect(mockDb.getFirstAsync).toHaveBeenCalledWith(
-      expect.stringContaining("WHERE id = ?"),
-      "budget-1",
     );
   });
 });
@@ -129,91 +113,6 @@ describe("upsertBudget", () => {
     expect(upsert!.params).toEqual(["existing-budget", "user-1", "cat-1", "2026-04", 10000, "Updated"]);
   });
 });
-
-describe("updateBudget", () => {
-  it("updates only provided fields", async () => {
-    await updateBudget("budget-1", { amount: 15000 });
-
-    const update = executedRuns.find((r) => r.sql.includes("UPDATE budgets"));
-    expect(update!.sql).toContain("amount = ?");
-    expect(update!.sql).not.toContain("notes = ?");
-    expect(update!.params).toEqual([15000, "budget-1"]);
-  });
-
-  it("does nothing when no fields provided", async () => {
-    await updateBudget("budget-1", {});
-    expect(executedRuns.length).toBe(0);
-  });
-});
-
-describe("deleteBudget", () => {
-  it("deletes breakdowns first, then the budget", async () => {
-    await deleteBudget("budget-1");
-
-    expect(executedRuns.length).toBe(2);
-    expect(executedRuns[0].sql).toContain("DELETE FROM budget_breakdowns");
-    expect(executedRuns[0].params).toEqual(["budget-1"]);
-    expect(executedRuns[1].sql).toContain("DELETE FROM budgets");
-    expect(executedRuns[1].params).toEqual(["budget-1"]);
-  });
-});
-
-describe("getBreakdowns", () => {
-  it("queries breakdowns for a budget", async () => {
-    await getBreakdowns("budget-1");
-    expect(mockDb.getAllAsync).toHaveBeenCalledWith(
-      expect.stringContaining("WHERE budget_id = ?"),
-      "budget-1",
-    );
-  });
-});
-
-describe("addBreakdown", () => {
-  it("inserts a breakdown line", async () => {
-    const id = await addBreakdown({
-      budget_id: "budget-1",
-      line_item: "Petrol",
-      formula: "697.5 km / 10 * Rs 110",
-      amount: 7673,
-    });
-
-    expect(id).toBe("test-budget-uuid-1");
-    const insert = executedRuns.find((r) =>
-      r.sql.includes("INSERT INTO budget_breakdowns"),
-    );
-    expect(insert!.params).toEqual([
-      "test-budget-uuid-1",
-      "budget-1",
-      "Petrol",
-      "697.5 km / 10 * Rs 110",
-      7673,
-    ]);
-  });
-
-  it("sets formula to null when not provided", async () => {
-    await addBreakdown({
-      budget_id: "budget-1",
-      line_item: "Misc",
-      amount: 500,
-    });
-
-    const insert = executedRuns.find((r) =>
-      r.sql.includes("INSERT INTO budget_breakdowns"),
-    );
-    expect(insert!.params[3]).toBeNull();
-  });
-});
-
-describe("deleteBreakdown", () => {
-  it("deletes a breakdown line", async () => {
-    await deleteBreakdown("bd-1");
-    const del = executedRuns.find((r) =>
-      r.sql.includes("DELETE FROM budget_breakdowns WHERE id"),
-    );
-    expect(del!.params).toEqual(["bd-1"]);
-  });
-});
-
 
 describe("getCurrentMonth", () => {
   it("returns current month in YYYY-MM format", () => {

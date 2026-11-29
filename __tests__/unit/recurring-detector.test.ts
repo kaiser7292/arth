@@ -51,8 +51,6 @@ import {
   getRecurringTransactions,
   confirmRecurring,
   dismissRecurring,
-  getUpcomingRecurring,
-  checkNewExpenseForRecurring,
 } from "../../services/recurring-detector";
 
 beforeEach(() => {
@@ -241,74 +239,3 @@ describe("dismissRecurring", () => {
   });
 });
 
-// ═══════════════════════════════════════════════
-// checkNewExpenseForRecurring
-// ═══════════════════════════════════════════════
-
-describe("checkNewExpenseForRecurring", () => {
-  it("does nothing when merchant is null", async () => {
-    await checkNewExpenseForRecurring("user-1", null, 199, "2026-04-10", null, null);
-    expect(mockDb.getFirstAsync).not.toHaveBeenCalled();
-  });
-
-  it("updates existing recurring with new occurrence", async () => {
-    mockDb.getFirstAsync.mockResolvedValueOnce({
-      id: "rec-1",
-      amount: 199,
-      frequency: "monthly",
-      occurrence_count: 3,
-    });
-
-    await checkNewExpenseForRecurring("user-1", "NETFLIX", 199, "2026-04-10", "cat-1", "acc-1");
-
-    const update = executedRuns.find((r) => r.sql.includes("UPDATE recurring_transactions"));
-    expect(update).toBeDefined();
-    expect(update!.params).toContain("2026-04-10"); // last_seen_date
-    expect(update!.params).toContain("2026-05-10"); // next_expected_date
-    expect(update!.params).toContain(4); // occurrence_count incremented
-  });
-
-  it("matches zero-amount recurring without division by zero", async () => {
-    mockDb.getFirstAsync.mockResolvedValueOnce({
-      id: "rec-1",
-      amount: 0,
-      frequency: "monthly",
-      occurrence_count: 3,
-    });
-
-    await checkNewExpenseForRecurring("user-1", "FREE TRIAL", 0, "2026-04-10", "cat-1", "acc-1");
-
-    const update = executedRuns.find((r) => r.sql.includes("UPDATE recurring_transactions"));
-    expect(update).toBeDefined();
-    expect(update!.params).toContain(4); // occurrence_count incremented
-  });
-
-  it("rejects non-zero amount when recurring is zero-amount", async () => {
-    mockDb.getFirstAsync.mockResolvedValueOnce({
-      id: "rec-1",
-      amount: 0,
-      frequency: "monthly",
-      occurrence_count: 3,
-    });
-
-    await checkNewExpenseForRecurring("user-1", "FREE TRIAL", 100, "2026-04-10", null, null);
-
-    const update = executedRuns.find((r) => r.sql.includes("UPDATE recurring_transactions"));
-    expect(update).toBeUndefined();
-  });
-
-  it("skips update when amount is outside 5% tolerance", async () => {
-    mockDb.getFirstAsync.mockResolvedValueOnce({
-      id: "rec-1",
-      amount: 199,
-      frequency: "monthly",
-      occurrence_count: 3,
-    });
-
-    // Amount 500 is way outside 5% of 199
-    await checkNewExpenseForRecurring("user-1", "NETFLIX", 500, "2026-04-10", null, null);
-
-    const update = executedRuns.find((r) => r.sql.includes("UPDATE recurring_transactions"));
-    expect(update).toBeUndefined();
-  });
-});

@@ -23,11 +23,6 @@ export function toHex(channels: Channels): string {
   );
 }
 
-/** "15 118 110" → "rgb(15, 118, 110)". React Native needs the comma form. */
-export function toRgb(channels: Channels): string {
-  return "rgb(" + channels.split(/\s+/).join(", ") + ")";
-}
-
 /**
  * "15 118 110", 0.1 → "rgba(15, 118, 110, 0.1)".
  * Replaces the old `acAlpha()` 8-digit-hex trick, which RN accepts but which is inconsistent with

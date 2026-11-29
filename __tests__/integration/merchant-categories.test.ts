@@ -35,7 +35,7 @@ import { createCategory, getCategories, seedDefaultCategories, updateCategory } 
 import {
   applyRuleToPastTransactions, applyRulesToPastTransactions, countMerchantRulesForCategory, countPastTransactionsForRule, findRuleForMerchant,
   forgetLearnedMerchant, keywordForAlwaysFile, keywordFromMerchant, listLearnedMerchants,
-  listMerchantRules, moveMerchantRules, resetOrRemoveMerchantRule, setMerchantRule, setMerchantRuleActive,
+  listMerchantRules, resetOrRemoveMerchantRule, setMerchantRule, setMerchantRuleActive,
 } from "../../services/merchant-categories";
 import { categorizeByMerchant, recordCategoryCorrection, seedMerchantMappings } from "../../services/smart-categorizer";
 
@@ -204,7 +204,5 @@ describe("merchant categories", () => {
 
     await updateCategory(await catId("Dining & drinks"), { is_active: 0 });
     expect((await rule("swiggy")).categoryMissing).toBe(true);
-    await moveMerchantRules("Dining & drinks", "Dining");
-    expect(await rule("swiggy")).toMatchObject({ categoryName: "Dining", categoryMissing: false });
   });
 });

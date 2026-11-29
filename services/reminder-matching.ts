@@ -49,10 +49,6 @@ export function dismissReminderMatch(ruleId: string, expenseId: string): void {
   saveDismissed(existing);
 }
 
-export function isDismissed(ruleId: string, expenseId: string): boolean {
-  return loadDismissed().some((p) => p.ruleId === ruleId && p.expenseId === expenseId);
-}
-
 /** Purge dismissed pairs older than TTL or where the expense no longer exists. */
 export function pruneExpiredDismissals(): void {
   const cutoff = Date.now() - DISMISS_TTL_DAYS * 86_400_000;

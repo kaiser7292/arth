@@ -24,7 +24,6 @@
 
 import { getDatabase } from "@/database";
 import { getBrokerLinkedAccount } from "@/services/broker-link";
-import type { CapitalGainsTaxInput } from "@/services/tax-engine";
 
 export type GainClass = "equity" | "gold" | "debt" | "crypto";
 
@@ -230,73 +229,3 @@ export async function getAccountGains(accountId: string): Promise<AccountGains> 
   return { withdrawals: list, remainingCost, realisedGain: round2(list.reduce((s, w) => s + w.gain, 0)) };
 }
 
-/** Every withdrawal gain in a tax year (April - March), across all investment accounts. */
-export async function getRealizedGainsForTaxYear(userId: string, fy: number): Promise<WithdrawalGain[]> {
-  const db = getDatabase();
-  const accounts = await db.getAllAsync<{ id: string }>(
-    `SELECT DISTINCT fa.id FROM financial_accounts fa
-       JOIN account_transfers t ON t.from_account_id = fa.id AND t.deleted_at IS NULL
-      WHERE fa.user_id = ? AND fa.account_type IN ('investment', 'demat')
-        AND t.date >= ? AND t.date <= ?;`,
-    userId,
-    `${fy}-04-01`,
-    `${fy + 1}-03-31`,
-  );
-  const all: WithdrawalGain[] = [];
-  for (const a of accounts) {
-    const g = await getAccountGains(a.id);
-    all.push(...g.withdrawals.filter((w) => w.fy === fy));
-  }
-  return all.sort((a, b) => a.date.localeCompare(b.date));
-}
-
-export interface GainsTaxInputs {
-  /** Added to the Income Calculator's own figures. */
-  input: Pick<CapitalGainsTaxInput, "equity_ltcg" | "equity_stcg" | "debt" | "gold" | "crypto">;
-  /** About 1% of crypto sale proceeds - deducted by the exchange (TDS), claimable as credit. */
-  cryptoTds: number;
-}
-
-/**
- * Turn a year's withdrawal gains into the tax engine's buckets, applying the set-off rules:
- * an equity short-term loss offsets short- then long-term gains; a long-term loss only long-term;
- * gold short-term is taxed at slab with debt; crypto - each sale stands alone, losses count for
- * nothing.
- */
-export function toTaxInputs(gains: WithdrawalGain[]): GainsTaxInputs {
-  let eqShort = 0;
-  let eqLong = 0;
-  let debt = 0;
-  let gold = 0;
-  let crypto = 0;
-  let cryptoProceeds = 0;
-  for (const g of gains) {
-    if (g.assetClass === "equity") {
-      eqShort += g.shortTerm;
-      eqLong += g.longTerm;
-    } else if (g.assetClass === "gold") {
-      gold += g.longTerm;
-      debt += g.shortTerm;
-    } else if (g.assetClass === "debt") {
-      debt += g.gain;
-    } else {
-      crypto += Math.max(g.gain, 0);
-      cryptoProceeds += g.proceeds;
-    }
-  }
-  if (eqLong < 0) eqLong = 0;
-  if (eqShort < 0) {
-    eqLong = Math.max(eqLong + eqShort, 0);
-    eqShort = 0;
-  }
-  return {
-    input: {
-      equity_stcg: round2(eqShort),
-      equity_ltcg: round2(eqLong),
-      debt: round2(Math.max(debt, 0)),
-      gold: round2(Math.max(gold, 0)),
-      crypto: round2(crypto),
-    },
-    cryptoTds: round2(cryptoProceeds * 0.01),
-  };
-}

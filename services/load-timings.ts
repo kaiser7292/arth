@@ -50,6 +50,33 @@ export function recordLoad(screen: string, why: string, ms: number): void {
   }, 2000);
 }
 
+/**
+ * Time a background job (the scan on opening, a backup, AI reading, report warm-up…) and list it
+ * in Speed diagnostics as "job: <name>". Screens share one database with these jobs, so a slow
+ * screen is often waiting behind one: this shows which. Passes the job's result or error through.
+ */
+export function timeJob<T>(name: string, run: () => Promise<T>): Promise<T> {
+  const t0 = Date.now();
+  const done = () => recordLoad(`job: ${name}`, "background", Date.now() - t0);
+  let p: Promise<T>;
+  try {
+    p = run();
+  } catch (e) {
+    done();
+    return Promise.reject(e);
+  }
+  return p.then(
+    (v) => {
+      done();
+      return v;
+    },
+    (e) => {
+      done();
+      throw e;
+    },
+  );
+}
+
 export function loadTimings(): LoadTiming[] {
   return [...read()];
 }

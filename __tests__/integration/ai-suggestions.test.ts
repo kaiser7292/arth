@@ -44,7 +44,6 @@ import { buildAiExport, DEFAULT_AI_EXPORT_SECTIONS } from "../../services/ai-exp
 import { buildReplyInstructions, shortRef } from "../../services/ai-reply-format";
 import {
   applySuggestions,
-  DELIBERATE_TYPES,
   findSuggestionObjects,
   readAiReply,
   SUGGESTION_GROUPS,
@@ -302,8 +301,6 @@ describe("a full setup: income, savings target, buckets and goals", () => {
       "The savings target must be between 1 and 90 percent",
       "The goal needs a date in the future",
     ]);
-    // every one of these is a deliberate yes
-    expect(result.accepted.every((s) => DELIBERATE_TYPES.has(s.type))).toBe(true);
 
     const applied = await applySuggestions(USER, result.accepted, TODAY);
     expect(applied.failed).toEqual([]);

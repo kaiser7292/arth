@@ -23,14 +23,6 @@ export interface PaymentMode {
   is_active: number;
 }
 
-export interface AccountPaymentModeLink {
-  id: string;
-  account_id: string;
-  payment_mode_id: string;
-  first_seen_date: string;
-  created_at: string;
-}
-
 export interface AccountWithModes {
   account: FinancialAccount;
   linkedModes: PaymentMode[];

@@ -32,7 +32,7 @@ import { runMigrations } from "../../database/migrations";
 import { seedDefaultUser } from "../../database/seed";
 import { DEFAULT_USER_ID } from "../../constants/app";
 import {
-  createCategory, deleteCategory, getCategoryById, getRecentCategoriesForMerchant, hardDeleteCategory, setCategoryParent, updateCategory,
+  createCategory, getCategoryById, getRecentCategoriesForMerchant, hardDeleteCategory, setCategoryParent, updateCategory,
 } from "../../services/category";
 import { countFilteredExpenses, getExpenseTotalsByCategory, getExpenseIdsByCategory, getFilteredGroupTotals } from "../../services/expense";
 import { TABLE_SCHEMAS } from "../../database/TABLE_SCHEMAS";
@@ -102,10 +102,7 @@ describe("sub-categories", () => {
     expect(await countFilteredExpenses(U, { categoryIds: [groceries] })).toBe(1);
   });
 
-  it("deleting, hiding or removing a parent moves its sub-categories up", async () => {
-    await deleteCategory(food);
-    expect((await getCategoryById(groceries))?.parent_id).toBeNull();
-
+  it("hiding or removing a parent moves its sub-categories up", async () => {
     const travel = await createCategory({ user_id: U, name: "Travel" });
     const cab = await createCategory({ user_id: U, name: "Cab", parent_id: travel });
     await updateCategory(travel, { is_active: 0 });

@@ -43,7 +43,6 @@ jest.mock("../../services/storage", () => ({
 }));
 jest.mock("../../services/financial-account", () => ({
   addOrUpdateSnapshot: jest.fn(),
-  updateFundBalance: jest.fn(),
 }));
 const mockLink = { id: null as string | null };
 jest.mock("../../services/vault", () => ({

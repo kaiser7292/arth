@@ -56,6 +56,8 @@ export default function AiScreen() {
       const r = await getOnDeviceReason();
       setReason(built || r === "not-in-build" ? r : null);
     }, [built]),
+    // The on-device model downloads on the phone side, outside Arth: read its status every visit.
+    { reloadOnFocus: true },
   );
 
   const toggleReading = (v: boolean) => {

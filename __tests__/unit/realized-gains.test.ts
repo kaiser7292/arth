@@ -1,7 +1,7 @@
 jest.mock("../../database", () => ({ getDatabase: () => ({}) }));
 jest.mock("../../services/broker-link", () => ({ getBrokerLinkedAccount: () => null }));
 
-import { replayAccount, taxYearOf, toTaxInputs, type FlowEvent, type WithdrawalGain } from "../../services/realized-gains";
+import { replayAccount, taxYearOf, type FlowEvent } from "../../services/realized-gains";
 import { computeCapitalGainsTax } from "../../services/tax-engine";
 
 const reading = (rows: { date: string; value: number }[]) => (date: string) => {
@@ -63,31 +63,6 @@ describe("taxYearOf", () => {
   it("runs April to March", () => {
     expect(taxYearOf("2026-03-31")).toBe(2025);
     expect(taxYearOf("2026-04-01")).toBe(2026);
-  });
-});
-
-const g = (over: Partial<WithdrawalGain>): WithdrawalGain => ({
-  transferId: "t", accountId: "a", accountName: "A", date: "2026-06-01", fy: 2026, assetClass: "equity",
-  proceeds: 0, cost: 0, gain: 0, shortTerm: 0, longTerm: 0, ...over,
-});
-
-describe("toTaxInputs", () => {
-  it("crypto: each sale alone, a loss counts for nothing; ~1% TDS", () => {
-    const r = toTaxInputs([
-      g({ assetClass: "crypto", gain: 1835.19, shortTerm: 1835.19, proceeds: 11717.94 }),
-      g({ assetClass: "crypto", gain: -500, shortTerm: -500, proceeds: 1000 }),
-    ]);
-    expect(r.input.crypto).toBe(1835.19);
-    expect(r.cryptoTds).toBe(127.18);
-  });
-
-  it("equity: a short-term loss offsets short then long-term gains; a long-term loss only long", () => {
-    expect(toTaxInputs([g({ shortTerm: -300, longTerm: 1000, gain: 700 })]).input).toMatchObject({ equity_stcg: 0, equity_ltcg: 700 });
-    expect(toTaxInputs([g({ shortTerm: 500, longTerm: -800, gain: -300 })]).input).toMatchObject({ equity_stcg: 500, equity_ltcg: 0 });
-  });
-
-  it("gold: long-term at 12.5%, short-term with debt at slab", () => {
-    expect(toTaxInputs([g({ assetClass: "gold", shortTerm: 200, longTerm: 300, gain: 500 })]).input).toMatchObject({ gold: 300, debt: 200 });
   });
 });
 

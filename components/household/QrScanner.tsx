@@ -17,8 +17,6 @@ try {
   camera = null;
 }
 
-export const scannerAvailable = () => camera != null;
-
 interface Props {
   onScanned: (data: string) => void;
 }

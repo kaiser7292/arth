@@ -74,23 +74,6 @@ export async function getActivePolicies(userId: string | number = 1): Promise<In
   );
 }
 
-export async function getPoliciesByType(userId: string | number, type: PolicyType): Promise<InsurancePolicy[]> {
-  const db = getDatabase();
-  return db.getAllAsync<InsurancePolicy>(
-    "SELECT * FROM insurance_policies WHERE user_id = ? AND policy_type = ? AND deleted_at IS NULL ORDER BY provider_name",
-    userId,
-    type,
-  );
-}
-
-export async function getPolicyById(id: string): Promise<InsurancePolicy | null> {
-  const db = getDatabase();
-  return db.getFirstAsync<InsurancePolicy>(
-    "SELECT * FROM insurance_policies WHERE id = ? AND deleted_at IS NULL",
-    id,
-  );
-}
-
 export async function addPolicy(userId: string | number, input: InsurancePolicyInput): Promise<string> {
   const db = getDatabase();
   const id = generateUUID();

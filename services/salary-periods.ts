@@ -12,7 +12,6 @@ import { getCurrentFY } from "@/utils/fiscal-year";
  * all read from here. Salary only; business income has no salary-tagged credits to compare.
  */
 
-export type SalaryMonthOffset = -1 | 0 | 1;
 export type SalaryMonthStatus = "match" | "more" | "less" | "missing" | "upcoming";
 
 export interface SalaryMonth {
@@ -156,6 +155,37 @@ export async function getSalaryForMonth(userId: string, month: string): Promise<
     if (c.date.slice(0, 7) === month) arrived += c.amount;
   }
   return { counted, arrived };
+}
+
+/**
+ * getSalaryForMonth for a run of months, with one read of the credits: the same rule, month by
+ * month (each month looks at credits up to two months either side, with its own year's setting).
+ */
+export async function getSalaryForMonths(userId: string, months: string[]): Promise<Map<string, { counted: number; arrived: number }>> {
+  const out = new Map<string, { counted: number; arrived: number }>();
+  if (months.length === 0) return out;
+  const sorted = [...months].sort();
+  const years = [...new Set(sorted.map(financialYearOf))];
+  const offsets = new Map<string, number>();
+  for (const fy of years) {
+    const profile = await getSalaryProfileByFY(userId, fy).catch(() => null);
+    offsets.set(fy, profile?.salary_month_offset ?? 0);
+  }
+  const credits = await salaryCredits(userId, firstDay(shiftMonth(sorted[0], -2)), lastDay(shiftMonth(sorted[sorted.length - 1], 2)));
+  for (const month of sorted) {
+    const offset = offsets.get(financialYearOf(month)) ?? 0;
+    const from = firstDay(shiftMonth(month, -2));
+    const to = lastDay(shiftMonth(month, 2));
+    let counted = 0;
+    let arrived = 0;
+    for (const c of credits) {
+      if (c.date < from || c.date > to) continue;
+      if (creditPeriod(c.date, c.salary_for_month, offset) === month) counted += c.amount;
+      if (c.date.slice(0, 7) === month) arrived += c.amount;
+    }
+    out.set(month, { counted, arrived });
+  }
+  return out;
 }
 
 /** The income credits counted for a month, wherever they arrived. */

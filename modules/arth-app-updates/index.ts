@@ -6,9 +6,6 @@ const Native = requireOptionalNativeModule<{
   startPlayUpdate(): Promise<boolean>;
 }>("ArthAppUpdates");
 
-/** Android only, and only in a build with the native module. */
-export const isAppUpdatesAvailable = Native != null;
-
 /** The app that installed Arth: "com.android.vending" for the Play Store; null for an APK. */
 export function installerPackage(): string | null {
   try {

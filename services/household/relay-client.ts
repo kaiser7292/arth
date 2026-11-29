@@ -14,9 +14,6 @@ export class RelayError extends Error {
   }
 }
 
-/** 0 = couldn't reach the relay at all (offline, timeout). */
-export const isOffline = (e: unknown) => e instanceof RelayError && e.status === 0;
-
 interface Call {
   method: "GET" | "POST" | "PUT" | "DELETE";
   path: string;

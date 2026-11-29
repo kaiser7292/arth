@@ -4,6 +4,7 @@
  * as suggestions; the person's reply (accepted / dismissed) is kept so it's never asked again.
  */
 
+import { bumpDataVersion } from "@/services/settings";
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { generateUUID } from "@/utils/uuid";
@@ -135,5 +136,6 @@ export async function answerAiJob(kind: AiJobKind, refId: string, answer: "accep
     answer,
   );
   await db.runAsync(`UPDATE ai_jobs SET status = ?, done_at = datetime('now') WHERE user_id = ? AND kind = ? AND ref_id = ?;`, answer, userId, kind, refId);
+  bumpDataVersion();
 }
 

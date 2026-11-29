@@ -1,5 +1,5 @@
 /**
- * Listening, shared by voice entry, voice search and Ask Arth (docs/SPEED_AND_VOICE_PROPOSAL.md §2.2 A):
+ * Listening, shared by voice entry and voice search (docs/SPEED_AND_VOICE_PROPOSAL.md §2.2 A):
  *
  *   A1  your words appear as you speak (`live`)
  *   A2  your own words are passed as hints (Android 13+ honours them)
@@ -26,7 +26,7 @@ const SILENCE_MS = 2500;
 const BASE_HINTS = ["GPay", "PhonePe", "Paytm", "UPI", "CRED", "BHIM", "lakh", "crore", "hazaar", "rupees", "Swiggy", "Zomato", "Blinkit"];
 
 /** The capture listening now, app-wide: starting another one cancels it, so one sentence never
- *  lands on two screens (voice entry and Ask Arth, say). */
+ *  lands on two screens (voice entry and voice search, say). */
 let currentAbort: (() => void) | null = null;
 
 /** Words said so far, without the pieces repeated by engines that resend everything each time. */

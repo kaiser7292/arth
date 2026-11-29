@@ -1,7 +1,7 @@
 {
   "name": "artha",
   "main": "index.js",
-  "version": "5.2.2",
+  "version": "5.2.3",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
@@ -104,6 +104,8 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "testPathIgnorePatterns": ["/node_modules/", "<rootDir>/.claude/"],
+    "modulePathIgnorePatterns": ["<rootDir>/.claude/"],
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|react-navigation|@react-navigation/.*|nativewind|react-native-css-interop)"
     ]

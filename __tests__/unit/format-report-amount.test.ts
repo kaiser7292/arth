@@ -16,7 +16,7 @@ jest.mock("../../services/locale-preferences", () => ({
   getDecimalsStyle: () => mockDecimals,
 }));
 
-import { formatAmount, formatExactAmount, formatReportAmount, formatReportShort } from "../../utils/format";
+import { formatAmount, formatExactAmount, formatReportShort } from "../../utils/format";
 import { isAmountsHidden } from "../../services/privacy-mode";
 
 afterEach(() => {
@@ -26,13 +26,9 @@ afterEach(() => {
   (isAmountsHidden as jest.Mock).mockReturnValue(false);
 });
 
-it("is the full figure until short is chosen", () => {
-  expect(formatReportAmount(2492209.1)).toBe("₹24,92,209.10");
-});
-
 it("short: two places in lakh and crore, trailing zeros dropped", () => {
   mockReportStyle = "short";
-  expect(formatReportAmount(2492209.1)).toBe("₹24.92L");
+  expect(formatReportShort(2492209.1)).toBe("₹24.92L");
   expect(formatReportShort(126400000)).toBe("₹12.64Cr");
   expect(formatReportShort(300000)).toBe("₹3L");
   expect(formatReportShort(65433.85)).toBe("₹65.43K");

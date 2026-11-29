@@ -114,18 +114,6 @@ export function setNotificationEnabled(category: NotificationCategory, enabled: 
   storage.set(key, enabled);
 }
 
-/**
- * Get all notification preferences as a map.
- */
-export function getNotificationPreferences(): Record<NotificationCategory, boolean> {
-  return {
-    overdue_forecast: isNotificationEnabled("overdue_forecast"),
-    upcoming_due: isNotificationEnabled("upcoming_due"),
-    scheduled_backup: isNotificationEnabled("scheduled_backup"),
-    new_transaction: isNotificationEnabled("new_transaction"),
-  };
-}
-
 // ─── Send Notifications ───
 
 export interface NotificationData {
@@ -152,47 +140,4 @@ export async function sendLocalNotification(
     },
     trigger: null, // immediate
   });
-}
-
-/**
- * Schedule a notification with a delay (in seconds).
- */
-export async function scheduleDelayedNotification(
-  title: string,
-  body: string,
-  delaySeconds: number,
-  data?: NotificationData,
-): Promise<string> {
-  return Notifications.scheduleNotificationAsync({
-    content: {
-      title,
-      body,
-      data: data ?? {},
-      sound: true,
-      ...(Platform.OS === "android" ? { channelId: "artha-default" } : {}),
-    },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: delaySeconds },
-  });
-}
-
-/**
- * Cancel a scheduled notification by ID.
- */
-export async function cancelNotification(id: string): Promise<void> {
-  await Notifications.cancelScheduledNotificationAsync(id);
-}
-
-/**
- * Cancel all scheduled notifications.
- */
-export async function cancelAllNotifications(): Promise<void> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
-}
-
-/**
- * Get count of all pending scheduled notifications.
- */
-export async function getPendingNotificationCount(): Promise<number> {
-  const pending = await Notifications.getAllScheduledNotificationsAsync();
-  return pending.length;
 }

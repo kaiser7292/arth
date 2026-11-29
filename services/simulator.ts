@@ -217,19 +217,6 @@ export interface ScenarioOverview {
 // means the same thing the ledger pages call "today".
 // ═══════════════════════════════════════════════════════════════════════
 
-function pad2(n: number): string {
-  return n < 10 ? `0${n}` : `${n}`;
-}
-
-function endOfMonthIso(ref: string = todayIso()): string {
-  const [y, m] = ref.split("-").map(Number);
-  if (!Number.isFinite(y) || !Number.isFinite(m)) return ref;
-  // Day 0 of next month = last day of this month. Construct using local
-  // Date so DST transitions don't shift us.
-  const last = new Date(y, m, 0);
-  return `${last.getFullYear()}-${pad2(last.getMonth() + 1)}-${pad2(last.getDate())}`;
-}
-
 function assertISODate(value: string, field: string): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new Error(`${field} must be YYYY-MM-DD`);
@@ -239,111 +226,6 @@ function assertISODate(value: string, field: string): void {
 // ═══════════════════════════════════════════════════════════════════════
 // Scenario CRUD
 // ═══════════════════════════════════════════════════════════════════════
-
-/**
- * Load (or create) the default scenario. Rolls forward the horizon + wipes
- * stale/fulfilled/dismissed entries + re-seeds if the stored horizon has
- * passed. Always returns the freshest active default.
- */
-export interface DefaultScenarioResult {
-  scenario: SimulationScenario;
-  /** True when the scenario was newly created on this call (or had its horizon rolled forward). */
-  justSeeded: boolean;
-}
-
-export async function getOrCreateDefaultScenario(
-  userId: string,
-): Promise<DefaultScenarioResult> {
-  const db = getDatabase();
-  const today = todayIso();
-
-  // v16.0.1 — fetch ALL default rows, not just one. Race-condition /
-  // historic-bug cleanup: if more than one is_default row exists for this
-  // user (v16.0.0 shipped without a uniqueness guard), keep the oldest and
-  // demote the rest to is_default=0 so they become ordinary scenarios
-  // (user can archive/delete from the UI). Works in place of a DB
-  // constraint which would require a data migration.
-  const allDefaults = await db.getAllAsync<SimulationScenario>(
-    `SELECT * FROM simulation_scenarios
-     WHERE user_id = ? AND is_default = 1 AND archived_at IS NULL
-     ORDER BY created_at ASC;`,
-    userId,
-  );
-
-  let row: SimulationScenario | null = null;
-  if (allDefaults.length === 0) {
-    row = null;
-  } else {
-    row = allDefaults[0];
-    if (allDefaults.length > 1) {
-      // Demote extras. They keep their entries but become plain named
-      // scenarios the user can review + delete.
-      const extraIds = allDefaults.slice(1).map((s) => s.id);
-      const placeholders = extraIds.map(() => "?").join(",");
-      await db.runAsync(
-        `UPDATE simulation_scenarios
-         SET is_default = 0,
-             name = 'Duplicate default · ' || substr(id, 1, 8),
-             updated_at = datetime('now')
-         WHERE id IN (${placeholders});`,
-        ...extraIds,
-      );
-      bumpDataVersion();
-    }
-  }
-
-  let justSeeded = false;
-
-  if (!row) {
-    const id = generateUUID();
-    const horizon = endOfMonthIso(today);
-    await db.runAsync(
-      `INSERT INTO simulation_scenarios (id, user_id, name, horizon_date, is_default)
-       VALUES (?, ?, 'This month', ?, 1);`,
-      id,
-      userId,
-      horizon,
-    );
-    row = await db.getFirstAsync<SimulationScenario>(
-      `SELECT * FROM simulation_scenarios WHERE id = ?;`,
-      id,
-    );
-    justSeeded = true;
-    bumpDataVersion();
-    return { scenario: row!, justSeeded };
-  }
-
-  // Roll forward if horizon has passed.
-  if (row.horizon_date < today) {
-    const newHorizon = endOfMonthIso(today);
-    await db.runAsync(
-      `UPDATE simulation_scenarios
-       SET horizon_date = ?, updated_at = datetime('now')
-       WHERE id = ?;`,
-      newHorizon,
-      row.id,
-    );
-    // Purge entries that are no longer relevant — anything non-upcoming,
-    // or upcoming but dated before today (those become stale-on-reconcile
-    // under the new horizon anyway, and there's no value carrying over
-    // rescheduled-but-missed entries into a fresh month).
-    await db.runAsync(
-      `DELETE FROM simulation_entries
-       WHERE scenario_id = ?
-         AND (status IN ('fulfilled','dismissed','stale') OR date < ?);`,
-      row.id,
-      today,
-    );
-    row = await db.getFirstAsync<SimulationScenario>(
-      `SELECT * FROM simulation_scenarios WHERE id = ?;`,
-      row.id,
-    );
-    justSeeded = true;
-    bumpDataVersion();
-  }
-
-  return { scenario: row!, justSeeded };
-}
 
 export async function listActiveScenarios(
   userId: string,

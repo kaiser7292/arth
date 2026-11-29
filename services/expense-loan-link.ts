@@ -66,31 +66,6 @@ export async function getLoanLinkForExpense(
   );
 }
 
-export async function getLinkedExpenseIdsForLoan(
-  loanAccountId: string,
-): Promise<Set<string>> {
-  const db = getDatabase();
-  const rows = await db.getAllAsync<{ expense_id: string }>(
-    `SELECT l.expense_id FROM expense_loan_links l
-     JOIN expenses e ON e.id = l.expense_id
-     WHERE l.loan_account_id = ? AND e.deleted_at IS NULL;`,
-    loanAccountId,
-  );
-  return new Set(rows.map((r) => r.expense_id));
-}
-
-/** All loan-linked expense IDs for a user (budget + insights exclusion). */
-export async function getAllLoanLinkedExpenseIds(userId: string): Promise<Set<string>> {
-  const db = getDatabase();
-  const rows = await db.getAllAsync<{ expense_id: string }>(
-    `SELECT l.expense_id FROM expense_loan_links l
-     JOIN expenses e ON e.id = l.expense_id
-     WHERE e.user_id = ? AND e.deleted_at IS NULL;`,
-    userId,
-  );
-  return new Set(rows.map((r) => r.expense_id));
-}
-
 // ─── Link as EMI ──────────────────────────────────────────
 
 /**

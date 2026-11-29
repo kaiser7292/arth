@@ -103,8 +103,6 @@ export interface TaxInput {
  */
 const EPF_CEILING_OLD_MONTHLY = 15000;
 const EPF_CEILING_NEW_MONTHLY = 25000;
-/** First day the ₹25,000 ceiling applies. */
-export const EPF_CEILING_CHANGE_DATE = "2026-09-17";
 /** Annual cap under the old ceiling — the default for callers that don't say which year. */
 const EPF_LEGACY_ANNUAL_CAP = EPF_CEILING_OLD_MONTHLY * 12;
 

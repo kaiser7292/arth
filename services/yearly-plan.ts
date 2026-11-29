@@ -62,16 +62,6 @@ export async function getYearlyPlans(userId: string): Promise<YearlyPlan[]> {
   );
 }
 
-export async function getYearlyPlanById(
-  id: string,
-): Promise<YearlyPlan | null> {
-  const db = getDatabase();
-  return db.getFirstAsync<YearlyPlan>(
-    "SELECT * FROM yearly_plans WHERE id = ?;",
-    id,
-  );
-}
-
 export async function getYearlyPlanByFY(
   userId: string,
   financialYear: string,
@@ -166,25 +156,6 @@ export async function updateYearlyPlan(
     `UPDATE yearly_plans SET ${fields.join(", ")} WHERE id = ?;`,
     ...values,
   );
-  bumpDataVersion();
-}
-
-export async function deleteYearlyPlan(id: string): Promise<void> {
-  const db = getDatabase();
-  await db.withTransactionAsync(async () => {
-    // Delete child records first (investment contributions → buckets → plan).
-    // FKs don't have ON DELETE CASCADE, so order matters.
-    await db.runAsync(
-      `DELETE FROM investment_contributions
-       WHERE investment_bucket_id IN (SELECT id FROM investment_buckets WHERE yearly_plan_id = ?);`,
-      id,
-    );
-    await db.runAsync(
-      "DELETE FROM investment_buckets WHERE yearly_plan_id = ?;",
-      id,
-    );
-    await db.runAsync("DELETE FROM yearly_plans WHERE id = ?;", id);
-  });
   bumpDataVersion();
 }
 
@@ -761,43 +732,6 @@ export async function getLinkedBucketContributionsTotal(
     milestoneId,
   );
   return row?.total ?? 0;
-}
-
-// ─── Auto-Build & Projection ──────────────────────────────
-
-/**
- * Project a plan into the next FY by applying hike and inflation.
- */
-export function projectNextFY(
-  currentPlan: {
-    annual_salary_in_hand: number;
-    expected_bonus: number;
-    salary_hike_pct: number;
-    total_planned_expenses: number;
-    total_planned_investments: number;
-    total_planned_milestones: number;
-    savings_rate_target_pct: number;
-  },
-  inflationPct: number = 8,
-): {
-  annual_salary_in_hand: number;
-  expected_bonus: number;
-  total_planned_expenses: number;
-  total_planned_investments: number;
-  total_planned_milestones: number;
-  savings_rate_target_pct: number;
-} {
-  const inflationMul = 1 + inflationPct / 100;
-  const hikeMul = 1 + currentPlan.salary_hike_pct / 100;
-
-  return {
-    annual_salary_in_hand: Math.round(currentPlan.annual_salary_in_hand * hikeMul),
-    expected_bonus: Math.round(currentPlan.expected_bonus * hikeMul),
-    total_planned_expenses: Math.round(currentPlan.total_planned_expenses * inflationMul),
-    total_planned_investments: Math.round(currentPlan.total_planned_investments * inflationMul),
-    total_planned_milestones: currentPlan.total_planned_milestones, // keep as-is, specific goals
-    savings_rate_target_pct: currentPlan.savings_rate_target_pct,
-  };
 }
 
 // ─── Derive Yearly Plan (V1) ─────────────────────────────

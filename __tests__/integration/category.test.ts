@@ -44,7 +44,6 @@ import {
   getCategoryById,
   createCategory,
   updateCategory,
-  deleteCategory,
   seedDefaultCategories,
 } from "../../services/category";
 
@@ -143,20 +142,6 @@ describe("updateCategory", () => {
   it("does nothing when no fields provided", async () => {
     await updateCategory("cat-1", {});
     expect(executedRuns.length).toBe(0);
-  });
-});
-
-describe("deleteCategory", () => {
-  it("soft-deletes by setting is_active = 0", async () => {
-    mockRows["SELECT COUNT(*) as count FROM expenses WHERE category_id = ? AND nature = 'realized' AND deleted_at IS NULL;"] = [
-      { count: 3 },
-    ];
-
-    const linkedCount = await deleteCategory("cat-1");
-
-    expect(linkedCount).toBe(3);
-    const update = executedRuns.find((r) => r.sql.includes("UPDATE categories SET is_active = 0"));
-    expect(update).toBeDefined();
   });
 });
 

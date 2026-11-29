@@ -247,38 +247,6 @@ export async function getMilestonesForFY(
   });
 }
 
-/**
- * Total PLANNED milestone contributions for a user in a given FY.
- * Includes completed milestones that were planned to be active in that FY
- * (e.g., a milestone targeted for FY 2025-26 that completed in Mar 2026 still
- * had a plan of ₹X for that year). Used for Planned-vs-Actual YoY reporting.
- */
-export async function getTotalPlannedMilestonesForFY(
-  userId: string,
-  financialYear: string,
-): Promise<number> {
-  const db = getDatabase();
-  const targetYear = parseInt(financialYear, 10);
-  const all = await db.getAllAsync<LifeMilestone>(
-    "SELECT * FROM life_milestones WHERE user_id = ?;",
-    userId,
-  );
-  let total = 0;
-  for (const m of all) {
-    if (!m.start_financial_year) {
-      // Legacy milestones with no start_financial_year have no FY scoping;
-      // skip them from planned-by-FY (avoids double-counting across every FY).
-      continue;
-    }
-    const startYear = parseInt(m.start_financial_year, 10);
-    const durationFYs = getDurationFYs(m);
-    const endYear = startYear + durationFYs - 1;
-    if (targetYear < startYear || targetYear > endYear) continue;
-    total += getPlannedMilestoneContributionForFY(m, financialYear);
-  }
-  return Math.round(total * 100) / 100;
-}
-
 export async function createLifeMilestone(
   input: CreateLifeMilestoneInput,
 ): Promise<string> {

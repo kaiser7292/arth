@@ -38,11 +38,6 @@ export function categoryPath<C extends TreeCategory>(category: C, byId: Readonly
   return parent && parent.id !== category.id ? `${parent.name} › ${category.name}` : category.name;
 }
 
-/** The category budgets count this one toward: its parent if it has one, else itself. */
-export function rollupCategoryId<C extends TreeCategory>(category: C, byId: ReadonlyMap<string, C>): string {
-  return category.parent_id && byId.has(category.parent_id) ? category.parent_id : category.id;
-}
-
 /**
  * Why `childId` can't move under `parentId`, or null if it can. One level only: the new parent must
  * be top-level, and a category that has sub-categories can't become one.

@@ -359,7 +359,6 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "household_ref", // migration 087
   ] as const,
 
-
   merchant_aliases: [
     "id",
     "user_id",
@@ -1050,6 +1049,3 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
   ] as const,
 } as const;
 
-// Type helper to get column names for a specific table
-export type TableName = keyof typeof TABLE_SCHEMAS;
-export type ColumnsOf<T extends TableName> = (typeof TABLE_SCHEMAS)[T][number];

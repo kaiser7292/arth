@@ -6,7 +6,6 @@
  */
 
 import {
-  getOrCreateDefaultScenario,
   createScenario,
   updateScenario,
   archiveScenario,
@@ -59,109 +58,6 @@ beforeEach(() => {
 // ═══════════════════════════════════════════════════════════════════════
 
 describe("Scenario CRUD", () => {
-  it("creates the default scenario on first open", async () => {
-    // v16.0.1 — service now uses getAllAsync for the initial defaults fetch.
-    // Empty array → no existing default → insert + refetch.
-    mockAllAsyncQueue = [[]];
-    mockFirstAsyncQueue = [
-      {
-        id: "sim-1",
-        user_id: "user-1",
-        name: "This month",
-        horizon_date: "2026-05-31",
-        is_default: 1,
-        created_at: "x",
-        updated_at: "x",
-        archived_at: null,
-      },
-    ];
-    const res = await getOrCreateDefaultScenario("user-1");
-    expect(res.scenario.is_default).toBe(1);
-    expect(res.justSeeded).toBe(true);
-    const insert = executedRuns.find((r) => r.sql.includes("INSERT INTO simulation_scenarios"));
-    expect(insert).toBeDefined();
-    expect(insert!.params).toContain("user-1");
-    // Default name is hard-coded in the SQL literal, not a param.
-    expect(insert!.sql).toContain("'This month'");
-  });
-
-  it("demotes duplicate default scenarios down to is_default=0 (race / historic dupe cleanup)", async () => {
-    // v16.0.1 — if multiple is_default=1 rows exist (shipped without a
-    // uniqueness guard in v16.0.0), keep the oldest, demote the rest.
-    mockAllAsyncQueue = [
-      [
-        { id: "oldest", user_id: "user-1", name: "This month", horizon_date: "2099-12-31", is_default: 1, created_at: "2026-05-01", updated_at: "x", archived_at: null },
-        { id: "dupe-1", user_id: "user-1", name: "This month", horizon_date: "2099-12-31", is_default: 1, created_at: "2026-05-02", updated_at: "x", archived_at: null },
-        { id: "dupe-2", user_id: "user-1", name: "This month", horizon_date: "2099-12-31", is_default: 1, created_at: "2026-05-03", updated_at: "x", archived_at: null },
-      ],
-    ];
-    await getOrCreateDefaultScenario("user-1");
-    const demote = executedRuns.find(
-      (r) => r.sql.includes("UPDATE simulation_scenarios") && r.sql.includes("is_default = 0"),
-    );
-    expect(demote).toBeDefined();
-    expect(demote!.params).toEqual(["dupe-1", "dupe-2"]);
-  });
-
-  it("rolls the default scenario's horizon forward when it's passed", async () => {
-    const oldHorizon = "1999-01-01";
-    mockAllAsyncQueue = [
-      [
-        {
-          id: "sim-default",
-          user_id: "user-1",
-          name: "This month",
-          horizon_date: oldHorizon,
-          is_default: 1,
-          created_at: "x",
-          updated_at: "x",
-          archived_at: null,
-        },
-      ],
-    ];
-    mockFirstAsyncQueue = [
-      // After roll-forward — refetch returns the updated row (test only checks SQL)
-      {
-        id: "sim-default",
-        user_id: "user-1",
-        name: "This month",
-        horizon_date: "2099-01-01",
-        is_default: 1,
-        created_at: "x",
-        updated_at: "x",
-        archived_at: null,
-      },
-    ];
-    const res = await getOrCreateDefaultScenario("user-1");
-    expect(res.justSeeded).toBe(true);
-    const update = executedRuns.find(
-      (r) => r.sql.includes("UPDATE simulation_scenarios") && r.sql.includes("horizon_date"),
-    );
-    expect(update).toBeDefined();
-    const cleanup = executedRuns.find((r) =>
-      r.sql.includes("DELETE FROM simulation_entries") && r.sql.includes("status IN"),
-    );
-    expect(cleanup).toBeDefined();
-  });
-
-  it("does NOT roll forward when horizon is in the future (justSeeded = false)", async () => {
-    mockAllAsyncQueue = [
-      [
-        {
-          id: "sim-default",
-          user_id: "user-1",
-          name: "This month",
-          horizon_date: "2099-12-31",
-          is_default: 1,
-          created_at: "x",
-          updated_at: "x",
-          archived_at: null,
-        },
-      ],
-    ];
-    const res = await getOrCreateDefaultScenario("user-1");
-    expect(res.justSeeded).toBe(false);
-  });
 
   it("creates a named scenario with validated horizon", async () => {
     const id = await createScenario("user-1", {

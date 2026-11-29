@@ -371,6 +371,3 @@ export function getContextualArticles(contextKey: string): DocsIndexEntry[] {
   return INDEX_BUNDLE.entries.filter((e) => e.contextKeys.includes(contextKey));
 }
 
-export function getIndexVersion(): string {
-  return INDEX_BUNDLE.version;
-}

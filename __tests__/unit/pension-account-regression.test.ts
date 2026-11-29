@@ -3,7 +3,6 @@
  *   #1 Account type validation — isValidAccountType accepts 'pension'
  *   #2 Account creation with pension type — createManualAccount accepts pension
  *   #3 Account type update — updateAccountType accepts pension
- *   #4 Pension summary — getPensionSummary returns correct data
  *   #5 SMS account filter — getSmsScanAccountIds/setSmsScanAccountIds persist
  *   #6 Home preload — pensionAccounts included in HomePreloadData
  *
@@ -86,52 +85,6 @@ describe("#3 Account type update", () => {
   it("updateAccountType function exists", async () => {
     const { updateAccountType } = require("../../services/financial-account");
     expect(updateAccountType).toBeDefined();
-  });
-});
-
-// ────────────────────────────────────────────────────────────────────────
-// #4 Pension summary — getPensionSummary returns correct data
-// ────────────────────────────────────────────────────────────────────────
-
-describe("#4 Pension summary", () => {
-  it("getPensionSummary returns correct totals", async () => {
-    const { getPensionSummary } = require("../../services/financial-account");
-    
-    mockRows["SELECT * FROM financial_accounts WHERE user_id = ? AND account_type = 'pension' AND is_active = 1 AND closed_at IS NULL"] = [
-      {
-        id: "acc-1",
-        last_known_balance: 50000,
-        last_balance_date: "2026-04-15",
-      },
-      {
-        id: "acc-2",
-        last_known_balance: 30000,
-        last_balance_date: "2026-04-10",
-      },
-      {
-        id: "acc-3",
-        last_known_balance: 20000,
-        last_balance_date: null,
-      },
-    ];
-
-    const summary = await getPensionSummary("u-1");
-
-    expect(summary.totalBalance).toBe(100000);
-    expect(summary.accountCount).toBe(3);
-    expect(summary.lastContributionDate).toBe("2026-04-15");
-  });
-
-  it("getPensionSummary returns zero for no pension accounts", async () => {
-    const { getPensionSummary } = require("../../services/financial-account");
-    
-    mockRows["SELECT * FROM financial_accounts WHERE user_id = ? AND account_type = 'pension' AND is_active = 1 AND closed_at IS NULL"] = [];
-
-    const summary = await getPensionSummary("u-1");
-
-    expect(summary.totalBalance).toBe(0);
-    expect(summary.accountCount).toBe(0);
-    expect(summary.lastContributionDate).toBeNull();
   });
 });
 

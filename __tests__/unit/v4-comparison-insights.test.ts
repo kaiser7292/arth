@@ -3,8 +3,6 @@
  *
  * Tests the comparison-insights.ts service:
  * - getComparisonPresets: date range calculation for 4 presets
- * - getWeekBounds (via getWeeklyComparison): Monday-Sunday week bounds
- * - getDateRangeComparison + getWeeklyComparison: delegated to DB (mocked)
  * - Helper functions: round2, deltaPct
  */
 
@@ -14,7 +12,6 @@
 import {
   getComparisonPresets,
   getDateRangeComparison,
-  getWeeklyComparison,
 } from "../../services/comparison-insights";
 
 // ══════════════════════════════════════════
@@ -347,48 +344,3 @@ describe("getDateRangeComparison", () => {
   });
 });
 
-// ══════════════════════════════════════════
-// getWeeklyComparison — Delegates to Core
-// ══════════════════════════════════════════
-
-describe("getWeeklyComparison", () => {
-  it("returns comparison for current week vs previous week", async () => {
-    mockGetFirstAsync.mockResolvedValue({ total: 0, count: 0 });
-    mockGetAllAsync.mockResolvedValue([]);
-
-    const result = await getWeeklyComparison("user-1");
-
-    // Should have two week ranges
-    expect(result.range1.start).toBeDefined();
-    expect(result.range1.end).toBeDefined();
-    expect(result.range2.start).toBeDefined();
-    expect(result.range2.end).toBeDefined();
-
-    // Range 1 should be previous week (before range 2)
-    expect(result.range1.start < result.range2.start).toBe(true);
-  });
-
-  it("respects weekOffset parameter", async () => {
-    mockGetFirstAsync.mockResolvedValue({ total: 0, count: 0 });
-    mockGetAllAsync.mockResolvedValue([]);
-
-    const currentWeek = await getWeeklyComparison("user-1", 0);
-    const lastWeek = await getWeeklyComparison("user-1", -1);
-
-    // Last week's range2 should be before current week's range2
-    expect(lastWeek.range2.start < currentWeek.range2.start).toBe(true);
-  });
-
-  it("each range spans exactly one week (Mon-Sun)", async () => {
-    mockGetFirstAsync.mockResolvedValue({ total: 0, count: 0 });
-    mockGetAllAsync.mockResolvedValue([]);
-
-    const result = await getWeeklyComparison("user-1");
-
-    const r1Days = (new Date(result.range1.end).getTime() - new Date(result.range1.start).getTime()) / (1000 * 60 * 60 * 24);
-    const r2Days = (new Date(result.range2.end).getTime() - new Date(result.range2.start).getTime()) / (1000 * 60 * 60 * 24);
-
-    expect(r1Days).toBe(6);
-    expect(r2Days).toBe(6);
-  });
-});

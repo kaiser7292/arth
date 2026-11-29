@@ -482,33 +482,3 @@ export async function getAuditLog(
   return filtered.slice(0, limit);
 }
 
-/**
- * Aggregate counts for the filter chips. Cheap — runs the same union query
- * with no filters and counts by source/action/object.
- */
-export async function getAuditLogSummary(
-  userId: string,
-  fromDate?: string,
-  toDate?: string,
-): Promise<{
-  total: number;
-  bySource: Record<AuditSourceType, number>;
-  byAction: Record<AuditActionType, number>;
-  byObject: Record<AuditObjectType, number>;
-}> {
-  const all = await getAuditLog(userId, { fromDate, toDate, limit: 10000 });
-  const bySource: Record<string, number> = {};
-  const byAction: Record<string, number> = {};
-  const byObject: Record<string, number> = {};
-  for (const e of all) {
-    bySource[e.sourceType] = (bySource[e.sourceType] ?? 0) + 1;
-    byAction[e.actionType] = (byAction[e.actionType] ?? 0) + 1;
-    byObject[e.objectType] = (byObject[e.objectType] ?? 0) + 1;
-  }
-  return {
-    total: all.length,
-    bySource: bySource as Record<AuditSourceType, number>,
-    byAction: byAction as Record<AuditActionType, number>,
-    byObject: byObject as Record<AuditObjectType, number>,
-  };
-}

@@ -1,5 +1,5 @@
 /** Spoken dates and periods (docs/SPEED_AND_VOICE_PROPOSAL.md §2.2 B4, §2.3). */
-import { readSpokenDate, readSpokenPeriod } from "@/utils/spoken-date";
+import { readSpokenDate } from "@/utils/spoken-date";
 
 // Wednesday 18 November 2026, noon.
 const NOW = new Date(2026, 10, 18, 12);
@@ -34,45 +34,3 @@ describe("one day for a voice entry", () => {
   });
 });
 
-describe("the period a question is about", () => {
-  it("by day 15: 1–15 this month, against 1–15 last month", () => {
-    const p = readSpokenPeriod("what did I spend by day 15", NOW)!;
-    expect(p).toMatchObject({ start: "2026-11-01", end: "2026-11-15", label: "1–15 Nov" });
-    expect(p.previous).toMatchObject({ start: "2026-10-01", end: "2026-10-15" });
-  });
-
-  it("till the 25th, not yet reached: last month's", () => {
-    expect(readSpokenPeriod("spent till the 25th", NOW)).toMatchObject({ start: "2026-10-01", end: "2026-10-25" });
-  });
-
-  it.each([
-    ["spend this month", "2026-11-01", "2026-11-18"],
-    ["spend last month", "2026-10-01", "2026-10-31"],
-    ["food in october", "2026-10-01", "2026-10-31"],
-    ["swiggy in december", "2025-12-01", "2025-12-31"],
-    ["this week", "2026-11-16", "2026-11-18"],
-    ["last week", "2026-11-09", "2026-11-15"],
-    ["last 7 days", "2026-11-12", "2026-11-18"],
-    ["last 3 months", "2026-09-01", "2026-11-18"],
-    ["this financial year", "2026-04-01", "2026-11-18"],
-    ["this year", "2026-04-01", "2026-11-18"],
-    ["last year", "2025-01-01", "2025-12-31"],
-    ["today", "2026-11-18", "2026-11-18"],
-    ["yesterday", "2026-11-17", "2026-11-17"],
-  ])("%s → %s to %s", (said, start, end) => {
-    expect(readSpokenPeriod(said, NOW)).toMatchObject({ start, end });
-  });
-
-  it("this month compares with the same days of last month", () => {
-    expect(readSpokenPeriod("this month", NOW)!.previous).toMatchObject({ start: "2026-10-01", end: "2026-10-18" });
-  });
-
-  it("'may' as a word isn't a month", () => {
-    expect(readSpokenPeriod("may I know my spend", NOW)).toBeUndefined();
-    expect(readSpokenPeriod("spend in may", NOW)).toMatchObject({ start: "2026-05-01" });
-  });
-
-  it("by 500 rupees isn't a day", () => {
-    expect(readSpokenPeriod("over by 500 rupees", NOW)).toBeUndefined();
-  });
-});

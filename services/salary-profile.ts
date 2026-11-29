@@ -186,16 +186,6 @@ export interface UpdateSalaryProfileInput {
 
 // ─── CRUD ──────────────────────────────────────────────────
 
-export async function getSalaryProfileByPlanId(
-  yearlyPlanId: string,
-): Promise<SalaryProfile | null> {
-  const db = getDatabase();
-  return db.getFirstAsync<SalaryProfile>(
-    "SELECT * FROM salary_profiles WHERE yearly_plan_id = ?;",
-    yearlyPlanId,
-  );
-}
-
 export async function getSalaryProfileByFY(
   userId: string,
   financialYear: string,
@@ -530,8 +520,3 @@ export async function updateSalaryProfile(
   bumpDataVersion();
 }
 
-export async function deleteSalaryProfile(id: string): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync("DELETE FROM salary_profiles WHERE id = ?;", id);
-  bumpDataVersion();
-}

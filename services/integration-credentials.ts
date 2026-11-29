@@ -12,20 +12,6 @@ export async function setIntegrationCred(service: string, key: string, value: st
   );
 }
 
-export async function getIntegrationCred(service: string, key: string): Promise<string | null> {
-  const db = getDatabase();
-  const row = await db.getFirstAsync<{ value_enc: string }>(
-    'SELECT value_enc FROM integration_credentials WHERE service = ? AND key = ?',
-    [service, key],
-  );
-  if (!row) return null;
-  try {
-    return await decryptField(row.value_enc);
-  } catch {
-    return null;
-  }
-}
-
 export async function getAllIntegrationCreds(service: string): Promise<Record<string, string>> {
   const db = getDatabase();
   const rows = await db.getAllAsync<{ key: string; value_enc: string }>(

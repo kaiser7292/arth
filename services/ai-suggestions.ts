@@ -160,17 +160,6 @@ export const SUGGESTION_GROUPS: { type: SuggestionType; label: string }[] = [
   { type: "add_transaction", label: "Missing transactions" },
 ];
 
-/**
- * Settings that shape the whole plan. They start unticked on the review screen, so applying one
- * is a deliberate yes and never part of a bulk approve.
- */
-export const DELIBERATE_TYPES: ReadonlySet<SuggestionType> = new Set<SuggestionType>([
-  "set_income",
-  "set_savings_target",
-  "add_investment_bucket",
-  "add_milestone",
-]);
-
 const MAX_REPLY_CHARS = 1024 * 1024;
 const MAX_LEN = { name: 50, merchant: 100, why: 160, ruleName: 60 } as const;
 

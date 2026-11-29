@@ -22,8 +22,7 @@
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { round2 } from "@/utils/math";
-import { createManualAccount, getActiveAccounts, getDematAccountsWithSummary } from "@/services/financial-account";
-import type { FinancialAccount } from "@/services/financial-account";
+import { createManualAccount, getDematAccountsWithSummary } from "@/services/financial-account";
 import { createTransfer } from "@/services/account-transfer";
 import { getComputedBalances, computeUnseededBalance } from "@/services/account-balance";
 import {
@@ -98,19 +97,6 @@ export interface InvestmentProduct {
   maturity_amount_override: number | null;
   /** v4.49 — see FDRenewalMode. */
   renewal_mode: FDRenewalMode;
-}
-
-export interface InvestmentScheduleRow {
-  id: string;
-  product_id: string;
-  event_num: number;
-  event_date: string;
-  kind: "maturity" | "interest_payout";
-  principal_component: number | null;
-  interest_component: number | null;
-  status: "scheduled" | "materialised" | "skipped";
-  linked_expense_id: string | null;
-  linked_transfer_id: string | null;
 }
 
 export interface CreateFDInput {
@@ -1939,17 +1925,5 @@ export async function markAccountCrypto(accountId: string): Promise<void> {
     accountId,
   );
   if (res.changes > 0) bumpDataVersion();
-}
-
-/** Set the investment type of a market account (the tax treatment of its gains). */
-export async function setInvestmentInstrument(accountId: string, instrument: InvestmentInstrument): Promise<void> {
-  const db = getDatabase();
-  const res = await db.runAsync(
-    `UPDATE investment_products SET instrument = ?, updated_at = datetime('now') WHERE financial_account_id = ?;`,
-    instrument,
-    accountId,
-  );
-  if (res.changes === 0) await createInvestmentProductForAccount(accountId, instrument, "market");
-  bumpDataVersion();
 }
 

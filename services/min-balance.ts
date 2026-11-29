@@ -73,17 +73,6 @@ export function acknowledgeBreach(
 }
 
 /**
- * Remove the ack (e.g. if the user wants the alert back). Not wired into
- * UI yet; exported for completeness so future "undo dismiss" flows can use it.
- */
-export function clearAcknowledgement(
-  accountId: string,
-  monthYYYYMM: string,
-): void {
-  storage.delete(ackKey(accountId, monthYYYYMM));
-}
-
-/**
  * Filter a list of breaches to only those the user hasn't ack'd yet for
  * this month. Convenience composition of detectBreaches + isAcknowledged.
  */

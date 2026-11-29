@@ -2,7 +2,7 @@ import { getDatabase } from "@/database";
 import { normalizeMerchant } from "@/services/smart-categorizer";
 import { THRESHOLDS } from "@/utils/analytics/thresholds";
 import type { Classification } from "@/utils/analytics/types";
-import type { Expense } from "@/services/expense-types";
+import type { SpendingRow } from "./spending-rows";
 
 export interface ExpenseClassificationRow {
   id: string;
@@ -38,7 +38,7 @@ export async function getActiveClassifications(
 }
 
 export function classifyExpense(
-  expense: Expense,
+  expense: SpendingRow,
   classifications: ExpenseClassificationRow[]
 ): Classification {
   const normalized = expense.merchant_name
@@ -71,7 +71,7 @@ export function getFixedClassifications(
 }
 
 export function matchesClassification(
-  expense: Expense,
+  expense: SpendingRow,
   classification: ExpenseClassificationRow
 ): boolean {
   const normalized = expense.merchant_name
@@ -88,7 +88,7 @@ export function matchesClassification(
 }
 
 function isInfrequentLargeTransaction(
-  expense: Expense,
+  expense: SpendingRow,
   classifications: ExpenseClassificationRow[]
 ): boolean {
   const categoryClassifications = classifications.filter(
@@ -105,39 +105,3 @@ function isInfrequentLargeTransaction(
   return expense.amount > avgAmount * THRESHOLDS.CREEP_SPIKE_MULTIPLIER;
 }
 
-export async function updateClassification(
-  id: string,
-  updates: Partial<{
-    classification: Classification;
-    amount_range_low: number;
-    amount_range_high: number;
-    frequency: string;
-    expected_day_of_month: number;
-    confidence: number;
-    source: "user_confirmed" | "user_corrected";
-    is_active: number;
-    deactivated_reason: string;
-    last_confirmed_date: string;
-  }>
-): Promise<void> {
-  const db = getDatabase();
-  const fields: string[] = [];
-  const values: (string | number | null)[] = [];
-
-  for (const [key, value] of Object.entries(updates)) {
-    if (value !== undefined) {
-      fields.push(`${key} = ?`);
-      values.push(value);
-    }
-  }
-
-  if (fields.length === 0) return;
-
-  fields.push("updated_at = datetime('now')");
-  values.push(id);
-
-  await db.runAsync(
-    `UPDATE expense_classifications SET ${fields.join(", ")} WHERE id = ?;`,
-    ...values
-  );
-}

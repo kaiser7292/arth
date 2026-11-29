@@ -38,15 +38,6 @@ export interface ReminderSuggestionFields {
   reminder_kind?: string;
 }
 
-export interface ReminderSuggestionRow {
-  id: string;
-  matched_pattern_id: string;
-  sms_body: string;
-  extracted_fields_json: string;
-  seen_at: string;
-  resolved: number;
-}
-
 /**
  * Insert one reminder-hint match into the staging table. Idempotent on
  * (pattern_id, due_date, merchant, account) so the same upcoming SMS
@@ -85,21 +76,6 @@ export async function recordReminderSuggestion(
     patternId,
     smsBody,
     JSON.stringify(fields),
-  );
-}
-
-export async function getUnresolvedReminderSuggestions(): Promise<ReminderSuggestionRow[]> {
-  const db = getDatabase();
-  return await db.getAllAsync<ReminderSuggestionRow>(
-    "SELECT * FROM reminder_suggestions WHERE resolved = 0 ORDER BY seen_at DESC;",
-  );
-}
-
-export async function markReminderSuggestionResolved(id: string): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(
-    "UPDATE reminder_suggestions SET resolved = 1 WHERE id = ?;",
-    id,
   );
 }
 

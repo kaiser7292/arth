@@ -51,7 +51,6 @@ beforeEach(() => {
 });
 
 describe("Pension account user journey", () => {
-  const userId = "user-123";
   const pensionAccountId = "pension-acc-1";
 
   // ────────────────────────────────────────────────────────────────────────
@@ -71,34 +70,9 @@ describe("Pension account user journey", () => {
   // Step 2: User adds fund balance to pension account
   // ────────────────────────────────────────────────────────────────────────
 
-  it("Step 2: User adds fund balance to pension account - functions exist", async () => {
-    const { updateFundBalance, getCurrentFundBalance } = require("../../services/financial-account");
-    
-    expect(updateFundBalance).toBeDefined();
-    expect(getCurrentFundBalance).toBeDefined();
-  });
-
   // ────────────────────────────────────────────────────────────────────────
   // Step 3: User views pension summary on home screen
   // ────────────────────────────────────────────────────────────────────────
-
-  it("Step 3: User views pension summary on home screen - function exists and works", async () => {
-    const { getPensionSummary } = require("../../services/financial-account");
-    
-    // Mock the query
-    mockRows["SELECT * FROM financial_accounts WHERE user_id = ? AND account_type = 'pension' AND is_active = 1 AND closed_at IS NULL"] = [
-      {
-        id: pensionAccountId,
-        last_known_balance: 500000,
-        last_balance_date: "2026-04-15",
-      },
-    ];
-
-    const summary = await getPensionSummary(userId);
-
-    expect(summary.totalBalance).toBe(500000);
-    expect(summary.accountCount).toBe(1);
-  });
 
   // ────────────────────────────────────────────────────────────────────────
   // Step 4: User navigates to pension-accounts reconciliation
@@ -147,27 +121,4 @@ describe("Pension account user journey", () => {
   // End-to-end verification: All components work together
   // ────────────────────────────────────────────────────────────────────────
 
-  it("End-to-end: Pension account fully integrated", async () => {
-    // Verify all key functions exist and are callable
-    const { 
-      createManualAccount, 
-      updateFundBalance, 
-      getCurrentFundBalance,
-      getPensionSummary,
-      getActiveAccounts,
-    } = require("../../services/financial-account");
-    
-    const { getMonthBalanceSummary } = require("../../services/account-balance");
-    const { setSmsScanAccountIds, getSmsScanAccountIds, manualScan } = require("../../services/sms");
-    
-    expect(createManualAccount).toBeDefined();
-    expect(updateFundBalance).toBeDefined();
-    expect(getCurrentFundBalance).toBeDefined();
-    expect(getPensionSummary).toBeDefined();
-    expect(getActiveAccounts).toBeDefined();
-    expect(getMonthBalanceSummary).toBeDefined();
-    expect(setSmsScanAccountIds).toBeDefined();
-    expect(getSmsScanAccountIds).toBeDefined();
-    expect(manualScan).toBeDefined();
-  });
 });

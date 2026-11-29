@@ -10,9 +10,9 @@ jest.mock("@/services/settings", () => ({ bumpDataVersion: jest.fn() }));
 
 import { summarise } from "@/services/regulars";
 import { setKindOff, snoozeInsight, visibleInsights } from "@/services/insight-dismiss";
-import { perDayFrom, shadeOf } from "@/components/insights/SpendCalendar";
 import type { ExpenseClassificationRow } from "@/services/analytics/classifier";
 import type { Insight } from "@/services/insight-engine";
+import { shadeOf } from "@/components/insights/SpendCalendar";
 
 const pattern = (over: Partial<ExpenseClassificationRow>): ExpenseClassificationRow =>
   ({
@@ -82,10 +82,8 @@ describe("Worth a look answers", () => {
 });
 
 describe("spending calendar", () => {
-  it("adds up each day and shades by rank", () => {
-    const per = perDayFrom([{ date: "2026-11-01", amount: 100 }, { date: "2026-11-01", amount: 50 }, { date: "2026-11-03", amount: 900 }], 30);
-    expect(per[0]).toBe(150);
-    expect(per[1]).toBe(0);
+  it("shades days by rank", () => {
+    const per = [150, 0, 900];
     expect(shadeOf(0, per)).toBe(0);
     expect(shadeOf(900, per)).toBeGreaterThan(shadeOf(150, per));
   });

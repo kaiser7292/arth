@@ -111,38 +111,6 @@ export async function buildFirstScanSummary(userId: string, since: string): Prom
 }
 
 /**
- * Start the first scan from `since`. Resolves "done" when it finished within the wait, or
- * "background" when it's still running — it carries on, and when it completes the summary is
- * queued for Home (getPendingFirstScanSummary).
- */
-export async function runFirstScan(
-  since: string,
-  scan: () => Promise<unknown>,
-  waitMs: number = FIRST_SCAN_WAIT_MS,
-): Promise<"done" | "background"> {
-  setSmsStartDate(since);
-  let finished = false;
-  const work = scan()
-    .catch((e) => logger.warn("First scan failed (non-fatal):", e))
-    .finally(() => {
-      finished = true;
-    });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<"background">((resolve) => {
-    timer = setTimeout(() => resolve("background"), waitMs);
-  });
-  const outcome = await Promise.race([work.then(() => "done" as const), timeout]);
-  if (timer) clearTimeout(timer);
-  if (outcome === "background" && !finished) {
-    void work.then(() => {
-      settingsStorage.set(FIRST_SCAN_SUMMARY_PENDING_KEY, since);
-      bumpDataVersion();
-    });
-  }
-  return outcome;
-}
-
-/**
  * Start the first scan and hand back the running work, so the screen can show its progress for as
  * long as the person wants to watch, and send it to the background when they'd rather move on.
  */
@@ -151,14 +119,6 @@ export function startFirstScan(since: string, scan: () => Promise<unknown>): Pro
   return scan()
     .then(() => undefined)
     .catch((e) => logger.warn("First scan failed (non-fatal):", e));
-}
-
-/** The person moved on mid-scan: when it finishes, the summary shows once on Home. */
-export function finishFirstScanInBackground(since: string, work: Promise<void>): void {
-  void work.then(() => {
-    settingsStorage.set(FIRST_SCAN_SUMMARY_PENDING_KEY, since);
-    bumpDataVersion();
-  });
 }
 
 export function getPendingFirstScanSince(): string | null {

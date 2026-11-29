@@ -241,10 +241,6 @@ export function homeCardHeadings(order: HomeCardId[], isPresent: (id: HomeCardId
   return headings;
 }
 
-export function isDefaultHomeCardOrder(): boolean {
-  return getHomeCardOrder().every((id, i) => id === HOME_CARD_DEFAULT_ORDER[i]);
-}
-
 /** One place up (-1) or down (1), across groups if that's where the next place is. */
 export function moveHomeCard(id: HomeCardId, by: -1 | 1): void {
   const order = getHomeCardOrder();
