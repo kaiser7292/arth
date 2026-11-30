@@ -11,9 +11,9 @@ import { Frame } from "../preview-kit/Frame";
 export default function ShotLedger() {
   const theme = useTheme();
   const rows: { t: string; meta: string; amt: number; bal: number; kind: "out" | "in" | "transfer"; day: string }[] = [
-    { t: "BigBasket", meta: "Groceries", amt: -1284, bal: 142380, kind: "out", day: "Today · 18 Nov" },
-    { t: "To ICICI card", meta: "Transfer", amt: -10000, bal: 143664, kind: "transfer", day: "12 Nov" },
-    { t: "Salary", meta: "Credit", amt: 96400, bal: 153664, kind: "in", day: "1 Nov" },
+    { t: "BigBasket", meta: "Groceries", amt: -1284, bal: 188480, kind: "out", day: "Today · 18 Nov" },
+    { t: "To ICICI card", meta: "Transfer", amt: -10000, bal: 189764, kind: "transfer", day: "12 Nov" },
+    { t: "Salary", meta: "Credit", amt: 142500, bal: 199764, kind: "in", day: "1 Nov" },
     { t: "Rent", meta: "Rent", amt: -28000, bal: 57264, kind: "out", day: "1 Nov" },
   ];
   return (
@@ -25,15 +25,15 @@ export default function ShotLedger() {
       </View>
       <Card className="mx-4 mt-2 mb-2">
         <Text className="text-meta text-muted-foreground">Closing balance</Text>
-        <Money value={142380} className="text-hero font-bold text-foreground" />
+        <Money value={188480} className="text-hero font-bold text-foreground" />
         <Statement
           lines={[
             { label: "Opening balance · 1 Nov", amount: formatAmount(85264) },
-            { label: "Money in · 1 credit", sign: "+", amount: formatAmount(96400) },
-            { label: "Money out · 14 expenses", sign: "−", amount: formatAmount(29284) },
+            { label: "Money in · 1 credit", sign: "+", amount: formatAmount(142500) },
+            { label: "Money out · 2 expenses", sign: "−", amount: formatAmount(29284) },
             { label: "Transfers out · 1", sign: "−", amount: formatAmount(10000) },
           ]}
-          total={{ label: "Closing balance · today", amount: formatAmount(142380) }}
+          total={{ label: "Closing balance · today", amount: formatAmount(188480) }}
         />
       </Card>
       {["Today · 18 Nov", "12 Nov", "1 Nov"].map((day) => {

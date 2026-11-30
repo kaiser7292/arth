@@ -10,10 +10,10 @@ import { Frame } from "../preview-kit/Frame";
 export default function ShotVault() {
   const theme = useTheme();
   const groups: { label: string; icon: keyof typeof Ionicons.glyphMap; rows: { t: string; s?: string; link?: boolean }[] }[] = [
-    { label: "Net banking", icon: "business-outline", rows: [{ t: "HDFC NetBanking", s: "user4821" }, { t: "SBI YONO", s: "+91 98•••• 4410" }] },
-    { label: "Credit / debit card", icon: "card-outline", rows: [{ t: "ICICI Coral card", link: true }, { t: "Axis Flipkart card" }] },
-    { label: "Demat / trading", icon: "trending-up-outline", rows: [{ t: "Zerodha Kite", s: "AB1234" }] },
-    { label: "Subscription", icon: "play-circle-outline", rows: [{ t: "Netflix", s: "family@example.com" }, { t: "Spotify", s: "family@example.com" }] },
+    { label: "Net banking", icon: "business-outline", rows: [{ t: "Savings bank login", s: "user4821" }, { t: "Salary bank app", s: "+91 98•••• 4410" }] },
+    { label: "Credit / debit card", icon: "card-outline", rows: [{ t: "Rewards credit card", link: true }, { t: "Shopping credit card" }] },
+    { label: "Demat / trading", icon: "trending-up-outline", rows: [{ t: "Trading account", s: "AB1234" }] },
+    { label: "Subscription", icon: "play-circle-outline", rows: [{ t: "Video streaming", s: "family@example.com" }, { t: "Music streaming", s: "family@example.com" }] },
     { label: "Insurance", icon: "shield-checkmark-outline", rows: [{ t: "Health cover", s: "Policy 4410-22" }] },
     { label: "Other", icon: "ellipsis-horizontal-circle-outline", rows: [{ t: "Wi-Fi router" }] },
   ];

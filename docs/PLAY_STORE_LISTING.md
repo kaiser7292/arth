@@ -10,36 +10,37 @@ Arth - Your Finance, Your Way
 
 ## Short description (max 80)
 
-Track spends from transaction SMS, budgets and goals, privately. Share with family too.
+Spends from bank SMS, budgets, loans and goals. Private, on your phone.
 
 ## Full description (max 4,000)
 
 Arth is an SMS-based money manager that brings your financial life into one private app. It reads the transaction alerts your bank already sends you, on your phone, and turns them into accounts, budgets, loans, goals and net worth that stay up to date by themselves. No bank login, no account to create, no ads, and nothing leaves your phone unless you choose to share it.
 
+SPEND WITH INTENT
+• Every bank, card and UPI alert becomes a transaction. Catch Up lets you swipe through new ones: approve, fix the merchant or split it with someone, right on the card
+• Works with major Indian banks, credit cards and UPI apps; teach Arth any new SMS format once by tapping the amount and merchant
+• Smart rules categorise repeat merchants for you
+• Monthly budgets by category, with a month-end projection that warns you early
+• Add cash spends by hand or by voice, or share a payment screenshot to Arth
+• Home-screen widgets to add a spend or approve one without opening the app
+
 SEE IT ALL IN ONE PLACE
-• Savings accounts, credit cards, wallets, deposits, loans and EPF in one place, with month-by-month ledgers
+• Savings accounts, credit cards, wallets, fixed deposits, loans, EPF, NPS and PPF, each with a clear month-by-month ledger
 • Net worth and a balance sheet of everything you own and owe
-• A financial health grade that shows what is strong and what needs work
+• A financial health grade with the key numbers behind it and a full report
+• Insights that flag overspending, rising costs and idle cash, with drill-downs by merchant, month and category
 • Year-over-year comparisons for your financial year (April to March)
 
 PLAN AHEAD
 • A yearly financial plan built from your income, expenses, investments and goals
-• Income calculator for your in-hand salary, tax and EPF
+• Income calculator from CTC to in-hand salary, with tax and EPF
 • Life milestones and investment buckets with progress against target
-• Loan schedules with prepayment planning, and retirement readiness
+• Loan schedules with prepayment planning, and fixed deposits with interest and maturity
 • A cash-flow simulator to test a decision before you make it
-
-SPEND WITH INTENT
-• Every bank, card and UPI alert becomes a transaction in a review queue. You approve it and it lands in the right account and budget
-• Works with major Indian banks, credit cards and UPI apps; teach Arth any new SMS format once
-• Smart rules categorise repeat merchants for you
-• Monthly budgets by category, upcoming dues and reminders
-• Insights that flag overspending, rising costs and small leaks, plus your spending personality
-• Add cash spends and anything SMS misses by hand or by voice
 
 MONEY WITH PEOPLE
 • Hisaab, a family ledger for money lent and borrowed, where splitting an expense records each person's share automatically
-• Households: share household spending with your partner or family, end-to-end encrypted. Split bills with them, Hisaab stays the same on both phones, and you can agree a budget and save for goals together. Nothing personal is shared by default
+• Households: share household spending with your partner or family, end-to-end encrypted. Split bills, keep Hisaab the same on both phones, agree a budget and save for goals together. Nothing personal is shared by default
 
 WHY ARTH ASKS FOR SMS PERMISSION
 Reading transaction SMS is how Arth tracks your money without asking for your bank login. With your permission, Arth reads transaction SMS from banks, card issuers, UPI apps and EPFO to:
@@ -49,7 +50,7 @@ Reading transaction SMS is how Arth tracks your money without asking for your ba
 Arth only looks at messages from banks and payment services, so personal chats are skipped, and bank messages such as OTPs are never turned into transactions. SMS are processed only on your phone and are never uploaded, shared or sent to any server. You can turn SMS reading off at any time in Settings, and still use Arth by adding transactions yourself.
 
 INVESTMENTS (OPTIONAL)
-Connect your own Zerodha Kite, Angel One or Zebpay API key to see holdings alongside everything else. Read-only: Arth never places orders or moves money. Arth is not affiliated with any broker.
+Connect your own Zerodha Kite, Angel One or Zebpay API key to see holdings beside everything else, synced daily, with value charts, projections and realised gains. Read-only: Arth never places orders or moves money. Arth is not affiliated with any broker.
 
 PRIVATE BY DESIGN
 • No sign-up, and no Arth server can read your data: it lives on your phone, and households sync end-to-end encrypted
@@ -69,8 +70,11 @@ Privacy policy: https://souravbaid.com/legal.html#privacy
 - Email: (the contact address you choose — shown publicly)
 - Privacy policy URL: https://souravbaid.com/legal.html#privacy
 
-## Graphics still needed
+## Graphics (refreshed 2026-11-24, 4.57.2)
 
-- App icon 512×512 PNG (from `assets/images/icon.png`, upscaled/exported)
-- Feature graphic 1024×500
-- 2–8 phone screenshots, mock data only, no bank/broker logos
+Kept outside the repo in `OneDrive\Desktop\Arth\Play Store Assets\2026-11-24` (invented data only):
+- `feature-graphic-1024x500.png`
+- `01.png`–`08.png` phone screenshots 1080×1920, in this order: Home, Transactions, Budget, Hisaab, Net worth, Insights, Accounts, Ledger; plus `extra-1` Vault (privacy) and `extra-2` Categories. Every screen shows the same invented November figures (salary ₹1,42,500, out ₹64,734, budget ₹90,000)
+- App icon: `docs/play/icon-512.png`
+
+Made from the preview harness (`preview/shot-*`, headless Chrome), framed with a headline by an HTML template. No emulator needed.

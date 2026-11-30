@@ -12,9 +12,9 @@ export default function ShotBudget() {
   const theme = useTheme();
   const rs = (n: number) => formatAmount(Math.round(n));
   const split = [
-    { dot: theme.mutedForeground, label: "Loan EMIs", note: "from your loans", v: 18400, of: 18400, w: 0.13 },
-    { dot: BRAND_COLOR, label: "Unavoidable", v: 41200, of: 62000, w: 0.3 },
-    { dot: STATUS_COLORS.warning, label: "Discretionary", v: 17650, of: 26000, w: 0.13 },
+    { dot: theme.mutedForeground, label: "Loan EMIs", note: "from your loans", v: 13525, of: 13525, w: 0.131 },
+    { dot: BRAND_COLOR, label: "Unavoidable", v: 36800, of: 58000, w: 0.355 },
+    { dot: STATUS_COLORS.warning, label: "Discretionary", v: 14409, of: 32000, w: 0.139 },
   ];
   return (
     <Frame title="Budget" icons={["apps-outline", "search-outline", "eye-outline"]} tab="budget">
@@ -31,11 +31,11 @@ export default function ShotBudget() {
           <View className="flex-row items-end justify-between">
             <View className="flex-1">
               <Text className="text-meta text-muted-foreground">Left to spend</Text>
-              <Text className="text-hero font-bold text-foreground">{rs(29150)}</Text>
+              <Text className="text-hero font-bold text-foreground">{rs(38791)}</Text>
             </View>
             <View className="items-end" style={{ gap: 4 }}>
               <Chip variant="status" className="self-end" tone="success" label="On track" />
-              <Text className="text-meta text-muted-foreground text-right">of {rs(88000)}{"\n"}12 days left</Text>
+              <Text className="text-meta text-muted-foreground text-right">of {rs(90000)}{"\n"}12 days left</Text>
             </View>
           </View>
           <View className="flex-row rounded-pill overflow-hidden mt-3.5" style={{ height: 8, backgroundColor: theme.alpha("foreground", 0.08) }}>
@@ -59,18 +59,18 @@ export default function ShotBudget() {
           </View>
           <View className="mt-3 px-3 py-2.5 rounded-control" style={{ backgroundColor: theme.alpha("success", 0.08) }}>
             <Text className="text-meta text-foreground">
-              At this pace you&apos;ll spend <Text className="text-meta font-bold">{rs(79400)}</Text>. Keep to{" "}
-              <Text className="text-meta font-bold">{rs(2429)} a day</Text> to stay on budget.
+              At this pace you&apos;ll spend <Text className="text-meta font-bold">{rs(85348)}</Text>. Keep to{" "}
+              <Text className="text-meta font-bold">{rs(3233)} a day</Text> to stay on budget.
             </Text>
           </View>
         </Card>
         <Card>
           <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">This month</Text>
-          <Statement lines={[{ label: "Budget", amount: rs(88000) }, { label: "Spent", sign: "−", amount: rs(58850) }]} total={{ label: "Left to spend", amount: rs(29150) }} />
-          <FieldRow label="Money out, with EMIs" value={`${rs(77250)} of ${rs(106400)}`} />
-          <FieldRow label="Per day left" value={rs(2429)} />
-          <FieldRow label="Projected spend" value={rs(79400)} />
-          <FieldRow label="Projected savings" value={rs(8600)} valueColor={theme.success} />
+          <Statement lines={[{ label: "Budget", amount: rs(90000) }, { label: "Spent", sign: "−", amount: rs(51209) }]} total={{ label: "Left to spend", amount: rs(38791) }} />
+          <FieldRow label="Money out, with EMIs" value={`${rs(64734)} of ${rs(103525)}`} />
+          <FieldRow label="Per day left" value={rs(3233)} />
+          <FieldRow label="Projected spend" value={rs(85348)} />
+          <FieldRow label="Projected savings" value={rs(4652)} valueColor={theme.success} />
         </Card>
       </View>
     </Frame>
