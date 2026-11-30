@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 
 /**
  * Migration 038 (v17.5.23): null out descriptions that embed a masked account
- * number (e.g. "Zomato via HDFC ****1234", "HDFC ****9628 (UPI Payment)").
+ * number (e.g. "Zomato via HDFC ****1234", "HDFC ****7296 (UPI Payment)").
  *
  * The "****NNNN" fragment duplicates account context already carried by
  * account_id — redundant on list rows and hero cards. Stripped going forward

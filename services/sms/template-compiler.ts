@@ -42,7 +42,7 @@ export type TaggedField =
   | "ref"
   /** Other party's name — "transfer from Mr. SOURAVBAID". Feeds own-account transfer detection. */
   | "counterparty"
-  /** The other account's digits — "To A/c xxxx0006". Feeds transfer pairing. */
+  /** The other account's digits — "To A/c xxxx2604". Feeds transfer pairing. */
   | "other_account";
 
 export const ALL_TAGGED_FIELDS: TaggedField[] = [
@@ -184,7 +184,7 @@ const FIELD_REGEX: Record<TaggedField, string> = {
   ref: "[A-Za-z0-9 &.,'*\\-\\/:#]{1,30}?",
   // Person / business name. Non-greedy so the word after it ends the capture.
   counterparty: "[A-Za-z][A-Za-z .]{1,40}?",
-  // Masked other account: "xxxxxxxxxx0006", "**1234", "1234".
+  // Masked other account: "xxxxxxxxxx2604", "**1234", "1234".
   other_account: "[Xx*]{0,12}\\s*\\d{3,6}",
 };
 
@@ -224,7 +224,7 @@ const URL_REGEX = /https?:\/\/[^\s]+/gi;
 /**
  * Detect passbook IDs and similar long account identifiers.
  * These are alphanumeric strings (8+ chars) that look like:
- * - EPFO passbook IDs: APHYD00641440000014984
+ * - EPFO passbook IDs: APHYD00123450000054321
  * - Account numbers: 1234567890123
  * - UAN numbers: 101234567890
  *
@@ -298,7 +298,7 @@ function escapeLiteral(text: string): string {
   //
   // v15.13.0: additionally replace passbook ID literals with a wildcard
   // pattern so account-specific identifiers don't break matching across
-  // different accounts (e.g., EPFO passbook IDs like APHYD00641440000014984).
+  // different accounts (e.g., EPFO passbook IDs like APHYD00123450000054321).
   //
   // Pipeline: passbook-wildcard → URL-wildcard → whitespace sentinel →
   // escape → swap sentinels back. Order matters — passbook/URL placeholders
@@ -924,7 +924,7 @@ export function autoTag(smsBody: string): TaggedSpan[] {
     1,
   );
 
-  // OTHER ACCOUNT: "To A/c xxxxxxxxxx0006", "to a/c **1234" — the destination of a transfer.
+  // OTHER ACCOUNT: "To A/c xxxxxxxxxx2604", "to a/c **1234" — the destination of a transfer.
   pushFirst("other_account", /\bto\s+a\/?c(?:\s+no\.?)?\s+([Xx*]{0,12}\d{3,6})\b/i, 1);
 
   // NAME: "transfer from Mr. SOURAVBAID", "Transferred to RAHUL VERMA", "linked to mobile 9XX-NAME".

@@ -22,8 +22,8 @@ const SAMPLES: { body: string; secrets: string[]; keep: string[] }[] = [
     keep: ["50,079.00", "30/09/26", "Deposit by transfer from"],
   },
   {
-    body: "Alert! Rs. 2759.39 refunded by RSP*NYKAA VIA SMARTBU on 20/SEP/2026 & adjusted against HDFC Bank Credit Card 9628 View updated balance here: https://1.hdfc.bank.in/HDFCBK/s/WlMldLwp",
-    secrets: ["9628", "WlMldLwp"],
+    body: "Alert! Rs. 2759.39 refunded by RSP*NYKAA VIA SMARTBU on 20/SEP/2026 & adjusted against HDFC Bank Credit Card 7296 View updated balance here: https://1.hdfc.bank.in/HDFCBK/s/WlMldLwp",
+    secrets: ["7296", "WlMldLwp"],
     keep: ["2759.39", "20/SEP/2026"],
   },
   {

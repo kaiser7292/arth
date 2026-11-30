@@ -49,7 +49,7 @@ const ACCOUNT_TYPE_LABELS: Record<AddType, string> = {
 export default function AccountAddScreen() {
   const router = useRouter();
   const alert = useAlert();
-  // Opened from a transaction ("Add account ··0006"): the form arrives filled in, and saving
+  // Opened from a transaction ("Add account ··2604"): the form arrives filled in, and saving
   // makes that transaction a transfer to the new account.
   const { presetType, presetBank, presetDigits, transferExpenseId } = useLocalSearchParams<{
     presetType?: string;
@@ -245,7 +245,7 @@ export default function AccountAddScreen() {
                 label={isPensionType ? "Last 4 Digits of UAN / PRAN" : "Last 4 Digits"}
                 value={identifier}
                 onChangeText={setIdentifier}
-                placeholder="e.g., 3001"
+                placeholder="e.g., 8269"
                 keyboardType="numeric"
                 maxLength={4}
                 containerClassName="mb-4"

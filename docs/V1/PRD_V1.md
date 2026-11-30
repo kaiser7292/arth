@@ -125,7 +125,7 @@ The yearly plan screen becomes a read-only dashboard. The only editable field is
 **Solution:** Redesign expense detail following Axio's pattern:
 
 1. **Hero card:** Merchant name (or description fallback) as title, large amount with debit arrow, category badge, formatted date+time
-2. **Account row:** Bank name + card type + last 4 digits (e.g., "ICICI CREDIT 3001")
+2. **Account row:** Bank name + card type + last 4 digits (e.g., "ICICI CREDIT 8269")
 3. **Editable fields:** Category picker, payment mode, right spend toggle, description/notes
 4. **Actions row:** "Split with Hisaab" card + "Attach receipt" placeholder
 5. **Other Info (collapsible):**
@@ -355,7 +355,7 @@ Card shadow softened (iOS): opacity 0.04, radius 4. Android: elevation 1.
 |---------|------|----------|
 | Transaction list | Merchant-first rows, category icon, amount right-aligned | Same: merchant as primary label, description as subtitle |
 | Expense detail hero | Merchant title, large amount, category badge, datetime | ExpenseHeroCard component with same layout |
-| Account row | Bank logo + "ICICI CREDIT 3001" + Expense toggle | Bank icon + account string from financial_accounts |
+| Account row | Bank logo + "ICICI CREDIT 8269" + Expense toggle | Bank icon + account string from financial_accounts |
 | Split + Attach | Two action cards side by side | Split with Hisaab + Attach receipt (placeholder) |
 | Other info | Source, UPI ref, raw SMS | Source badge, nature, created, raw SMS, refund link, split info |
 | Dues & Reminders | Bank card details with upcoming payments | Upcoming Dues card on home screen from forecast expenses |

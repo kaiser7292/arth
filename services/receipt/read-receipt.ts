@@ -337,7 +337,7 @@ export function readReceipt(input: (string | TextLine)[], today: Date = new Date
       if (a) accounts.push(a);
     }
   });
-  // Masked digits anywhere ("HDFC Bank •••• 0221", "XXXXXXXX1234") when no label gave an account.
+  // Masked digits anywhere ("HDFC Bank •••• 0418", "XXXXXXXX1234") when no label gave an account.
   if (accounts.length === 0) {
     for (const l of lines) {
       if (/[x*•·]{2,}\s*\d{4}\b|\b(?:bank|card)\s+\d{4}\b/i.test(l.text)) {

@@ -38,7 +38,7 @@ Templates only run when the built-in bank parsers don't recognise a message, and
 6. Round-trip check against the sample, unchanged.
 
 **Example** — your SBI message, tagged account, amount, date, name:
-`Your A/C XXXXX790006 Credited INR 50,079.00 on 30/09/26 -Deposit by transfer from Mr. SOURAVBAID. Avl Bal …`
+`Your A/C XXXXX792604 Credited INR 50,079.00 on 30/09/26 -Deposit by transfer from Mr. SOURAVBAID. Avl Bal …`
 Today's regex needs every word. Flexible keeps `a/c … credited rs. {amount} on {date} … transfer from {name} .` — so "Credited." vs "Credited", "Deposit by transfer" vs "IMPS transfer", or a missing balance line all still match.
 
 **Guard rails:**
@@ -95,7 +95,7 @@ Today's regex needs every word. Flexible keeps `a/c … credited rs. {amount} on
 | Field | Captures | Used for |
 |---|---|---|
 | **From / to name** | "transfer from **Mr. SOURAVBAID**", "linked to mobile …-**SOURAV BAI**" | own-account transfer detection (your name in bank SMS) |
-| **Other account** | "To A/c xxxx**0006**" | pairing transfers between your accounts |
+| **Other account** | "To A/c xxxx**2604**" | pairing transfers between your accounts |
 
 Matcher sets `counterpartyName` / `counterpartyAcctLast4` from them, so templated banks get the same FD, own-account and SIP cards as built-in ones (the money-signal step already runs after template matches). "Guess it for me" also proposes them. No database change — fields live in the pattern.
 

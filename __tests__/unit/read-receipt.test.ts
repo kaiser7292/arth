@@ -39,12 +39,12 @@ describe("readReceipt", () => {
 
   it("Google Pay with ₹ read as 7, paid from an HDFC account", () => {
     const g = readReceipt(
-      ["G Pay", "7450.00", "Paid to", "SWIGGY", "Completed", "21 Oct 2026, 8:42 pm", "UPI transaction ID", "629412345678", "To: SWIGGY", "From: HDFC Bank •••• 0221"],
+      ["G Pay", "7450.00", "Paid to", "SWIGGY", "Completed", "21 Oct 2026, 8:42 pm", "UPI transaction ID", "629412345678", "To: SWIGGY", "From: HDFC Bank •••• 0418"],
       TODAY,
     );
     expect(g.amount).toBe(450);
     expect(g.party).toBe("Swiggy"); // ALL CAPS tidied
-    expect(g.account).toMatchObject({ last4: "0221" });
+    expect(g.account).toMatchObject({ last4: "0418" });
     expect(g.ref).toBe("629412345678");
     expect(g.app).toBe("Google Pay");
     expect(g.date).toBe("2026-10-21");
@@ -59,11 +59,11 @@ describe("readReceipt", () => {
   });
 
   it("a self transfer names both accounts", () => {
-    const g = readReceipt(["Self transfer", "₹25,000", "From", "HDFC Bank XX0221", "To", "SBI XX0006", "Successful", "20/10/2026"], TODAY);
+    const g = readReceipt(["Self transfer", "₹25,000", "From", "HDFC Bank XX0418", "To", "SBI XX2604", "Successful", "20/10/2026"], TODAY);
     expect(g.kind).toBe("transfer");
     expect(g.amount).toBe(25000);
-    expect(g.account?.last4).toBe("0221");
-    expect(g.toAccount?.last4).toBe("0006");
+    expect(g.account?.last4).toBe("0418");
+    expect(g.toAccount?.last4).toBe("2604");
     expect(g.date).toBe("2026-10-20");
   });
 

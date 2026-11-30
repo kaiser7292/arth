@@ -37,7 +37,7 @@ function CreditCardDashboardImpl({ accounts, expenseTotals, computedBalances, ti
   if (accounts.length === 0) return null;
 
   // Deduplicate credit limits by bank — shared limits counted once per bank.
-  // For shared-pool siblings (e.g. Axis 2445 + 8920), the user typically
+  // For shared-pool siblings (e.g. Axis 6047 + 3847), the user typically
   // seeds credit_limit on only one card and the bank pool is the MAX across
   // siblings (they share the pool — not additive).
   const limitByBank = new Map<string, number>();
@@ -54,8 +54,8 @@ function CreditCardDashboardImpl({ accounts, expenseTotals, computedBalances, ti
   //
   // v15.2.1 fix: previously we'd `continue` when a card's own credit_limit
   // was 0/null. That silently dropped every expense on the unseeded sibling
-  // of a shared-pool CC (e.g. Axis 2445 add-on under 8920) from the bank's
-  // utilized total — so new spends on 2445 appeared to not affect the
+  // of a shared-pool CC (e.g. Axis 6047 add-on under 3847) from the bank's
+  // utilized total — so new spends on 6047 appeared to not affect the
   // balance. Now: if the BANK has any seeded limit, every sibling's closing
   // counts toward that bank's utilized. Cards whose bank has zero seeded
   // limit anywhere are still skipped (no denominator to reason against).

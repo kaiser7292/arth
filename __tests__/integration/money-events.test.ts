@@ -82,7 +82,7 @@ const SBI_CREDIT_30K =
 const SBI_DEBIT_TO_SELF =
   "Your A/C XXXXX798812 Debited INR 50,000.00 on 11/09/26 -Transferred to Mr. RAHULVERMA. Avl Balance INR 20,326.76-SBI";
 const SBI_TD_CLOSURE =
-  "Dear Customer, Your A/C XXXXX798812 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX031705.-SBI";
+  "Dear Customer, Your A/C XXXXX798812 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX058317.-SBI";
 const HDFC_FD_OPEN =
   "UPDATE: INR 20,000.00 debited from HDFC Bank XX4417 on 03-SEP-26. Info: FD through MOBILE-XXXXXXXXXX5678:RAHUL VERMA. Avl bal:INR 1,50,000.00";
 
@@ -162,7 +162,7 @@ describe("FD events", () => {
     const fdId = await createFDAccountShell({
       user_id: U,
       bank_name: "SBI",
-      account_identifier: "031705",
+      account_identifier: "058317",
       principal: 50000,
       start_date: "2026-09-11",
       source_account_id: SBI,

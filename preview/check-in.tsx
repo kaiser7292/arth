@@ -25,7 +25,7 @@ const credit = {
   account_id: null,
   category_id: null,
   raw_source_text:
-    "ICICI Bank Account XX322 credited:Rs. 50.00 on 23-Sep-26. Info ACH*IPL FNLDIV 2022 2026*109. Available Balance is Rs. 6,717.29.",
+    "ICICI Bank Account XX593 credited:Rs. 50.00 on 23-Sep-26. Info ACH*IPL FNLDIV 2022 2026*109. Available Balance is Rs. 6,717.29.",
 } as unknown as Expense;
 
 const debit = { ...credit, id: "x2", amount: 1240, merchant_name: "Swiggy", nature: "realized", payment_mode_id: "upi" } as unknown as Expense;
@@ -96,7 +96,7 @@ export default function CheckInPreview() {
                 { label: "Open ledger", icon: "list-outline", role: "mutedForeground", onPress: noop },
               ]}
             >
-              <DeckHeadline kicker="Owes you" title="Manoj Kumar Jain" />
+              <DeckHeadline kicker="Owes you" title="Ravi Kumar Singh" />
               <Money value={169787.37} className="text-title font-bold text-center text-success mt-1" />
               <View className="mt-4">
                 <DeckRow label="Last entry" value="Yesterday" />

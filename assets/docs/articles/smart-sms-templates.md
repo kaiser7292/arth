@@ -153,13 +153,13 @@ You can tag up to eight fields. Only **Amount** is required - the rest are optio
 
 - **Amount** *(required)* - the rupee value of the transaction. Example: `INR 521.98`. Long-press to tag only the digits when stuck to a prefix like `Rs.` or `₹`.
 - **Account** - which account the money moved through. Two formats accepted:
-  - **Digits** like `XX2445` or `****1234` - Arth matches these against the last 3–6 digits of your saved card / savings account.
+  - **Digits** like `XX6047` or `****1234` - Arth matches these against the last 3–6 digits of your saved card / savings account.
   - **Text** like `TataNeu` or `Amazon Pay Wallet` - Arth matches this case-insensitively against the label of a wallet account you've already created.
 - **Merchant** - who you paid. Multi-word supported. Example: `BOOKMYSHOW`, `AMAZON PAY IN E COMMERC`.
 - **Date** - the transaction date. Several D-M-Y formats accepted: `30-04-26`, `30/04/2026`, `30-APR-2026`, `30/APR/2026`.
 - **Balance** - optional balance reading from the SMS (e.g. `Bal: INR 638,980.02`). Used to auto-update the account's last-known balance.
 - **From / to name** - who sent or received the money, e.g. `RAHUL VERMA` in "transfer from Mr. RAHUL VERMA". Lets Arth spot money moving between your own accounts (see [Your name in bank messages](money-events)).
-- **Other account** - the other account in a transfer, e.g. `xxxxxxxxxx0006` in "To A/c xxxxxxxxxx0006". Lets Arth pair both sides of a transfer.
+- **Other account** - the other account in a transfer, e.g. `xxxxxxxxxx2604` in "To A/c xxxxxxxxxx2604". Lets Arth pair both sides of a transfer.
 - **Ref / Note** - free-text remarks / description. Use this for the "reason" of the transaction. Accepts letters, digits, spaces, slashes, and common punctuation. Examples: `UPI/554478`, `IMPS/P2A/455612/FROM JOHN`, `Remarks: DIVIDEND Q2`.
 
 ## Editing an existing template

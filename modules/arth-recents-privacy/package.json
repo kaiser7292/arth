@@ -1,0 +1,8 @@
+{
+  "name": "arth-recents-privacy",
+  "version": "1.0.0",
+  "description": "Hides Arth's screen in Android's recent-apps view while the app lock is on (Android 13+).",
+  "main": "index.ts",
+  "license": "UNLICENSED",
+  "private": true
+}

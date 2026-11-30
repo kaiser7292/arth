@@ -166,7 +166,7 @@ export async function getLinkedModesForAccount(accountId: string): Promise<Payme
 
 /**
  * Update the user-friendly label for an account.
- * e.g., "ICICI Bank ****3001" → "ICICI Amazon Pay CC"
+ * e.g., "ICICI Bank ****8269" → "ICICI Amazon Pay CC"
  */
 export async function updateAccountLabel(
   accountId: string,

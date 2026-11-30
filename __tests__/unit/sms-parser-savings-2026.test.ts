@@ -13,13 +13,13 @@ const HDFC_FD_2 =
 const HDFC_IMPS =
   "IMPS INR 30,000.00\nsent from HDFC Bank A/c XX4417 on 03-09-26\nTo A/c xxxxxxxxxx8812\nRef-624633402819\nNot you?Call 18002586161/SMS BLOCK OB to 7308080808";
 const HDFC_CC_REFUND =
-  "Alert! Rs. 2759.39 refunded by RSP*NYKAA VIA SMARTBU  MUMBRA        MAH on 20/SEP/2026 & adjusted against HDFC Bank Credit Card 9628 View updated balance here: https://1.hdfc.bank.in/HDFCBK/s/WlMldLwp";
+  "Alert! Rs. 2759.39 refunded by RSP*NYKAA VIA SMARTBU  MUMBRA        MAH on 20/SEP/2026 & adjusted against HDFC Bank Credit Card 7296 View updated balance here: https://1.hdfc.bank.in/HDFCBK/s/WlMldLwp";
 const SBI_IMPS_CREDIT =
   "Dear Customer, Your a/c no. XXXXXXXX8812 is credited by Rs.20013.00 on 30-09-26 by a/c linked to mobile 9XXXXXX963-RAHUL VER (IMPS Ref# 627344741256)-SBI";
 const SBI_TRANSFER_CREDIT =
   "Your A/C XXXXX798812 Credited INR 50,079.00 on 30/09/26 -Deposit by transfer from Mr. RAHULVERMA. Avl Bal INR 62,305.01-SBI";
 const SBI_TD_CLOSURE =
-  "Dear Customer, Your A/C XXXXX798812 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX031705.-SBI";
+  "Dear Customer, Your A/C XXXXX798812 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX058317.-SBI";
 const SBI_TRANSFER_DEBIT =
   "Your A/C XXXXX798812 Debited INR 50,000.00 on 11/09/26 -Transferred to Mr. RAHULVERMA. Avl Balance INR 20,326.76-SBI";
 
@@ -66,7 +66,7 @@ describe("HDFC CC refund (unchanged)", () => {
     const r = parseBankSMS(HDFC_CC_REFUND)!;
     expect(r.type).toBe("refund");
     expect(r.amount).toBe(2759.39);
-    expect(r.cardLast4).toBe("9628");
+    expect(r.cardLast4).toBe("7296");
   });
 });
 
@@ -100,7 +100,7 @@ describe("SBI Credited/Debited INR (DD/MM/YY)", () => {
     expect(r.amount).toBe(50029);
     expect(r.date).toBe("2026-09-15");
     expect(r.fdEvent).toBe("closure");
-    expect(r.fdNumber).toBe("031705");
+    expect(r.fdNumber).toBe("058317");
     expect(r.merchant).toBe("Closure of TD A/c");
   });
 

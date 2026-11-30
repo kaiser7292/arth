@@ -575,7 +575,7 @@
 **What to build:**
 - Add account filter dropdown alongside category and payment mode filters
 - Load accounts from `getAccounts()` service
-- Display as: "ICICI CREDIT 3001", "AXIS SAVINGS 2836", etc.
+- Display as: "ICICI CREDIT 8269", "AXIS SAVINGS 7158", etc.
 - Filter query: `WHERE account_id = ?`
 - Clear filter option
 

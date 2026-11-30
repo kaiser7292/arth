@@ -6,7 +6,7 @@ import { initDatabase } from "@/database";
 import { useHouseholdSync } from "@/hooks/use-household-sync";
 import { AlertProvider } from "@/hooks/use-alert";
 import { ToastProvider } from "@/components/ui";
-import { onLockScreenShown, setAwaitingUnlock, setPendingDeepLink, shouldShowLock } from "@/services/biometric-lock";
+import { onLockScreenShown, setAppStartTime, setAwaitingUnlock, setPendingDeepLink, shouldShowLock } from "@/services/biometric-lock";
 import { seedDefaultCategories } from "@/services/category";
 import { getFlag } from "@/services/feature-flags";
 import { preloadHomeData } from "@/services/home-preload";
@@ -123,6 +123,11 @@ class ErrorBoundary extends React.Component<
  * so we clean them up on every startup until we're confident no user
  * still has leftovers.
  */
+// The app lock's "this is a fresh start" stamp, set as soon as Arth's code loads: a notification
+// tap that started Arth is handled on first mount, before the async start-up below, and must
+// already see a fresh start so it waits behind the lock screen instead of opening its screen.
+setAppStartTime();
+
 const LEGACY_SMS_CHECK_TASK = "ARTHA_SMS_CHECK";
 const LEGACY_CLEANUP_DONE_KEY = "legacy_sms_task_cleaned";
 
@@ -252,9 +257,9 @@ export default function RootLayout(): React.JSX.Element {
 
         setInitStepThrottled(isFreshInstall ? "Setting up for the first time..." : "Preparing database...");
         
-        // Set app start time for cold start detection in biometric lock
-        const { setAppStartTime } = await import("@/services/biometric-lock");
-        setAppStartTime();
+        // App lock on: Arth shows as a blank card in recent apps (the start stamp is set at module load, above).
+        const { applyRecentsPrivacy } = await import("@/services/biometric-lock");
+        applyRecentsPrivacy();
         
         await initDatabase();
         setInitStepThrottled("Setting up your workspace...");

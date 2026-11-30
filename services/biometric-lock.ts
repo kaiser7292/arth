@@ -19,6 +19,7 @@
 
 import * as LocalAuthentication from "expo-local-authentication";
 import { settingsStorage as storage } from "./storage";
+import { setHiddenInRecents } from "../modules/arth-recents-privacy";
 
 const KEYS = {
   LOCK_ENABLED: "biometric_lock_enabled",
@@ -70,6 +71,15 @@ export function setLockEnabled(enabled: boolean): void {
   } else {
     storage.delete(KEYS.LAST_UNLOCK_AT);
   }
+  applyRecentsPrivacy();
+}
+
+/**
+ * While the app lock is on, Arth shows as a blank card in recent apps (Android 13+), so the lock
+ * isn't undone by the preview of your last screen. Called on start-up and when the lock is switched.
+ */
+export function applyRecentsPrivacy(): void {
+  setHiddenInRecents(isLockEnabled());
 }
 
 export function getLockTimeout(): LockTimeoutOption {
@@ -175,7 +185,7 @@ export function consumePendingDeepLink(): string | null {
  *
  * Decision tree:
  *   1. Lock disabled           → false
- *   2. Cold start detection   → true (app start time > last unlock) with 10s grace period or home screen check
+ *   2. Cold start              → true (app start time > last unlock)
  *   3. No prior unlock         → true (first time ever)
  *   4. Timeout = "never"       → false (once unlocked, stays unlocked this session)
  *   5. Immediate timeout      → true after 1s grace period
@@ -187,17 +197,12 @@ export function shouldShowLock(now: number = Date.now()): boolean {
 
   const lastUnlock = getLastUnlockAt();
 
-  // Cold start detection: if app start time is more recent than last unlock,
-  // this is a cold start and should lock only if:
-  // 1. User has landed on home screen, OR
-  // 2. More than 10 seconds have passed since app start
+  // Cold start: Arth started after the last unlock, so it always locks, whatever the timeout.
+  // (Unlocking clears the start time, so this doesn't repeat within the session.) There used to be
+  // a 10-second grace plus a "reached Home" check here; opening from a notification, unlocking and
+  // closing Arth without passing Home let the next start skip the lock.
   const appStartTime = getAppStartTime();
-  const hasLandedOnHome = getHasLandedOnHome();
-  if (appStartTime && lastUnlock && appStartTime > lastUnlock) {
-    const gracePeriodMs = 10000; // 10 second grace period
-    const timeSinceAppStart = now - appStartTime;
-    return hasLandedOnHome || timeSinceAppStart >= gracePeriodMs;
-  }
+  if (appStartTime && lastUnlock && appStartTime > lastUnlock) return true;
 
   // No prior unlock (first time ever) → lock
   if (lastUnlock === null) return true;

@@ -30,19 +30,19 @@ Checked in code on 2026-10-03:
 | Field | Meaning |
 |---|---|
 | `counterpartyName?: string` | Name after "transfer from/to", "linked to mobile …-", "…:NAME" |
-| `counterpartyAcctLast4?: string` | Last 4 of the *other* account ("To A/c xxxx0006") |
+| `counterpartyAcctLast4?: string` | Last 4 of the *other* account ("To A/c xxxx2604") |
 | `fdEvent?: "open" \| "closure" \| null` | Set by keyword detection (step 2) |
-| `fdNumber?: string` | Digits of the TD/FD account ("031705") |
+| `fdNumber?: string` | Digits of the TD/FD account ("058317") |
 
 ### 1.2 New patterns
 | Pattern | Sample | Output |
 |---|---|---|
-| HDFC Savings Debit (UPDATE) | `UPDATE: INR 19,980.00 debited from HDFC Bank XX0221 on 08-SEP-26. Info: FD through MOBILE-…:SOURAV BAID. Avl bal:INR 0.00` | `debit`, acct 0221, date, merchant = text after `Info:` up to `-`/`:`, balance, `counterpartyName` = text after last `:` |
-| HDFC IMPS Sent | `IMPS INR 30,000.00 sent from HDFC Bank A/c XX0221 on 03-09-26 To A/c xxxxxxxxxx0006 Ref-…` | `debit`, `paymentMode: net_banking`, `counterpartyAcctLast4: 0006` |
-| SBI IMPS Credit (linked mobile) | `Your a/c no. XXXXXXXX0006 is credited by Rs.20013.00 on 30-09-26 by a/c linked to mobile …-SOURAV BAI (IMPS Ref# …)-SBI` | `credit`, acct 0006, `counterpartyName: SOURAV BAI` |
-| SBI Transfer Credit | `Your A/C XXXXX790006 Credited INR 50,079.00 on 30/09/26 -Deposit by transfer from Mr. SOURAVBAID. Avl Bal INR 62,305.01-SBI` | `credit`, acct 0006, name, balance |
-| SBI TD Closure Credit | `Your A/C XXXXX790006 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX031705.-SBI` | `credit`, `fdEvent: closure`, `fdNumber: 031705` |
-| SBI Transfer Debit | `Your A/C XXXXX790006 Debited INR 50,000.00 on 11/09/26 -Transferred to Mr. SOURAVBAID. Avl Balance INR 20,326.76-SBI` | `debit`, `paymentMode: net_banking`, name, balance |
+| HDFC Savings Debit (UPDATE) | `UPDATE: INR 19,980.00 debited from HDFC Bank XX0418 on 08-SEP-26. Info: FD through MOBILE-…:SOURAV BAID. Avl bal:INR 0.00` | `debit`, acct 0418, date, merchant = text after `Info:` up to `-`/`:`, balance, `counterpartyName` = text after last `:` |
+| HDFC IMPS Sent | `IMPS INR 30,000.00 sent from HDFC Bank A/c XX0418 on 03-09-26 To A/c xxxxxxxxxx2604 Ref-…` | `debit`, `paymentMode: net_banking`, `counterpartyAcctLast4: 2604` |
+| SBI IMPS Credit (linked mobile) | `Your a/c no. XXXXXXXX2604 is credited by Rs.20013.00 on 30-09-26 by a/c linked to mobile …-SOURAV BAI (IMPS Ref# …)-SBI` | `credit`, acct 2604, `counterpartyName: SOURAV BAI` |
+| SBI Transfer Credit | `Your A/C XXXXX792604 Credited INR 50,079.00 on 30/09/26 -Deposit by transfer from Mr. SOURAVBAID. Avl Bal INR 62,305.01-SBI` | `credit`, acct 2604, name, balance |
+| SBI TD Closure Credit | `Your A/C XXXXX792604 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX058317.-SBI` | `credit`, `fdEvent: closure`, `fdNumber: 058317` |
+| SBI Transfer Debit | `Your A/C XXXXX792604 Debited INR 50,000.00 on 11/09/26 -Transferred to Mr. SOURAVBAID. Avl Balance INR 20,326.76-SBI` | `debit`, `paymentMode: net_banking`, name, balance |
 
 Each pattern's `test` regex requires the bank marker (`HDFC Bank` / `-SBI`) so it can't steal other banks' SMS.
 
@@ -107,7 +107,7 @@ New function `findSelfTransferPair(...)` in `services/account-transfer.ts`, repl
 
 **Pairing action:**
 - Both sides found → create one transfer with `reclassifyExpenseAsTransfer` on the debit and `reclassifyCreditAsTransfer` on the credit (both reversible, keep raw SMS, set `reclassified_as_transfer = 1`). This replaces today's "create transfer + soft-delete the expense" in the debit path, so it can be undone from the expense screen.
-- Only name matches, no other side yet → keep the row pending with `money_event = 'self_transfer'`. Card: **"Transfer to your own account …0006"** → *Pick account* (`reclassify…AsTransfer`) / *Add this account* (account-add pre-filled with last 4) / *Not mine*.
+- Only name matches, no other side yet → keep the row pending with `money_event = 'self_transfer'`. Card: **"Transfer to your own account …2604"** → *Pick account* (`reclassify…AsTransfer`) / *Add this account* (account-add pre-filled with last 4) / *Not mine*.
 - When the other side arrives later, it pairs with the waiting row automatically (it's `pending_review`, which the new search includes).
 
 **Guard (kept from today):** if a Smart Rule already classified the debit as spending (category/split/loan/bucket), don't auto-pair — suggest only.
@@ -170,7 +170,7 @@ Plus generic NACH patterns for **SBI, ICICI, Kotak** (only HDFC and Axis exist t
 - If a Smart Rule already links this merchant to a bucket → existing auto-link runs (unchanged).
 - Otherwise card **"SIP ₹5,000 — HDFC Mutual Fund"**: **Link to bucket** (picker → `linkExpenseToBucket`, which already excludes it from budget spending) + checkbox **"Always do this for this fund"** → creates a Smart Rule via the existing rule-suggestion flow.
 - **"It's not a SIP"** → clears `money_event`.
-- `nach_bounce` whose merchant passes `detectSip` → notification "SIP to HDFC MF bounced — check balance in HDFC XX0221".
+- `nach_bounce` whose merchant passes `detectSip` → notification "SIP to HDFC MF bounced — check balance in HDFC XX0418".
 - Tests: detection list; card actions; budget totals exclude linked SIPs (already covered by existing budget query, add a case).
 
 ---

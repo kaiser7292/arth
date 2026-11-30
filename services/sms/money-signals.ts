@@ -38,7 +38,7 @@ const CREDIT_TYPES = new Set(["credit", "upi_credit"]);
 /**
  * Classify a parsed SMS as an FD funding debit or an FD closure credit.
  * `fdNumber` is the deposit account's trailing digits when the SMS names it
- * ("Closure of TD A/c XXXXX031705" → "031705").
+ * ("Closure of TD A/c XXXXX058317" → "058317").
  */
 export function detectFdEvent(
   body: string,

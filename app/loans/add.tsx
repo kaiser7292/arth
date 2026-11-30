@@ -324,7 +324,7 @@ export default function AddLoanScreen() {
                 value={accountNumber}
                 onChangeText={setAccountNumber}
                 keyboardType="numeric"
-                placeholder="e.g. 7249"
+                placeholder="e.g. 1593"
               />
               <Text className="text-label text-muted-foreground mt-1.5">
                 As shown on the EMI message or NACH mandate. Used to match bank EMI reminders to this loan; if Arth already found
@@ -521,7 +521,7 @@ export default function AddLoanScreen() {
             sub={`Optional · ${agreementId.trim() ? `agreement ${agreementId.trim()}` : "agreement ID"} · ${currency}`}
             icon="document-text-outline"
           >
-            <Input label="Agreement ID" value={agreementId} onChangeText={setAgreementId} placeholder="e.g. PPR000810877249" />
+            <Input label="Agreement ID" value={agreementId} onChangeText={setAgreementId} placeholder="e.g. PPR000123451593" />
             <View>
               <Text className="text-label font-semibold text-muted-foreground mb-1.5">Currency</Text>
               <Pressable

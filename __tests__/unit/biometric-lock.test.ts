@@ -112,6 +112,25 @@ describe("shouldShowLock()", () => {
     expect(shouldShowLock()).toBe(true);
   });
 
+  it("always locks on a cold start, even right away and without having reached Home", () => {
+    setLockEnabled(true);
+    setLockTimeout("never");
+    const now = 1_000_000_000_000;
+    store["biometric_last_unlock_at"] = now - 60_000; // unlocked in the previous session
+    store["biometric_app_start_time"] = now - 500; // this start, half a second ago
+    store["biometric_home_screen_landed"] = false; // e.g. unlocked into a notification's screen
+    expect(shouldShowLock(now)).toBe(true);
+  });
+
+  it("doesn't lock again in the same session once unlocked", () => {
+    setLockEnabled(true);
+    setLockTimeout("never");
+    const now = 1_000_000_000_000;
+    store["biometric_app_start_time"] = now - 5_000;
+    store["biometric_last_unlock_at"] = now - 1_000; // unlocked after this start
+    expect(shouldShowLock(now)).toBe(false);
+  });
+
   it("returns false when timeout=never and at least one prior unlock", () => {
     setLockEnabled(true);
     setLockTimeout("never");

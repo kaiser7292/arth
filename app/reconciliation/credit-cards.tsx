@@ -106,7 +106,7 @@ export default function CreditCardsScreen() {
   // month-scoped latestStaleCheckDates map, which was blind to any staleness
   // signal from outside the currently-selected month — letting the Credit
   // Cards screen display "fresh" while Account Detail showed "stale" for the
-  // same pool (seen on 2026-05-01 for HDFC 8957/9628).
+  // same pool (seen on 2026-05-01 for HDFC 6185/7296).
   const [poolStaleByBank, setPoolStaleByBank] = useState<Record<string, boolean>>(preloaded?.poolStaleByBank ?? {});
   const [adjustmentStats, setAdjustmentStats] = useState<{ total: number; count: number }>(preloaded?.adjustmentStats ?? { total: 0, count: 0 });
   const [month, setMonth] = useState(getCurrentMonth());
