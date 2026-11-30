@@ -7,6 +7,7 @@ import {
     describeBiometricType,
     getBiometricCapability,
     lockScreenShown,
+    setAwaitingUnlock,
     promptUnlock,
     setHasLandedOnHome,
     type UnlockResult
@@ -18,6 +19,7 @@ import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { useTheme } from "@/hooks/use-theme";
+import { ArthLoader } from "@/components/ArthLoader";
 
 /**
  * v15.2.0 biometric lock screen.
@@ -41,14 +43,22 @@ export default function LockScreen() {
   const [inFlight, setInFlight] = useState(false);
   const [failCount, setFailCount] = useState(0);
   const [lastError, setLastError] = useState<string | null>(null);
+  // Until the first prompt has an answer, show the Arth loader behind it, so a cold start reads
+  // loader → fingerprint or face check → Home. The buttons below only appear if it's cancelled or fails.
+  const [showControls, setShowControls] = useState(false);
 
   const attemptUnlock = useCallback(async () => {
     if (inFlight) return;
     setInFlight(true);
     setLastError(null);
-    const result: UnlockResult = await promptUnlock({
-      promptMessage: "Unlock Arth",
-    });
+    let result: UnlockResult;
+    try {
+      result = await promptUnlock({ promptMessage: "Unlock Arth" });
+    } catch {
+      // The phone's check itself failed (reading what it supports, say): show the buttons, never
+      // leave the loader up with no way forward.
+      result = { ok: false, reason: "error" } as UnlockResult;
+    }
     setInFlight(false);
 
     if (result.ok) {
@@ -56,6 +66,7 @@ export default function LockScreen() {
       // Clear app start time and home screen flag to prevent cold start re-lock
       clearAppStartTime();
       setHasLandedOnHome(false);
+      setAwaitingUnlock(false);
       const pendingScreen = consumePendingDeepLink();
       // A backup opened with Arth, or a screenshot or message shared to it, while locked: Home first
       // (so Back has somewhere to go), then where it opens.
@@ -70,6 +81,7 @@ export default function LockScreen() {
       return;
     }
 
+    setShowControls(true);
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
 
     if (result.reason === "no_hardware") {
@@ -86,12 +98,28 @@ export default function LockScreen() {
 
   // Auto-prompt on mount
   useEffect(() => {
-    getBiometricCapability().then((cap) => {
-      setBiometricLabel(describeBiometricType(cap.supportedTypes));
-    });
+    getBiometricCapability()
+      .then((cap) => setBiometricLabel(describeBiometricType(cap.supportedTypes)))
+      .catch(() => {});
     attemptUnlock();
+    // If the check never answers (Android can leave it hanging when Arth goes to the background),
+    // show the buttons after a while rather than the loader for ever.
+    // Also lets the button start a fresh check: the stuck one would keep it disabled.
+    const fallback = setTimeout(() => {
+      setInFlight(false);
+      setShowControls(true);
+    }, 20000);
+    return () => clearTimeout(fallback);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (!showControls) {
+    return (
+      <View style={{ flex: 1 }} onLayout={() => requestAnimationFrame(() => requestAnimationFrame(lockScreenShown))}>
+        <ArthLoader />
+      </View>
+    );
+  }
 
   return (
     <View

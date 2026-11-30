@@ -5,13 +5,14 @@ import { Shadows } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
 import { useTheme } from "@/hooks/use-theme";
-import { setHasLandedOnHome } from "@/services/biometric-lock";
+import { isAwaitingUnlock, setHasLandedOnHome, subscribeAwaitingUnlock } from "@/services/biometric-lock";
+import { ArthLoader } from "@/components/ArthLoader";
 import { getPendingExpenseCount } from "@/services/expense";
 import { subscribeDataVersion } from "@/services/settings";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { Tabs } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
 import { Text } from "@/components/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,6 +23,7 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   useCustomisation();
+  const awaitingUnlock = useSyncExternalStore(subscribeAwaitingUnlock, isAwaitingUnlock);
   const [pendingCount, setPendingCount] = useState(0);
 
   const refreshPending = useCallback(async () => {
@@ -39,6 +41,9 @@ export default function TabLayout() {
       sub.remove();
     };
   }, [refreshPending]);
+
+  // Cold start with the lock on: Home must not draw before the fingerprint or face check.
+  if (awaitingUnlock) return <ArthLoader />;
 
   return (
     <View style={{ flex: 1 }}>

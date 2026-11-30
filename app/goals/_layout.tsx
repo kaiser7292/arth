@@ -58,11 +58,11 @@ export default function GoalsLayout() {
       />
       <Stack.Screen
         name="financial-health"
-        options={{ title: "Financial health" }}
+        options={{ title: "Financial Health" }}
       />
       <Stack.Screen
         name="health-grade"
-        options={{ title: "Financial health" }}
+        options={{ title: "Financial Health" }}
       />
       <Stack.Screen
         name="risk-coverage"

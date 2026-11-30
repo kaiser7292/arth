@@ -7,6 +7,7 @@
  * The Settings UI shows a double-confirmation dialog before calling this.
  */
 
+import { clearHealthSnapshot } from "@/services/reports/health-snapshot";
 import { getDatabase } from "@/database";
 import { bumpDataVersion } from "@/services/settings";
 import { formatLocalDate } from "@/utils/fiscal-year";
@@ -692,6 +693,7 @@ export async function cleanupData(
     }
   }
 
+  clearHealthSnapshot(); // its figures may include what was just cleaned up
   bumpDataVersion();
   return result;
 }

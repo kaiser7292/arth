@@ -1,3 +1,4 @@
+import { clearHealthSnapshot } from "@/services/reports/health-snapshot";
 import { backfillCreditKinds, reconcileSettlementKinds } from "@/database/credit-kind-backfill";
 import { exportSettings, importSettings, type SettingValue } from "@/services/backup-settings";
 import { getDatabase } from "@/database";
@@ -790,6 +791,7 @@ export async function restoreFromData(
   }
 
   invalidateTemplateCache(); // restored templates replace the cached ones
+  clearHealthSnapshot(); // the saved Financial Health was this phone's old data
   await bumpDataVersion();
   return { success: true, tablesRestored, totalRows, failedRows, error: null };
 }

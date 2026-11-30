@@ -11,7 +11,7 @@ phrasings:
   - What is an A+ grade?
   - What is the health score?
   - Why is my grade low?
-  - Financial health factors
+  - Financial Health factors
   - What is monthly headroom?
   - On track signal
   - How is the savings score calculated?

@@ -59,6 +59,7 @@ import {
     setLockTimeout,
     shouldShowLock,
 } from "../../services/biometric-lock";
+import { isAwaitingUnlock, setAwaitingUnlock, subscribeAwaitingUnlock } from "../../services/biometric-lock";
 
 describe("biometric-lock settings", () => {
   beforeEach(() => {
@@ -232,5 +233,19 @@ describe("promptUnlock()", () => {
     const r = await promptUnlock();
     expect(r.ok).toBe(false);
     expect((r as any).reason).toBe("error");
+  });
+});
+
+describe("waiting for unlock (Home stays hidden until the check passes)", () => {
+  it("tells listeners when it starts and ends, once each", () => {
+    const seen: boolean[] = [];
+    const off = subscribeAwaitingUnlock(() => seen.push(isAwaitingUnlock()));
+    setAwaitingUnlock(true);
+    setAwaitingUnlock(true); // no change, no call
+    setAwaitingUnlock(false);
+    off();
+    setAwaitingUnlock(true); // after unsubscribing
+    setAwaitingUnlock(false);
+    expect(seen).toEqual([true, false]);
   });
 });

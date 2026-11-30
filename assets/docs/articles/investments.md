@@ -144,7 +144,7 @@ Open the original debit. It shows a **Fixed Deposit** card with the principal, r
 
 ## In your Net Worth
 
-An FD is money that left a savings account, so on the [Net Worth](balance-sheet) screen it sits **under the savings account that funded it**. Each savings row shows "+₹X deposits" beneath its balance. The emergency-fund figure in the Financial health [report](reports) counts FD money too.
+An FD is money that left a savings account, so on the [Net Worth](balance-sheet) screen it sits **under the savings account that funded it**. Each savings row shows "+₹X deposits" beneath its balance. The emergency-fund figure in the Financial Health [report](reports) counts FD money too.
 
 ## Common situations
 

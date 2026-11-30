@@ -107,6 +107,31 @@ export function clearAppStartTime(): void {
   storage.delete(KEYS.APP_START_TIME);
 }
 
+// ─── Waiting for unlock ───
+// Set from the moment a cold start decides to lock until the person has unlocked. While it is
+// set, nothing behind the lock screen draws Home: the tab area shows the Arth loader instead, so
+// no timing can let Home show before the fingerprint or face check.
+
+let awaitingUnlock = false;
+const awaitingListeners = new Set<() => void>();
+
+export function isAwaitingUnlock(): boolean {
+  return awaitingUnlock;
+}
+
+export function setAwaitingUnlock(value: boolean): void {
+  if (awaitingUnlock === value) return;
+  awaitingUnlock = value;
+  for (const l of awaitingListeners) l();
+}
+
+export function subscribeAwaitingUnlock(listener: () => void): () => void {
+  awaitingListeners.add(listener);
+  return () => {
+    awaitingListeners.delete(listener);
+  };
+}
+
 let lockShownListener: (() => void) | null = null;
 
 /** The root layout waits on this to take its cover away only once the lock screen is drawn. */

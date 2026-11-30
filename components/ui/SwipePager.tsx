@@ -1,6 +1,7 @@
-import { Children, useCallback, useEffect, useRef, useState } from "react";
+import { Children, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text } from "./Text";
 import { Animated, Pressable, ScrollView, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { useTheme } from "@/hooks/use-theme";
 
 export interface SwipePagerPage {
@@ -51,6 +52,24 @@ export function SwipePager({ pages, activeIndex, onIndexChange, children, traili
    */
   const overflows = measured && stripWidth > 0 && totalTabsWidth > stripWidth + 1;
   const scrollX = useRef(new Animated.Value(0)).current;
+
+  const activeIndexRef = useRef(activeIndex);
+  activeIndexRef.current = activeIndex;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const startOffset = useMemo(() => ({ x: activeIndexRef.current * contentSize.width, y: 0 }), [contentSize.width]);
+
+  // Coming back to the screen (another bottom tab, a screen on top): Android can detach the screen
+  // while it's away and the page scroll comes back at the first page, so a later page (Home's
+  // Insights) would flash the first one and jump. Put it back on the selected page at once.
+  useFocusEffect(
+    useCallback(() => {
+      if (contentSize.width === 0) return;
+      const id = requestAnimationFrame(() =>
+        contentRef.current?.scrollTo({ x: activeIndexRef.current * contentSize.width, animated: false }),
+      );
+      return () => cancelAnimationFrame(id);
+    }, [contentSize.width]),
+  );
 
   // Scroll content to active page whenever activeIndex changes (from tab tap)
   useEffect(() => {
@@ -176,9 +195,12 @@ export function SwipePager({ pages, activeIndex, onIndexChange, children, traili
       {/* Content area — captures its own size so pages fill it exactly */}
       <View
         style={{ flex: 1 }}
-        onLayout={(e) =>
-          setContentSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })
-        }
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          // Same size again (a screen coming back lays out again): keep the state, so every page
+          // isn't drawn again, and keep the selected page in place.
+          setContentSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+        }}
       >
         {contentSize.width > 0 && (
           <Animated.ScrollView
@@ -192,6 +214,9 @@ export function SwipePager({ pages, activeIndex, onIndexChange, children, traili
               useNativeDriver: true,
             })}
             onMomentumScrollEnd={handleMomentumScrollEnd}
+            // Starts on the selected page, so a page after the first never shows the first one first.
+            // Fixed per width: following every page change would jump instead of sliding.
+            contentOffset={startOffset}
             style={{ flex: 1 }}
             contentContainerStyle={{
               flexDirection: "row",

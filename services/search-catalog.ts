@@ -244,7 +244,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("buckets", "Investment buckets", "file-tray-stacked-outline", "/goals/investment-buckets", "goals"),
   go("milestones", "Milestones", "flag-outline", "/goals/milestones", "life goals"),
   go("calculator", "Income Calculator", "calculator-outline", "/goals/salary-calculator", "tax ctc in hand salary"),
-  go("health", "Financial health", "fitness-outline", "/goals/financial-health", "grade score report"),
+  go("health", "Financial Health", "fitness-outline", "/goals/financial-health", "grade score report"),
   go("risk", "Risk coverage", "shield-outline", "/goals/risk-coverage", "insurance"),
   go("simulator", "Simulator", "git-branch-outline", "/simulator", "cash flow what if"),
   go("yoy", "Year-over-year", "swap-horizontal-outline", "/goals/yoy-comparison", "compare last year"),
@@ -260,7 +260,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("r-retire", "Retirement readiness", "umbrella-outline", "/goals/retirement", "pension corpus"),
   go("r-loan", "Loan payoff plan", "trending-down-outline", "/goals/loan-payoff", "emi prepay"),
   go("r-persona", "Spending personality", "happy-outline", "/insights/year-review", "year in review"),
-  go("r-health", "Financial health report", "fitness-outline", "/goals/financial-health", "grade"),
+  go("r-health", "Financial Health report", "fitness-outline", "/goals/financial-health", "grade"),
   // ── People ──
   go("hisaab", "Hisaab", "people-outline", "/hisaab/persons", "who owes me family ledger"),
   go("together", "Together", "home-outline", "/together", "household partner", undefined, "household"),

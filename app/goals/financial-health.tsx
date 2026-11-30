@@ -26,6 +26,8 @@ import { LoadFailedBanner } from "@/components/ui/ListToolbar";
 import { useAlert } from "@/hooks/use-alert";
 import { isPartOn } from "@/services/customise";
 import { getFinancialCockpit, type FinancialCockpitData } from "@/services/financial-cockpit";
+import { loadHealthSnapshot, saveHealthSnapshot } from "@/services/reports/health-snapshot";
+import { timeJob } from "@/services/load-timings";
 import { scoreToGrade } from "@/utils/financial-cockpit";
 
 /** What the plan's grade measures, said once (the yearly plan: savings, investing, spending, goals, headroom). */
@@ -76,13 +78,17 @@ export default function FinancialHealthReportScreen() {
   const { colors } = useColorScheme();
   const theme = useTheme();
   const tint = theme.primary;
-  const [report, setReport] = useState<FinancialHealthReport | null>(null);
+  // Opens on the last report worked out (services/reports/health-snapshot.ts) and swaps in the
+  // fresh one when it is ready, instead of a spinner for as long as the report takes.
+  const [snapshot] = useState(() => loadHealthSnapshot(String(getCurrentFY(getFYStartMonth()))));
+  const [report, setReport] = useState<FinancialHealthReport | null>(snapshot?.report ?? null);
   /**
    * The grade on the Goals card comes from the yearly plan (services/financial-cockpit.ts), so the
    * report leads with that same grade and its factors. Without a plan, the report's own grade shows.
    */
-  const [plan, setPlan] = useState<FinancialCockpitData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [plan, setPlan] = useState<FinancialCockpitData | null>(snapshot?.plan ?? null);
+  const [loading, setLoading] = useState(snapshot == null);
+  const [updating, setUpdating] = useState(snapshot != null);
   const [exporting, setExporting] = useState(false);
 
   const [loadFailed, setLoadFailed] = useState(false);
@@ -90,22 +96,25 @@ export default function FinancialHealthReportScreen() {
     try {
       const fy = String(getCurrentFY(getFYStartMonth()));
       const [data, cockpit] = await Promise.all([
-        generateFinancialHealthReport(DEFAULT_USER_ID),
-        getFinancialCockpit(DEFAULT_USER_ID, fy).catch(() => null),
+        timeJob("health: report", () => generateFinancialHealthReport(DEFAULT_USER_ID)),
+        timeJob("health: plan grade", () => getFinancialCockpit(DEFAULT_USER_ID, fy)).catch(() => null),
       ]);
       setReport(data);
       setPlan(cockpit);
       setLoadFailed(false);
+      saveHealthSnapshot(fy, data, cockpit);
     } catch {
       setLoadFailed(true);
     }
     setLoading(false);
+    setUpdating(false);
   }, []);
 
   useDataRefresh(loadData);
 
   async function handleExportPDF() {
-    if (!report || exporting) return;
+    // While "Updating…", the report on screen is the saved one: wait for the fresh figures.
+    if (!report || exporting || updating) return;
     setExporting(true);
     try {
       const uri = await exportFinancialHealthPDF(
@@ -256,6 +265,9 @@ export default function FinancialHealthReportScreen() {
   return (
     <ScreenContainer padTop={false}>
       {loadFailed && <LoadFailedBanner onRetry={loadData} />}
+      {updating && (
+        <Text className="text-meta text-muted-foreground px-4 pt-2">Updating…</Text>
+      )}
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}

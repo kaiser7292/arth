@@ -6,7 +6,7 @@ import { initDatabase } from "@/database";
 import { useHouseholdSync } from "@/hooks/use-household-sync";
 import { AlertProvider } from "@/hooks/use-alert";
 import { ToastProvider } from "@/components/ui";
-import { onLockScreenShown, setPendingDeepLink, shouldShowLock } from "@/services/biometric-lock";
+import { onLockScreenShown, setAwaitingUnlock, setPendingDeepLink, shouldShowLock } from "@/services/biometric-lock";
 import { seedDefaultCategories } from "@/services/category";
 import { getFlag } from "@/services/feature-flags";
 import { preloadHomeData } from "@/services/home-preload";
@@ -424,7 +424,10 @@ export default function RootLayout(): React.JSX.Element {
     const evaluateLock = () => {
       if (!lockEvaluated && !lockEvaluationInProgress) {
         setLockEvaluationInProgress(true);
-        if (shouldShowLock()) setLockPending(true);
+        if (shouldShowLock()) {
+          setAwaitingUnlock(true);
+          setLockPending(true);
+        }
         setLockEvaluated(true);
         setLockEvaluationInProgress(false);
       }
@@ -462,6 +465,7 @@ export default function RootLayout(): React.JSX.Element {
         if (++tries < 20) timer = setTimeout(go, 50);
         else {
           logger.warn("Couldn't open the lock screen:", e);
+          setAwaitingUnlock(false);
           setLockPending(false);
         }
       }

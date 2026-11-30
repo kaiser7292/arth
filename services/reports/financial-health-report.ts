@@ -1,3 +1,4 @@
+import { timeJob } from "@/services/load-timings";
 import { getBalanceSheetColumn } from "@/services/balance-sheet";
 import { getCategories } from "@/services/category";
 import { getExpenseTotalsByCategory } from "@/services/expense-queries";
@@ -156,7 +157,7 @@ async function generateFinancialHealthReportUncached(
     const fyEndDate = toIsoDate(fyEnd);
 
     // --- Net worth ---
-    const bs = await getBalanceSheetColumn(userId, today, "Today", true, null);
+    const bs = await timeJob("health: balance sheet", () => getBalanceSheetColumn(userId, today, "Today", true, null));
     // Flatten nested rows (currently: an FD nested under its source savings
     // account, see BalanceSheetRow.children) so this report's breakdown and
     // diversification scoring still see it — bs.totalAssets/netWorth already
@@ -176,8 +177,8 @@ async function generateFinancialHealthReportUncached(
 
     // --- Savings ---
     const [snapshot, trend] = await Promise.all([
-      getSavingsSnapshot(userId, fyYear),
-      getSavingsTrend(userId, fyYear),
+      timeJob("health: savings so far", () => getSavingsSnapshot(userId, fyYear)),
+      timeJob("health: savings by month", () => getSavingsTrend(userId, fyYear)),
     ]);
 
     const currentSavingsRate = snapshot?.actualSavingsRatePct ?? 0;
@@ -206,7 +207,7 @@ async function generateFinancialHealthReportUncached(
       salary?.computed_monthly_in_hand || salary?.manual_monthly_in_hand || 0;
 
     // --- Loans ---
-    const loansSummary = await getLoansSummary(userId);
+    const loansSummary = await timeJob("health: loans", () => getLoansSummary(userId));
     const monthlyEMI = loansSummary?.totalMonthlyEMI ?? 0;
     const debtToIncomeRatio =
       monthlyIncome > 0
@@ -241,7 +242,7 @@ async function generateFinancialHealthReportUncached(
 
     // --- Category breakdown ---
     const [categoryTotals, categories] = await Promise.all([
-      getExpenseTotalsByCategory(userId, fyStartDate, fyEndDate),
+      timeJob("health: spending by category", () => getExpenseTotalsByCategory(userId, fyStartDate, fyEndDate)),
       getCategories(userId),
     ]);
 
