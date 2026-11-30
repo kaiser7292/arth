@@ -55,7 +55,7 @@ beforeEach(async () => {
   mockDb.exec(`
     INSERT OR IGNORE INTO users (id, name) VALUES ('${U}', 'Me');
     INSERT INTO financial_accounts (id, user_id, account_identifier, bank_name, account_label, account_type)
-      VALUES ('acc', '${U}', 'AB1', 'Zerodha', 'Zerodha', 'demat'), ('bank', '${U}', '0006', 'HDFC', 'HDFC', 'savings');
+      VALUES ('acc', '${U}', 'AB1', 'Zerodha', 'Zerodha', 'demat'), ('bank', '${U}', '2604', 'HDFC', 'HDFC', 'savings');
   `);
 });
 

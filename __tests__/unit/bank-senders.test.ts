@@ -69,7 +69,7 @@ describe("looksLikeTransaction", () => {
   it("detects ICICI CC spend SMS", () => {
     expect(
       looksLikeTransaction(
-        "INR 492.50 spent using ICICI Bank Card XX3001 on 11-Apr-26 on ZOMATO LIMITED. Avl Limit: INR 1,55,855.32.",
+        "INR 492.50 spent using ICICI Bank Card XX8269 on 11-Apr-26 on ZOMATO LIMITED. Avl Limit: INR 1,55,855.32.",
       ),
     ).toBe(true);
   });
@@ -77,7 +77,7 @@ describe("looksLikeTransaction", () => {
   it("detects Axis UPI debit SMS", () => {
     expect(
       looksLikeTransaction(
-        "INR 1236.00 debited A/c no. XX2836 11-04-26, 15:39:39 UPI/P2M/565346001016/Blue Tokai Coffee R",
+        "INR 1236.00 debited A/c no. XX7158 11-04-26, 15:39:39 UPI/P2M/565346001016/Blue Tokai Coffee R",
       ),
     ).toBe(true);
   });
@@ -93,7 +93,7 @@ describe("looksLikeTransaction", () => {
   it("detects EMI reminder", () => {
     expect(
       looksLikeTransaction(
-        "EMI of INR 22317.00 for Axis Bank Loan A/c XX7249 is due on 10-04-26.",
+        "EMI of INR 22317.00 for Axis Bank Loan A/c XX1593 is due on 10-04-26.",
       ),
     ).toBe(true);
   });

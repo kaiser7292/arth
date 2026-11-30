@@ -1,7 +1,8 @@
 /**
- * Tests for SMS parser — bank pattern matching with real SMS samples.
+ * Tests for SMS parser — bank pattern matching on sample bank messages.
  *
- * Each test uses actual SMS text from __tests__/fixtures/sms-samples/real-bank-sms-samples.txt
+ * The wording follows each bank's real format; card and account digits, references and IDs are
+ * made up. Never paste a real message here: this repo is public.
  */
 
 import { parseBankSMS } from "../../services/sms/bank-patterns";
@@ -13,12 +14,12 @@ import { parseBankSMS } from "../../services/sms/bank-patterns";
 describe("ICICI CC Spend", () => {
   it("parses Zomato transaction", () => {
     const result = parseBankSMS(
-      "INR 492.50 spent using ICICI Bank Card XX3001 on 11-Apr-26 on ZOMATO LIMITED. Avl Limit: INR 1,55,855.32. If not you, call 1800 2662/SMS BLOCK 3001 to 9215676766.",
+      "INR 492.50 spent using ICICI Bank Card XX8269 on 11-Apr-26 on ZOMATO LIMITED. Avl Limit: INR 1,55,855.32. If not you, call 1800 2662/SMS BLOCK 8269 to 9215676766.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(492.5);
     expect(result!.merchant).toBe("ZOMATO LIMITED");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.date).toBe("2026-04-11");
     expect(result!.bank).toBe("ICICI Bank");
     expect(result!.type).toBe("debit");
@@ -27,7 +28,7 @@ describe("ICICI CC Spend", () => {
 
   it("parses Uber transaction", () => {
     const result = parseBankSMS(
-      "INR 2.00 spent using ICICI Bank Card XX3001 on 09-Apr-26 on UBER INDIA SYST. Avl Limit: INR 1,58,964.57. If not you, call 1800 2662/SMS BLOCK 3001 to 9215676766.",
+      "INR 2.00 spent using ICICI Bank Card XX8269 on 09-Apr-26 on UBER INDIA SYST. Avl Limit: INR 1,58,964.57. If not you, call 1800 2662/SMS BLOCK 8269 to 9215676766.",
     );
     expect(result!.amount).toBe(2.0);
     expect(result!.merchant).toBe("UBER INDIA SYST");
@@ -36,7 +37,7 @@ describe("ICICI CC Spend", () => {
 
   it("parses Amazon Pay transaction", () => {
     const result = parseBankSMS(
-      "INR 299.00 spent using ICICI Bank Card XX3001 on 28-Mar-26 on AMAZON PAY IN R. Avl Limit: INR 1,62,961.83. If not you, call 1800 2662/SMS BLOCK 3001 to 9215676766.",
+      "INR 299.00 spent using ICICI Bank Card XX8269 on 28-Mar-26 on AMAZON PAY IN R. Avl Limit: INR 1,62,961.83. If not you, call 1800 2662/SMS BLOCK 8269 to 9215676766.",
     );
     expect(result!.amount).toBe(299);
     expect(result!.merchant).toBe("AMAZON PAY IN R");
@@ -45,7 +46,7 @@ describe("ICICI CC Spend", () => {
 
   it("parses large amount with commas", () => {
     const result = parseBankSMS(
-      "INR 2,204.00 spent using ICICI Bank Card XX3001 on 14-Feb-26 on AMAZON PAY IN E. Avl Limit: INR 1,23,052.52. If not you, call 1800 2662/SMS BLOCK 3001 to 9215676766.",
+      "INR 2,204.00 spent using ICICI Bank Card XX8269 on 14-Feb-26 on AMAZON PAY IN E. Avl Limit: INR 1,23,052.52. If not you, call 1800 2662/SMS BLOCK 8269 to 9215676766.",
     );
     expect(result!.amount).toBe(2204);
     expect(result!.date).toBe("2026-02-14");
@@ -53,7 +54,7 @@ describe("ICICI CC Spend", () => {
 
   it("parses Netflix transaction", () => {
     const result = parseBankSMS(
-      "INR 199.00 spent using ICICI Bank Card XX3001 on 11-Apr-26 on NETFLIX. Avl Limit: INR 1,56,767.57. If not you, call 1800 2662/SMS BLOCK 3001 to 9215676766.",
+      "INR 199.00 spent using ICICI Bank Card XX8269 on 11-Apr-26 on NETFLIX. Avl Limit: INR 1,56,767.57. If not you, call 1800 2662/SMS BLOCK 8269 to 9215676766.",
     );
     expect(result!.amount).toBe(199);
     expect(result!.merchant).toBe("NETFLIX");
@@ -61,12 +62,12 @@ describe("ICICI CC Spend", () => {
 
   it("parses current ICICI format with 'Rs ... spent on' + 'at MERCHANT' + 'Avl Lmt:'", () => {
     const result = parseBankSMS(
-      "Rs 71,000.00 spent on ICICI Bank Card XX3001 on 22-Apr-26 at Tagmango Pvt Lt. Avl Lmt: Rs 85,911.92. To dispute, call 18002662/SMS BLOCK 3001 to 9215676766.",
+      "Rs 71,000.00 spent on ICICI Bank Card XX8269 on 22-Apr-26 at Tagmango Pvt Lt. Avl Lmt: Rs 85,911.92. To dispute, call 18002662/SMS BLOCK 8269 to 9215676766.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(71000);
     expect(result!.merchant).toBe("Tagmango Pvt Lt");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.date).toBe("2026-04-22");
     expect(result!.bank).toBe("ICICI Bank");
     expect(result!.type).toBe("debit");
@@ -76,7 +77,7 @@ describe("ICICI CC Spend", () => {
 
   it("parses URBANCLAP spend with new format", () => {
     const result = parseBankSMS(
-      "Rs 6,344.00 spent on ICICI Bank Card XX3001 on 23-Apr-26 at URBANCLAP TECHN. Avl Lmt: Rs 79,567.92. To dispute, call 18002662/SMS BLOCK 3001 to 9215676766.",
+      "Rs 6,344.00 spent on ICICI Bank Card XX8269 on 23-Apr-26 at URBANCLAP TECHN. Avl Lmt: Rs 79,567.92. To dispute, call 18002662/SMS BLOCK 8269 to 9215676766.",
     );
     expect(result!.amount).toBe(6344);
     expect(result!.merchant).toBe("URBANCLAP TECHN");
@@ -86,7 +87,7 @@ describe("ICICI CC Spend", () => {
 
   it("parses Blink Commerce transaction", () => {
     const result = parseBankSMS(
-      "INR 389.00 spent using ICICI Bank Card XX3001 on 06-Apr-26 on BLINK COMMERCE . Avl Limit: INR 1,60,796.78. If not you, call 1800 2662/SMS BLOCK 3001 to 9215676766.",
+      "INR 389.00 spent using ICICI Bank Card XX8269 on 06-Apr-26 on BLINK COMMERCE . Avl Limit: INR 1,60,796.78. If not you, call 1800 2662/SMS BLOCK 8269 to 9215676766.",
     );
     expect(result!.amount).toBe(389);
     expect(result!.merchant).toContain("BLINK COMMERCE");
@@ -100,11 +101,11 @@ describe("ICICI CC Spend", () => {
 describe("ICICI Account Debit", () => {
   it("parses account debit with merchant", () => {
     const result = parseBankSMS(
-      "ICICI Bank Acc XX322 debited Rs. 5,696.00 on 11-Mar-26 InfoEBA*IPO LLOPP.Avl Bal Rs. 1,032.75.To dispute call 18002662 or SMS BLOCK 322 to 9215676766",
+      "ICICI Bank Acc XX593 debited Rs. 5,696.00 on 11-Mar-26 InfoEBA*IPO LLOPP.Avl Bal Rs. 1,032.75.To dispute call 18002662 or SMS BLOCK 593 to 9215676766",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(5696);
-    expect(result!.cardLast4).toBe("322");
+    expect(result!.cardLast4).toBe("593");
     expect(result!.date).toBe("2026-03-11");
     expect(result!.bank).toBe("ICICI Bank");
     expect(result!.type).toBe("debit");
@@ -118,19 +119,19 @@ describe("ICICI Account Debit", () => {
 describe("ICICI Standing Instruction", () => {
   it("parses Netflix standing instruction (processed)", () => {
     const result = parseBankSMS(
-      "We have successfully processed payment of INR 199.00 to Merchant NETFLIX, as per Standing Instruction Y278Vqc4sx on 11/04/2026 for ICICI Bank Credit Card 3001. To manage your Standing Instructions, visit www.icici.bank.in - Personal - Cards - Manage Standing Instructions. Call 1800 1080 for queries.",
+      "We have successfully processed payment of INR 199.00 to Merchant NETFLIX, as per Standing Instruction Q123Abc4de on 11/04/2026 for ICICI Bank Credit Card 8269. To manage your Standing Instructions, visit www.icici.bank.in - Personal - Cards - Manage Standing Instructions. Call 1800 1080 for queries.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(199);
     expect(result!.merchant).toBe("NETFLIX");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.date).toBe("2026-04-11");
     expect(result!.type).toBe("standing_instruction");
   });
 
   it("parses YouTube standing instruction", () => {
     const result = parseBankSMS(
-      "We have successfully processed payment of INR 299.00 to Merchant Youtube, as per Standing Instruction XoO5wn2RU4 on 01/03/2026 for ICICI Bank Credit Card 3001. To manage your Standing Instructions, visit www.icici.bank.in - Personal - Cards - Manage Standing Instructions. Call 1800 1080 for queries.",
+      "We have successfully processed payment of INR 299.00 to Merchant Youtube, as per Standing Instruction Z987Xyz6wv on 01/03/2026 for ICICI Bank Credit Card 8269. To manage your Standing Instructions, visit www.icici.bank.in - Personal - Cards - Manage Standing Instructions. Call 1800 1080 for queries.",
     );
     expect(result!.amount).toBe(299);
     expect(result!.merchant).toBe("Youtube");
@@ -145,19 +146,19 @@ describe("ICICI Standing Instruction", () => {
 describe("Axis UPI Debit", () => {
   it("parses UPI P2M (merchant) payment", () => {
     const result = parseBankSMS(
-      "INR 1236.00 debited\nA/c no. XX2836\n11-04-26, 15:39:39\nUPI/P2M/565346001016/Blue Tokai Coffee R\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
+      "INR 1236.00 debited\nA/c no. XX7158\n11-04-26, 15:39:39\nUPI/P2M/565346001016/Blue Tokai Coffee R\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(1236);
     expect(result!.merchant).toBe("Blue Tokai Coffee R");
-    expect(result!.cardLast4).toBe("2836");
+    expect(result!.cardLast4).toBe("7158");
     expect(result!.date).toBe("2026-04-11");
     expect(result!.bank).toBe("Axis Bank");
   });
 
   it("parses UPI P2A (person) payment", () => {
     const result = parseBankSMS(
-      "INR 120.00 debited\nA/c no. XX2836\n07-04-26, 19:47:58\nUPI/P2A/747576280976/BABAJAN\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
+      "INR 120.00 debited\nA/c no. XX7158\n07-04-26, 19:47:58\nUPI/P2A/747576280976/BABAJAN\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
     );
     expect(result!.amount).toBe(120);
     expect(result!.merchant).toBe("BABAJAN");
@@ -166,7 +167,7 @@ describe("Axis UPI Debit", () => {
 
   it("parses fuel station UPI payment", () => {
     const result = parseBankSMS(
-      "INR 2112.36 debited\nA/c no. XX2836\n06-04-26, 15:00:43\nUPI/P2M/527206330966/Supra Fuel Mart\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
+      "INR 2112.36 debited\nA/c no. XX7158\n06-04-26, 15:00:43\nUPI/P2M/527206330966/Supra Fuel Mart\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
     );
     expect(result!.amount).toBe(2112.36);
     expect(result!.merchant).toBe("Supra Fuel Mart");
@@ -174,7 +175,7 @@ describe("Axis UPI Debit", () => {
 
   it("parses motor services UPI payment", () => {
     const result = parseBankSMS(
-      "INR 1200.00 debited\nA/c no. XX2836\n06-04-26, 14:03:06\nUPI/P2M/518969090966/SHREE TRIPURA MOTOR\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
+      "INR 1200.00 debited\nA/c no. XX7158\n06-04-26, 14:03:06\nUPI/P2M/518969090966/SHREE TRIPURA MOTOR\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
     );
     expect(result!.amount).toBe(1200);
     expect(result!.merchant).toBe("SHREE TRIPURA MOTOR");
@@ -188,24 +189,24 @@ describe("Axis UPI Debit", () => {
 describe("Axis CC Spend", () => {
   it("parses format 1 (Spent INR ... Axis Bank Card no.)", () => {
     const result = parseBankSMS(
-      "Spent INR 1087\nAxis Bank Card no. XX2445\n09-09-25 02:31:10 IST\nSTEAMGAMES.\nAvl Limit: INR 231506.85\nNot you? SMS BLOCK 2445 to 919951860002",
+      "Spent INR 1087\nAxis Bank Card no. XX6047\n09-09-25 02:31:10 IST\nSTEAMGAMES.\nAvl Limit: INR 231506.85\nNot you? SMS BLOCK 6047 to 919951860002",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(1087);
     expect(result!.merchant).toBe("STEAMGAMES");
-    expect(result!.cardLast4).toBe("2445");
+    expect(result!.cardLast4).toBe("6047");
     expect(result!.date).toBe("2025-09-09");
     expect(result!.bank).toBe("Axis Bank");
   });
 
   it("parses format 2 (Spent / Card no. / INR)", () => {
     const result = parseBankSMS(
-      "Spent\nCard no. XX2445\nINR 566.08\n22-06-25 20:14:43\nBOOKMYSHOW\nAvl Lmt INR 187633.87\nSMS BLOCK 2445 to 919951860002, if not you - Axis Bank",
+      "Spent\nCard no. XX6047\nINR 566.08\n22-06-25 20:14:43\nBOOKMYSHOW\nAvl Lmt INR 187633.87\nSMS BLOCK 6047 to 919951860002, if not you - Axis Bank",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(566.08);
     expect(result!.merchant).toBe("BOOKMYSHOW");
-    expect(result!.cardLast4).toBe("2445");
+    expect(result!.cardLast4).toBe("6047");
     expect(result!.date).toBe("2025-06-22");
   });
 });
@@ -292,7 +293,7 @@ describe("Skip patterns", () => {
 describe("Forecast: ICICI Standing Instruction Reminder", () => {
   it("parses Netflix SI reminder as forecast", () => {
     const result = parseBankSMS(
-      "Payment of INR 199.00 towards Merchant NETFLIX to be debited from ICICI Bank Credit Card 3001, as per Standing Instruction Y278Vqc4sx, is due by 09/04/2026. To cancel this debit or your Standing Instructions, visit www.icici.bank.in - Personal - Cards - Manage Standing Instructions. Call 1800 1080 for queries.",
+      "Payment of INR 199.00 towards Merchant NETFLIX to be debited from ICICI Bank Credit Card 8269, as per Standing Instruction Q123Abc4de, is due by 09/04/2026. To cancel this debit or your Standing Instructions, visit www.icici.bank.in - Personal - Cards - Manage Standing Instructions. Call 1800 1080 for queries.",
     );
     expect(result).not.toBeNull();
     expect(result!.skip).toBe(false);
@@ -300,7 +301,7 @@ describe("Forecast: ICICI Standing Instruction Reminder", () => {
     expect(result!.type).toBe("standing_instruction_reminder");
     expect(result!.amount).toBe(199);
     expect(result!.merchant).toBe("NETFLIX");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.dueDate).toBe("2026-04-09");
     expect(result!.date).toBeNull();
     expect(result!.bank).toBe("ICICI Bank");
@@ -309,7 +310,7 @@ describe("Forecast: ICICI Standing Instruction Reminder", () => {
 
   it("parses YouTube SI reminder as forecast", () => {
     const result = parseBankSMS(
-      "Payment of INR 299.00 towards Merchant YOUTUBE PREMIUM to be debited from ICICI Bank Credit Card 3001, as per Standing Instruction XoO5wn2RU4, is due by 01/05/2026. To cancel this debit, visit www.icici.bank.in.",
+      "Payment of INR 299.00 towards Merchant YOUTUBE PREMIUM to be debited from ICICI Bank Credit Card 8269, as per Standing Instruction Z987Xyz6wv, is due by 01/05/2026. To cancel this debit, visit www.icici.bank.in.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(299);
@@ -351,14 +352,14 @@ describe("Forecast: HDFC Amount Due", () => {
 describe("Forecast: Axis EMI Reminder", () => {
   it("parses EMI due as forecast", () => {
     const result = parseBankSMS(
-      "EMI of INR 22317.00 for Axis Bank Loan A/c XX7249 is due on 10-04-26. Maintain adequate balance prior to the due date to avoid lien / bounce / penal charges.",
+      "EMI of INR 22317.00 for Axis Bank Loan A/c XX1593 is due on 10-04-26. Maintain adequate balance prior to the due date to avoid lien / bounce / penal charges.",
     );
     expect(result).not.toBeNull();
     expect(result!.skip).toBe(false);
     expect(result!.isForecast).toBe(true);
     expect(result!.type).toBe("emi_reminder");
     expect(result!.amount).toBe(22317);
-    expect(result!.cardLast4).toBe("7249");
+    expect(result!.cardLast4).toBe("1593");
     expect(result!.dueDate).toBe("2026-04-10");
     expect(result!.date).toBeNull();
     expect(result!.bank).toBe("Axis Bank");
@@ -384,7 +385,7 @@ describe("Forecast: Axis EMI Reminder", () => {
 describe("Realized transactions have isForecast=false", () => {
   it("ICICI CC debit is not a forecast", () => {
     const result = parseBankSMS(
-      "INR 492.50 spent using ICICI Bank Card XX3001 on 11-Apr-26 on ZOMATO LIMITED. Avl Limit: INR 1,55,855.32.",
+      "INR 492.50 spent using ICICI Bank Card XX8269 on 11-Apr-26 on ZOMATO LIMITED. Avl Limit: INR 1,55,855.32.",
     );
     expect(result!.isForecast).toBe(false);
     expect(result!.dueDate).toBeNull();
@@ -392,7 +393,7 @@ describe("Realized transactions have isForecast=false", () => {
 
   it("Axis UPI debit is not a forecast", () => {
     const result = parseBankSMS(
-      "INR 1236.00 debited\nA/c no. XX2836\n11-04-26, 15:39:39\nUPI/P2M/565346001016/Blue Tokai Coffee R\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
+      "INR 1236.00 debited\nA/c no. XX7158\n11-04-26, 15:39:39\nUPI/P2M/565346001016/Blue Tokai Coffee R\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
     );
     expect(result!.isForecast).toBe(false);
     expect(result!.dueDate).toBeNull();
@@ -408,7 +409,7 @@ describe("Realized transactions have isForecast=false", () => {
 
   it("ICICI Standing Instruction (processed) is not a forecast", () => {
     const result = parseBankSMS(
-      "We have successfully processed payment of INR 199.00 to Merchant NETFLIX, as per Standing Instruction Y278Vqc4sx on 11/04/2026 for ICICI Bank Credit Card 3001. To manage your Standing Instructions, visit www.icici.bank.in.",
+      "We have successfully processed payment of INR 199.00 to Merchant NETFLIX, as per Standing Instruction Q123Abc4de on 11/04/2026 for ICICI Bank Credit Card 8269. To manage your Standing Instructions, visit www.icici.bank.in.",
     );
     expect(result!.isForecast).toBe(false);
     expect(result!.dueDate).toBeNull();
@@ -432,7 +433,7 @@ describe("Edge cases", () => {
 
   it("handles confidence scoring", () => {
     const result = parseBankSMS(
-      "INR 492.50 spent using ICICI Bank Card XX3001 on 11-Apr-26 on ZOMATO LIMITED. Avl Limit: INR 1,55,855.32.",
+      "INR 492.50 spent using ICICI Bank Card XX8269 on 11-Apr-26 on ZOMATO LIMITED. Avl Limit: INR 1,55,855.32.",
     );
     expect(result!.confidence).toBeGreaterThanOrEqual(0.85);
   });
@@ -447,11 +448,11 @@ describe("Edge cases", () => {
 describe("ICICI UPI Debit", () => {
   it("parses UPI debit from ICICI account", () => {
     const result = parseBankSMS(
-      "ICICI Bank Acc XX322 debited Rs. 500.00 on 12-Apr-26 for UPI txn to SWIGGY. UPI Ref: 123456789012. Avl Bal Rs. 15,032.75.",
+      "ICICI Bank Acc XX593 debited Rs. 500.00 on 12-Apr-26 for UPI txn to SWIGGY. UPI Ref: 123456789012. Avl Bal Rs. 15,032.75.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(500);
-    expect(result!.cardLast4).toBe("322");
+    expect(result!.cardLast4).toBe("593");
     expect(result!.date).toBe("2026-04-12");
     expect(result!.type).toBe("upi_debit");
     expect(result!.bank).toBe("ICICI Bank");
@@ -464,11 +465,11 @@ describe("ICICI UPI Debit", () => {
 describe("ICICI UPI Credit", () => {
   it("parses UPI credit to ICICI account", () => {
     const result = parseBankSMS(
-      "ICICI Bank Acc XX322 credited Rs. 5000.00 on 12-Apr-26. UPI Ref: 987654321012. Avl Bal Rs. 20,032.75.",
+      "ICICI Bank Acc XX593 credited Rs. 5000.00 on 12-Apr-26. UPI Ref: 987654321012. Avl Bal Rs. 20,032.75.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(5000);
-    expect(result!.cardLast4).toBe("322");
+    expect(result!.cardLast4).toBe("593");
     expect(result!.date).toBe("2026-04-12");
     expect(result!.type).toBe("upi_credit");
     expect(result!.upiRef).toBe("987654321012");
@@ -480,12 +481,12 @@ describe("ICICI UPI Credit", () => {
 describe("ICICI Refund", () => {
   it("parses refund to ICICI card", () => {
     const result = parseBankSMS(
-      "ICICI Bank: Rs.500.00 refund credited to your Card XX3001 on 12-Apr-26. Ref: 123456.",
+      "ICICI Bank: Rs.500.00 refund credited to your Card XX8269 on 12-Apr-26. Ref: 123456.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(500);
     expect(result!.type).toBe("refund");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.date).toBe("2026-04-12");
     expect(result!.accountType).toBe("credit_card");
   });
@@ -494,12 +495,12 @@ describe("ICICI Refund", () => {
 describe("ICICI CC Payment", () => {
   it("parses credit card bill payment", () => {
     const result = parseBankSMS(
-      "ICICI Bank: Payment of Rs.25000.00 received towards your Credit Card XX3001 on 12-Apr-26.",
+      "ICICI Bank: Payment of Rs.25000.00 received towards your Credit Card XX8269 on 12-Apr-26.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(25000);
     expect(result!.type).toBe("payment_received");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.accountType).toBe("credit_card");
   });
 });
@@ -507,12 +508,12 @@ describe("ICICI CC Payment", () => {
 describe("ICICI Balance Info", () => {
   it("parses balance inquiry SMS", () => {
     const result = parseBankSMS(
-      "ICICI Bank Acc XX322: Avl Bal Rs. 15,032.75 as on 12-Apr-26.",
+      "ICICI Bank Acc XX593: Avl Bal Rs. 15,032.75 as on 12-Apr-26.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(0);
     expect(result!.type).toBe("balance_inquiry");
-    expect(result!.cardLast4).toBe("322");
+    expect(result!.cardLast4).toBe("593");
     expect(result!.availableBalance).toBe(15032.75);
     expect(result!.accountType).toBe("savings");
   });
@@ -571,12 +572,12 @@ describe("ICICI CC Refund (merchant-prefixed)", () => {
   // XXNNNN on DD-MMM-YY. Revised total due ..."
   it("parses IND*AMAZON refund with commas in amount", () => {
     const result = parseBankSMS(
-      "IND*AMAZON refund of Rs 4,936.00 credited to ICICI Bank Credit Card XX3001 on 19-AUG-25. Revised total due Rs 57,531.50, minimum due Rs 12,094.00",
+      "IND*AMAZON refund of Rs 4,936.00 credited to ICICI Bank Credit Card XX8269 on 19-AUG-25. Revised total due Rs 57,531.50, minimum due Rs 12,094.00",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(4936);
     expect(result!.type).toBe("refund");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.date).toBe("2025-08-19");
     expect(result!.merchant).toBe("IND*AMAZON");
     expect(result!.bank).toBe("ICICI Bank");
@@ -585,12 +586,12 @@ describe("ICICI CC Refund (merchant-prefixed)", () => {
 
   it("parses multi-word merchant (AMAZON PAY IN E COMMERC)", () => {
     const result = parseBankSMS(
-      "AMAZON PAY IN E COMMERC refund of Rs 454.00 credited to ICICI Bank Credit Card XX3001 on 23-SEP-25. Revised total due Rs 0, minimum due Rs .00",
+      "AMAZON PAY IN E COMMERC refund of Rs 454.00 credited to ICICI Bank Credit Card XX8269 on 23-SEP-25. Revised total due Rs 0, minimum due Rs .00",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(454);
     expect(result!.type).toBe("refund");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.date).toBe("2025-09-23");
     expect(result!.merchant).toBe("AMAZON PAY IN E COMMERC");
   });
@@ -641,12 +642,12 @@ describe("HDFC Account Credit", () => {
 describe("Axis Account Credit", () => {
   it("parses credit to Axis account", () => {
     const result = parseBankSMS(
-      "INR 5000.00 credited\nA/c no. XX2836\n12-04-26, 10:30:00\nNEFT/ICICI/SALARY\nAxis Bank",
+      "INR 5000.00 credited\nA/c no. XX7158\n12-04-26, 10:30:00\nNEFT/ICICI/SALARY\nAxis Bank",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(5000);
     expect(result!.type).toBe("credit");
-    expect(result!.cardLast4).toBe("2836");
+    expect(result!.cardLast4).toBe("7158");
     expect(result!.date).toBe("2026-04-12");
     expect(result!.merchant).toBe("NEFT/ICICI/SALARY");
   });
@@ -682,7 +683,7 @@ describe("Axis savings messages that name the bank (made-up numbers)", () => {
   });
 
   it("a loan EMI debit is still read as the EMI", () => {
-    const r = parseBankSMS("Debit INR 22717.00\nAxis Bank A/c XX1234\n11-09-25 15:03:48\nPPR000810877249_EMI_11-09-");
+    const r = parseBankSMS("Debit INR 22717.00\nAxis Bank A/c XX1234\n11-09-25 15:03:48\nPPR000123451593_EMI_11-09-");
     expect(r?.merchant).toContain("Loan EMI");
     expect(r?.paymentMode).toBe("auto_debit");
   });
@@ -711,12 +712,12 @@ describe("Axis savings messages that name the bank (made-up numbers)", () => {
 describe("Axis Refund", () => {
   it("parses refund to Axis card", () => {
     const result = parseBankSMS(
-      "Refund INR 1087.00 credited to Axis Bank Card XX2445 on 12-04-26.",
+      "Refund INR 1087.00 credited to Axis Bank Card XX6047 on 12-04-26.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(1087);
     expect(result!.type).toBe("refund");
-    expect(result!.cardLast4).toBe("2445");
+    expect(result!.cardLast4).toBe("6047");
     expect(result!.accountType).toBe("credit_card");
   });
 });
@@ -724,25 +725,25 @@ describe("Axis Refund", () => {
 describe("Axis NACH Debit", () => {
   it("parses NACH mandate debit", () => {
     const result = parseBankSMS(
-      "NACH mandate debit of INR 1500.00 from A/c XX2836 on 12-04-26 towards TATA AIA LIFE INS. Axis Bank",
+      "NACH mandate debit of INR 1500.00 from A/c XX7158 on 12-04-26 towards TATA AIA LIFE INS. Axis Bank",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(1500);
     expect(result!.type).toBe("nach_debit");
     expect(result!.merchant).toBe("TATA AIA LIFE INS");
-    expect(result!.cardLast4).toBe("2836");
+    expect(result!.cardLast4).toBe("7158");
   });
 });
 
 describe("Axis NACH Bounce", () => {
   it("parses NACH bounce notification", () => {
     const result = parseBankSMS(
-      "NACH mandate debit of INR 1500.00 from A/c XX2836 failed on 12-04-26 due to insufficient funds. Axis Bank",
+      "NACH mandate debit of INR 1500.00 from A/c XX7158 failed on 12-04-26 due to insufficient funds. Axis Bank",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(1500);
     expect(result!.type).toBe("nach_bounce");
-    expect(result!.cardLast4).toBe("2836");
+    expect(result!.cardLast4).toBe("7158");
   });
 });
 
@@ -1106,14 +1107,14 @@ describe("PhonePe UPI Debit", () => {
 describe("PhonePe UPI Credit", () => {
   it("parses PhonePe receive", () => {
     const result = parseBankSMS(
-      "Rs 5000 received from JANE DOE to your ICICI Bank A/c XX322 via PhonePe. UPI Ref No. 987654321012.",
+      "Rs 5000 received from JANE DOE to your ICICI Bank A/c XX593 via PhonePe. UPI Ref No. 987654321012.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(5000);
     expect(result!.type).toBe("upi_credit");
     expect(result!.bank).toBe("PhonePe");
     expect(result!.merchant).toBe("JANE DOE");
-    expect(result!.cardLast4).toBe("322");
+    expect(result!.cardLast4).toBe("593");
   });
 });
 
@@ -1195,13 +1196,13 @@ describe("SBI NACH Debit", () => {
 describe("ICICI CC Total Due", () => {
   it("parses ICICI CC due reminder", () => {
     const result = parseBankSMS(
-      "ICICI Bank Credit Card XX3001: Total Due Rs.45000, Min Due Rs.2500. Pay by 15-May-26.",
+      "ICICI Bank Credit Card XX8269: Total Due Rs.45000, Min Due Rs.2500. Pay by 15-May-26.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(45000);
     expect(result!.type).toBe("amount_due_reminder");
     expect(result!.bank).toBe("ICICI Bank");
-    expect(result!.cardLast4).toBe("3001");
+    expect(result!.cardLast4).toBe("8269");
     expect(result!.dueDate).toBe("2026-05-15");
     expect(result!.isForecast).toBe(true);
   });
@@ -1240,13 +1241,13 @@ describe("SBI CC Statement", () => {
 describe("Axis CC Outstanding", () => {
   it("parses Axis CC outstanding SMS", () => {
     const result = parseBankSMS(
-      "Axis Bank: Your Credit Card XX2445 outstanding is Rs.18500. Min Due Rs.925. Due date: 10-May-26.",
+      "Axis Bank: Your Credit Card XX6047 outstanding is Rs.18500. Min Due Rs.925. Due date: 10-May-26.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(18500);
     expect(result!.type).toBe("amount_due_reminder");
     expect(result!.bank).toBe("Axis Bank");
-    expect(result!.cardLast4).toBe("2445");
+    expect(result!.cardLast4).toBe("6047");
     expect(result!.dueDate).toBe("2026-05-10");
     expect(result!.isForecast).toBe(true);
   });
@@ -1291,12 +1292,12 @@ describe("EPFO Pension", () => {
 
   it("parses EPFO passbook balance with masked account ID", () => {
     const result = parseBankSMS(
-      "Dear XXXXXXXX6138, your passbook balance against PUPUN**************1275 is Rs. 3,81,039/-. Contribution of Rs. 14,750/- for due month Mar-26 has been received.",
+      "Dear XXXXXXXX9370, your passbook balance against PUPUN**************5930 is Rs. 3,81,039/-. Contribution of Rs. 14,750/- for due month Mar-26 has been received.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(14750); // Contribution amount
-    expect(result!.merchant).toBe("PUPUN**************1275"); // Full passbook ID
-    expect(result!.cardLast4).toBe("6138"); // UAN/account ID from beginning
+    expect(result!.merchant).toBe("PUPUN**************5930"); // Full passbook ID
+    expect(result!.cardLast4).toBe("9370"); // UAN/account ID from beginning
     expect(result!.date).toBe("2026-03-31"); // Month-end date
     expect(result!.bank).toBe("EPFO");
     expect(result!.type).toBe("credit");
@@ -1307,12 +1308,12 @@ describe("EPFO Pension", () => {
 
   it("parses EPFO passbook balance with org-level account ID", () => {
     const result = parseBankSMS(
-      "Dear XXXXXXXX6138, your passbook balance against APHYD00641440000014984 is Rs. 5,42,180/-. Contribution of Rs. 15,000/- for due month Apr-26 has been received.",
+      "Dear XXXXXXXX9370, your passbook balance against APHYD00123450000054321 is Rs. 5,42,180/-. Contribution of Rs. 15,000/- for due month Apr-26 has been received.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(15000);
-    expect(result!.merchant).toBe("APHYD00641440000014984");
-    expect(result!.cardLast4).toBe("6138");
+    expect(result!.merchant).toBe("APHYD00123450000054321");
+    expect(result!.cardLast4).toBe("9370");
     expect(result!.date).toBe("2026-04-30"); // Month-end date
     expect(result!.bank).toBe("EPFO");
     expect(result!.type).toBe("credit");
@@ -1323,23 +1324,23 @@ describe("EPFO Pension", () => {
 
   it("parses EPFO with Jan-25 date", () => {
     const result = parseBankSMS(
-      "Dear XXXXXXXX6138,your passbook balance against APHYD00641440000014984 is Rs. 1,77,791/-. Contribution of Rs. 8,736/- for due month Jan-25 has been received.",
+      "Dear XXXXXXXX9370,your passbook balance against APHYD00123450000054321 is Rs. 1,77,791/-. Contribution of Rs. 8,736/- for due month Jan-25 has been received.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(8736);
     expect(result!.date).toBe("2025-01-31"); // Month-end date
-    expect(result!.cardLast4).toBe("6138");
+    expect(result!.cardLast4).toBe("9370");
     expect(result!.accountType).toBe("pension");
   });
 
   it("parses EPFO with Mar-25 date", () => {
     const result = parseBankSMS(
-      "Dear XXXXXXXX6138,your passbook balance against APHYD00641440000014984 is Rs. 1,95,263/-. Contribution of Rs. 8,736/- for due month Mar-25 has been received.",
+      "Dear XXXXXXXX9370,your passbook balance against APHYD00123450000054321 is Rs. 1,95,263/-. Contribution of Rs. 8,736/- for due month Mar-25 has been received.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(8736);
     expect(result!.date).toBe("2025-03-31"); // Month-end date
-    expect(result!.cardLast4).toBe("6138");
+    expect(result!.cardLast4).toBe("9370");
     expect(result!.accountType).toBe("pension");
   });
 });

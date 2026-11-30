@@ -98,10 +98,10 @@ describe("date and time in an SMS", () => {
 
 describe("O read for 0", () => {
   it("fixes a masked account number", () => {
-    expect(fixMisreadDigits("XXXXXXO006")).toBe("XXXXXX0006");
-    expect(fixMisreadDigits("XXXXXXO006 LIPI")).toBe("XXXXXX0006 LIPI");
+    expect(fixMisreadDigits("XXXXXXO604")).toBe("XXXXXX0604");
+    expect(fixMisreadDigits("XXXXXXO604 LIPI")).toBe("XXXXXX0604 LIPI");
     expect(fixMisreadDigits("**** l234")).toBe("**** 1234");
-    expect(accountFrom(fixMisreadDigits("XXXXXXO006"))?.last4).toBe("0006");
+    expect(accountFrom(fixMisreadDigits("XXXXXXO604"))?.last4).toBe("0604");
   });
 
   it("fixes an amount with a rupee sign", () => {
@@ -126,9 +126,9 @@ describe("O read for 0", () => {
   it("the picture's pieces and word chips both show the corrected value", () => {
     const box = { x: 0.1, y: 0.5, width: 0.3, height: 0.02 };
     const [piece] = picturePieces([
-      { ...box, text: "XXXXXXO006 LIPI", words: [{ ...box, text: "XXXXXXO006" }, { ...box, text: "LIPI" }] },
+      { ...box, text: "XXXXXXO604 LIPI", words: [{ ...box, text: "XXXXXXO604" }, { ...box, text: "LIPI" }] },
     ]);
-    expect(piece.text).toBe("XXXXXX0006 LIPI");
-    expect(wordsOf(piece).map((w) => w.text)).toEqual(["XXXXXX0006", "LIPI"]);
+    expect(piece.text).toBe("XXXXXX0604 LIPI");
+    expect(wordsOf(piece).map((w) => w.text)).toEqual(["XXXXXX0604", "LIPI"]);
   });
 });

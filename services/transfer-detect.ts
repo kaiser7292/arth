@@ -4,10 +4,10 @@
  * Before this, a debit only became a transfer when its credit was already in Arth (paired by
  * money-events.resolveSelfTransfer); otherwise it stayed spending - often filed under a
  * "Transfers" category, which still counts as spending. Card bill payments seen from the bank
- * side ("Credit Card Bil ****322", "InfoBIL*INFT…", CRED, CheQ) weren't recognised at all.
+ * side ("Credit Card Bil ****593", "InfoBIL*INFT…", CRED, CheQ) weren't recognised at all.
  *
  * Now:
- *  - A debit that names one of the user's accounts (IMPS to A/c XX0006), or a card bill payment
+ *  - A debit that names one of the user's accounts (IMPS to A/c XX2604), or a card bill payment
  *    that names one of their cards, becomes a transfer straight away - paired with the credit
  *    when that's already here.
  *  - A credit that arrives later joins the transfer waiting for it instead of counting as income.
@@ -46,7 +46,7 @@ async function openAccounts(userId: string): Promise<Account[]> {
   );
 }
 
-/** Masked account digits in a message or merchant name: XX0006, ****322, ending 4421, A/c 1234. */
+/** Masked account digits in a message or merchant name: XX2604, ****593, ending 4421, A/c 1234. */
 export function digitsIn(text: string): string[] {
   const out = new Set<string>();
   const re = /(?:[x*•·]{2,}\s*|ending\s*(?:with\s*)?|a\/c\s*(?:no\.?\s*)?|acct?\s*|card\s*(?:no\.?\s*)?)(\d{3,6})\b/gi;
@@ -56,7 +56,7 @@ export function digitsIn(text: string): string[] {
 
 /**
  * Same account digits: the last 3 or 4 match. Banks shorten the same number differently - one
- * HDFC message says card XX322, another XX7322 - so the shorter of the two is compared, never
+ * HDFC message says card XX593, another XX4593 - so the shorter of the two is compared, never
  * fewer than 3 digits. A match only counts when exactly one of the user's accounts fits.
  */
 function endsWithDigits(identifier: string | null, d: string): boolean {
@@ -72,7 +72,7 @@ export function isCardBillText(text: string): boolean {
 }
 
 /**
- * The other account's digits as the user sees them: from the merchant name ("IMPS to A/c XX0006")
+ * The other account's digits as the user sees them: from the merchant name ("IMPS to A/c XX2604")
  * first, then from the message. Both the transaction and its "Add account" button use this, so
  * they can't disagree.
  */
@@ -103,7 +103,7 @@ export async function destinationForDebit(
   const text = `${debit.merchant_name ?? ""} ${debit.raw_source_text ?? ""}`;
   const parsed = debit.raw_source_text ? parseBankSMS(debit.raw_source_text) : null;
 
-  // 1. The message names the other account outright ("To A/c xxxx0006").
+  // 1. The message names the other account outright ("To A/c xxxx2604").
   const named = debit.namedAccountLast4 ?? parsed?.counterpartyAcctLast4 ?? null;
   if (named) {
     const hits = list.filter((a) => endsWithDigits(a.account_identifier, named));
@@ -118,7 +118,7 @@ export async function destinationForDebit(
   }
 
   // 3. Masked digits in the merchant name that match exactly one of the user's accounts
-  //    ("IMPS to A/c XX0006").
+  //    ("IMPS to A/c XX2604").
   const fromMerchant = digitsIn(debit.merchant_name ?? "");
   if (fromMerchant.length > 0 && /\b(?:imps|neft|rtgs|upi|transfer|trf|to\s+a\/c)\b/i.test(text)) {
     const hits = list.filter((a) => fromMerchant.some((d) => endsWithDigits(a.account_identifier, d)));
@@ -127,7 +127,7 @@ export async function destinationForDebit(
   return null;
 }
 
-/** Digits a debit names for an account the user hasn't added yet ("IMPS to A/c XX0006" with no ··0006 account). */
+/** Digits a debit names for an account the user hasn't added yet ("IMPS to A/c XX2604" with no ··2604 account). */
 export async function missingAccountDigits(
   userId: string,
   debit: { account_id: string; merchant_name: string | null; raw_source_text: string | null },

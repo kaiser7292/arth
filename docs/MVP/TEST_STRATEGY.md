@@ -70,8 +70,8 @@
 | **Backup encryption** | Encrypt/decrypt roundtrip | Data → encrypt → decrypt → same data |
 | **Unknown Fallback** | Uncategorized merchant → Unknown category assigned | "RANDOM_MERCHANT_XYZ" → Unknown category, confidence: 0, source: "fallback" |
 | **Pattern Expansion** | All 50+ bank patterns parse correctly | IDFC debit SMS → amount, card, date; Amex spend → amount, merchant |
-| **Account Discovery** | SMS with card info creates/updates FinancialAccount | "ICICI Card XX3001" SMS → creates account with identifier "3001", bank "ICICI", type "credit_card" |
-| **Refund Matching** | Refund SMS linked to original expense | Rs 500 refund to Card 3001 → finds original Rs 500 debit from Card 3001 within 30 days → links via FK |
+| **Account Discovery** | SMS with card info creates/updates FinancialAccount | "ICICI Card XX8269" SMS → creates account with identifier "8269", bank "ICICI", type "credit_card" |
+| **Refund Matching** | Refund SMS linked to original expense | Rs 500 refund to Card 8269 → finds original Rs 500 debit from Card 8269 within 30 days → links via FK |
 | **NACH Parsing** | NACH debit/bounce SMS parsed correctly | "NACH debit Rs.199 from A/c XX1234 towards NETFLIX" → amount 199, merchant NETFLIX, type nach_debit |
 | **Recurring Detection** | Expenses with consistent intervals detected | 3x Netflix Rs 199 at ~30-day intervals → monthly recurring detected, next_expected_date predicted |
 

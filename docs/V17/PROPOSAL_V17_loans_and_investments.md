@@ -2,7 +2,7 @@
 
 **Status:** Proposal only. No code written. User to approve scope before planning.
 **Target app version (tentative):** v17.0.0 (MAJOR — new feature surface).
-**Informing document:** Axis Bank Personal Loan Key Fact Sheet + Repayment Schedule (Sourav's own loan: `PPR000810877249`, ₹10,15,000 @ 11.49% fixed, 60 EMIs of ₹22,317).
+**Informing document:** Axis Bank Personal Loan Key Fact Sheet + Repayment Schedule (Sourav's own loan: `PPR000123451593`, ₹10,15,000 @ 11.49% fixed, 60 EMIs of ₹22,317).
 
 ---
 
@@ -122,7 +122,7 @@ Sourav's loan anatomy:
 
 | Field | Value | Our schema needs |
 |---|---|---|
-| Agreement number | `PPR000810877249` | `loan_agreement_id` (text, user-supplied) |
+| Agreement number | `PPR000123451593` | `loan_agreement_id` (text, user-supplied) |
 | Lender | Axis Bank | existing `bank_name` |
 | Loan type | PERSONAL POWER BRE (personal loan) | `loan_type` enum: personal / home / auto / education / business / gold / against-FD / other |
 | Sanctioned amount | ₹10,15,000 | `principal_sanctioned` |
@@ -155,7 +155,7 @@ Keep the existing `financial_accounts` row (so account-master, ledger, transfers
 CREATE TABLE loan_accounts (
   id TEXT PRIMARY KEY,
   financial_account_id TEXT NOT NULL UNIQUE REFERENCES financial_accounts(id) ON DELETE CASCADE,
-  agreement_id TEXT,              -- e.g. "PPR000810877249"
+  agreement_id TEXT,              -- e.g. "PPR000123451593"
   loan_type TEXT NOT NULL CHECK(loan_type IN ('personal','home','auto','education','business','gold','against_fd','other')),
   principal_sanctioned REAL NOT NULL,
   principal_disbursed REAL NOT NULL,

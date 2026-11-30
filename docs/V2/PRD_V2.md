@@ -367,9 +367,9 @@ SECTION 5: GRAND TOTAL & ACTIONS
 ### F7: SMS Account Type Detection
 
 **Problem:** All SMS-detected accounts default to "savings." Real SMS clearly distinguishes:
-- "ICICI Bank **Card** XX3001" → Credit Card
-- "**A/c no.** XX2836" → Savings Account
-- "Axis Bank **Loan A/c** XX7249" → Loan
+- "ICICI Bank **Card** XX8269" → Credit Card
+- "**A/c no.** XX7158" → Savings Account
+- "Axis Bank **Loan A/c** XX1593" → Loan
 - Paytm **Wallet** → Wallet
 
 **Solution — Keyword-based detection in bank-patterns.ts:**
@@ -390,11 +390,11 @@ SECTION 5: GRAND TOTAL & ACTIONS
 
 ### F8: Account Filter on Expenses
 
-**Problem:** Expenses can be filtered by category and payment mode, but not by bank account. Users want to see "all ICICI Credit Card 3001 expenses."
+**Problem:** Expenses can be filtered by category and payment mode, but not by bank account. Users want to see "all ICICI Credit Card 8269 expenses."
 
 **Solution:**
 - Add account filter dropdown to expenses page (alongside category + payment mode filters)
-- Filter options: list of user's financial accounts (e.g., "ICICI CREDIT 3001", "AXIS SAVINGS 2836")
+- Filter options: list of user's financial accounts (e.g., "ICICI CREDIT 8269", "AXIS SAVINGS 7158")
 - Query: `WHERE account_id = ?`
 - Show account badge on expense rows when filtered
 
@@ -559,7 +559,7 @@ CREATE INDEX idx_expense_tags_tag ON expense_tags(tag_id);
 ```
 ┌─────────────────────────────────────────────┐
 │ EMI - HDFC Home Loan            Due: Apr 15 │
-│ ₹45,000 · HDFC Savings ****2836             │
+│ ₹45,000 · HDFC Savings ****7158             │
 │                                             │
 │  [Mark as Paid]  [Realise Now]  [Delete]    │
 └─────────────────────────────────────────────┘

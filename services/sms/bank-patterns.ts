@@ -4,7 +4,8 @@
  * Each pattern extracts: amount, merchant, card/account last digits, date, type.
  * Patterns are ordered by specificity — more specific patterns first.
  *
- * Designed from real SMS samples (see __tests__/fixtures/sms-samples/).
+ * Designed from real bank message formats. Examples in comments and tests use made-up digits and
+ * references: the repo is public.
  */
 
 import { detectFdEvent, extractCounterpartyName } from "./money-signals";
@@ -74,13 +75,13 @@ export interface ParsedSMS {
   accountNickname?: string | null;
   /** Other party's name as the bank wrote it ("SOURAV BAI", "SOURAVBAID") — used to spot self-transfers. */
   counterpartyName?: string | null;
-  /** Last 4 digits of the other account, when the SMS names it ("To A/c xxxxxxxxxx0006"). */
+  /** Last 4 digits of the other account, when the SMS names it ("To A/c xxxxxxxxxx2604"). */
   counterpartyAcctLast4?: string | null;
   /** The user's template says this message is always a transfer between their own accounts. */
   declaredTransfer?: boolean;
   /** This debit funds a fixed/term deposit ("open") or this credit closes one ("closure"). */
   fdEvent?: "open" | "closure" | null;
-  /** Deposit account digits from the SMS ("Closure of TD A/c XXXXX031705" → "031705"). */
+  /** Deposit account digits from the SMS ("Closure of TD A/c XXXXX058317" → "058317"). */
   fdNumber?: string | null;
   /** Internal: which pipeline stage produced this parse (hardcoded patterns or DB template). */
   _matchSource?: "hardcoded" | "template";
@@ -177,7 +178,7 @@ function parseDDMMYYSlash(raw: string): string | null {
   return `${fullYear}-${m[2]}-${m[1].padStart(2, "0")}`;
 }
 
-/** Last 4 digits of a masked account ("XXXXX790006" → "0006"). */
+/** Last 4 digits of a masked account ("XXXXX792604" → "2604"). */
 function last4(raw: string): string {
   const digits = raw.replace(/\D/g, "");
   return digits.slice(-4);
@@ -504,8 +505,8 @@ const SKIP_PATTERNS = [
 export const BANK_PATTERNS: BankPattern[] = [
   // ═══ ICICI Credit Card Spend ═══
   // Accepts both historical and current ICICI CC spend formats:
-  //   "INR 492.50 spent using ICICI Bank Card XX3001 on 11-Apr-26 on ZOMATO LIMITED."
-  //   "Rs 71,000.00 spent on ICICI Bank Card XX3001 on 22-Apr-26 at Tagmango Pvt Lt. Avl Lmt: Rs 85,911.92."
+  //   "INR 492.50 spent using ICICI Bank Card XX8269 on 11-Apr-26 on ZOMATO LIMITED."
+  //   "Rs 71,000.00 spent on ICICI Bank Card XX8269 on 22-Apr-26 at Tagmango Pvt Lt. Avl Lmt: Rs 85,911.92."
   // Variations captured:
   //   - Rs / INR / Rs.
   //   - "spent using" / "spent on"
@@ -540,7 +541,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI Account Debit ═══
-  // "ICICI Bank Acc XX322 debited Rs. 5,696.00 on 11-Mar-26 InfoEBA*IPO LLOPP."
+  // "ICICI Bank Acc XX593 debited Rs. 5,696.00 on 11-Mar-26 InfoEBA*IPO LLOPP."
   // Note: UPI debits are handled by the more specific "ICICI UPI Debit" pattern below.
   {
     name: "ICICI Account Debit",
@@ -615,7 +616,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis Bank UPI Debit (multiline) ═══
-  // "INR 1236.00 debited\nA/c no. XX2836\n11-04-26, 15:39:39\nUPI/P2M/565346001016/Blue Tokai Coffee R"
+  // "INR 1236.00 debited\nA/c no. XX7158\n11-04-26, 15:39:39\nUPI/P2M/565346001016/Blue Tokai Coffee R"
   {
     name: "Axis UPI Debit",
     bank: "Axis Bank",
@@ -645,7 +646,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis Bank CC Spend (format 1: "Spent INR 1087") ═══
-  // "Spent INR 1087\nAxis Bank Card no. XX2445\n09-09-25 02:31:10 IST\nSTEAMGAMES."
+  // "Spent INR 1087\nAxis Bank Card no. XX6047\n09-09-25 02:31:10 IST\nSTEAMGAMES."
   {
     name: "Axis CC Spend v1",
     bank: "Axis Bank",
@@ -674,8 +675,8 @@ export const BANK_PATTERNS: BankPattern[] = [
     },
   },
 
-  // ═══ Axis Bank CC Spend (format 2: "Spent\nCard no. XX2445\nINR 566.08") ═══
-  // "Spent\nCard no. XX2445\nINR 566.08\n22-06-25 20:14:43\nBOOKMYSHOW"
+  // ═══ Axis Bank CC Spend (format 2: "Spent\nCard no. XX6047\nINR 566.08") ═══
+  // "Spent\nCard no. XX6047\nINR 566.08\n22-06-25 20:14:43\nBOOKMYSHOW"
   {
     name: "Axis CC Spend v2",
     bank: "Axis Bank",
@@ -765,8 +766,8 @@ export const BANK_PATTERNS: BankPattern[] = [
   // These were previously skipped — now they create forecast entries.
 
   // ═══ ICICI Standing Instruction Reminder (forecast) ═══
-  // "Payment of INR 199.00 towards Merchant NETFLIX to be debited from ICICI Bank Credit Card 3001, as per Standing Instruction Y278Vqc4sx, is due by 09/04/2026."
-  // "your payment of INR 299.00 for Youtube to be debited from your ICICI Bank Credit Card 3001, as per Standing Instructions XoO5wn2RU4, is due by 01/01/2026."
+  // "Payment of INR 199.00 towards Merchant NETFLIX to be debited from ICICI Bank Credit Card 8269, as per Standing Instruction Q123Abc4de, is due by 09/04/2026."
+  // "your payment of INR 299.00 for Youtube to be debited from your ICICI Bank Credit Card 8269, as per Standing Instructions Z987Xyz6wv, is due by 01/01/2026."
   {
     name: "ICICI SI Reminder",
     bank: "ICICI Bank",
@@ -839,8 +840,8 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis EMI Due Reminder (forecast) ═══
-  // "EMI of INR 22317.00 for Axis Bank Loan A/c XX7249 is due on 10-04-26."
-  // "EMI of INR 22317.00 is due on 10-01-26 for Axis Bank Loan A/c no. XX7249."
+  // "EMI of INR 22317.00 for Axis Bank Loan A/c XX1593 is due on 10-04-26."
+  // "EMI of INR 22317.00 is due on 10-01-26 for Axis Bank Loan A/c no. XX1593."
   {
     name: "Axis EMI Reminder",
     bank: "Axis Bank",
@@ -886,8 +887,8 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis Loan EMI Debit (realized debit from savings for EMI) ═══
-  // "Debit INR 22717.00\nAxis Bank A/c XX2836\n11-09-25 15:03:48\nPPR000810877249_EMI_11-09-"
-  // "Debit INR 22717.00\nAxis Bank A/c XX2836\n11-09-25 10:43:32\nLoan Repayment - PPR0xxxxx"
+  // "Debit INR 22717.00\nAxis Bank A/c XX7158\n11-09-25 15:03:48\nPPR000123451593_EMI_11-09-"
+  // "Debit INR 22717.00\nAxis Bank A/c XX7158\n11-09-25 10:43:32\nLoan Repayment - PPR0xxxxx"
   {
     name: "Axis Loan EMI Debit",
     bank: "Axis Bank",
@@ -955,15 +956,15 @@ export const BANK_PATTERNS: BankPattern[] = [
   // ─── ICICI Extended ───
 
   // ═══ ICICI UPI Debit ═══
-  // "ICICI Bank Acc XX322 debited Rs. 500.00 on 12-Apr-26 for UPI txn to MERCHANT. UPI Ref: 123456789012."
-  // "ICICI Bank Acct XX322 debited for Rs 1500.00 on 25-Sep-25; ICCL ZERODHA CO credited. UPI:101536348787."
+  // "ICICI Bank Acc XX593 debited Rs. 500.00 on 12-Apr-26 for UPI txn to MERCHANT. UPI Ref: 123456789012."
+  // "ICICI Bank Acct XX593 debited for Rs 1500.00 on 25-Sep-25; ICCL ZERODHA CO credited. UPI:101536348787."
   {
     name: "ICICI UPI Debit",
     bank: "ICICI Bank",
     type: "upi_debit",
     test: /ICICI\s+Bank\s+Acc(?:t)?\s+XX\d+\s+debited[\s\S]*?UPI/i,
     parse: (body) => {
-      // Format 1: "ICICI Bank Acc XX322 debited Rs. X on DD-MMM-YY ... UPI txn to MERCHANT"
+      // Format 1: "ICICI Bank Acc XX593 debited Rs. X on DD-MMM-YY ... UPI txn to MERCHANT"
       const m1 = body.match(
         /ICICI\s+Bank\s+Acc\s+XX(\d+)\s+debited\s+Rs\.\s*([\d,.]+)\s+on\s+(\d{1,2}-\w{3}-\d{2})[\s\S]*?(?:UPI\s+txn\s+to|UPI\/\w+\/\d+\/)(.+?)(?:\.|UPI\s+Ref)/i,
       );
@@ -984,7 +985,7 @@ export const BANK_PATTERNS: BankPattern[] = [
           accountType: "savings" as const,
         };
       }
-      // Format 2: "ICICI Bank Acct XX322 debited for Rs X on DD-MMM-YY; MERCHANT credited. UPI:NNNN"
+      // Format 2: "ICICI Bank Acct XX593 debited for Rs X on DD-MMM-YY; MERCHANT credited. UPI:NNNN"
       const m2 = body.match(
         /ICICI\s+Bank\s+Acct\s+XX(\d+)\s+debited\s+for\s+Rs\s+([\d,.]+)\s+on\s+(\d{1,2}-\w{3}-\d{2});\s*(.+?)\s+credited[\s\S]*?UPI[:\s]*(\d+)/i,
       );
@@ -1007,7 +1008,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI UPI Credit ═══
-  // "ICICI Bank Acc XX322 credited Rs. 5000.00 on 12-Apr-26. UPI Ref: 123456789012. Avl Bal Rs. 15,032.75."
+  // "ICICI Bank Acc XX593 credited Rs. 5000.00 on 12-Apr-26. UPI Ref: 123456789012. Avl Bal Rs. 15,032.75."
   {
     name: "ICICI UPI Credit",
     bank: "ICICI Bank",
@@ -1039,7 +1040,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI Refund ═══
-  // "ICICI Bank: Rs.500.00 refund credited to your Card XX3001 on 12-Apr-26. Ref: 123456."
+  // "ICICI Bank: Rs.500.00 refund credited to your Card XX8269 on 12-Apr-26. Ref: 123456."
   {
     name: "ICICI Refund",
     bank: "ICICI Bank",
@@ -1067,7 +1068,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI CC Payment (bill payment) ═══
-  // "ICICI Bank: Payment of Rs.25000.00 received towards your Credit Card XX3001 on 12-Apr-26."
+  // "ICICI Bank: Payment of Rs.25000.00 received towards your Credit Card XX8269 on 12-Apr-26."
   {
     name: "ICICI CC Payment",
     bank: "ICICI Bank",
@@ -1095,7 +1096,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI CC Payment via BBPS ═══
-  // "Payment of Rs 38,304.98 has been received on your ICICI Bank Credit Card XX3001 through Bharat Bill Payment System on 19-DEC-25."
+  // "Payment of Rs 38,304.98 has been received on your ICICI Bank Credit Card XX8269 through Bharat Bill Payment System on 19-DEC-25."
   {
     name: "ICICI CC Payment BBPS",
     bank: "ICICI Bank",
@@ -1123,7 +1124,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI CC Reversal ═══
-  // "Reversal of Rs 10.02 credited to ICICI Bank Credit Card XX3001 on 26-DEC-25. Revised total due Rs 0, minimum due Rs .00"
+  // "Reversal of Rs 10.02 credited to ICICI Bank Credit Card XX8269 on 26-DEC-25. Revised total due Rs 0, minimum due Rs .00"
   {
     name: "ICICI CC Reversal",
     bank: "ICICI Bank",
@@ -1151,7 +1152,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI Balance Info ═══
-  // "ICICI Bank Acc XX322: Avl Bal Rs. 15,032.75 as on 12-Apr-26."
+  // "ICICI Bank Acc XX593: Avl Bal Rs. 15,032.75 as on 12-Apr-26."
   {
     name: "ICICI Balance Info",
     bank: "ICICI Bank",
@@ -1180,8 +1181,8 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ EPFO Passbook Balance ═══
-  // "Dear XXXXXXXX6138, your passbook balance against PUPUN**************1275 is Rs. 3,81,039/-. Contribution of Rs. 14,750/- for due month Mar-26 has been received."
-  // Also matches the org-level account format: "APHYD00641440000014984".
+  // "Dear XXXXXXXX9370, your passbook balance against PUPUN**************5930 is Rs. 3,81,039/-. Contribution of Rs. 14,750/- for due month Mar-26 has been received."
+  // Also matches the org-level account format: "APHYD00123450000054321".
   // Two IDs, one per employer. We treat each as a separate pension account.
   // Contribution amount is captured as credit amount, date is parsed as month-end date.
   {
@@ -1235,7 +1236,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ EPFO UAN Total Balance ═══
-  // "Dear Member,Your UAN:XXXXXXXX6138,NAME:..,DOB:..,AADHAAR:..,PAN:..,Bank Details:Available, TOTAL BALANCE:467492. Team EPFO"
+  // "Dear Member,Your UAN:XXXXXXXX9370,NAME:..,DOB:..,AADHAAR:..,PAN:..,Bank Details:Available, TOTAL BALANCE:467492. Team EPFO"
   // The reply to a balance enquiry (missed call / SMS). Only the UAN's last 4 digits and the total
   // are read; the name, DOB, Aadhaar and PAN in it are never kept. The pension account is then
   // brought to this total (sms-to-expense: matchPensionBalance).
@@ -1416,7 +1417,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis IMPS Debit (multiline) ═══
-  // "Debit INR 120000.00\nAxis Bank A/c XX2836\n31-03-26 01:35:45\nIMPS/P2A/609038642398/Sour"
+  // "Debit INR 120000.00\nAxis Bank A/c XX7158\n31-03-26 01:35:45\nIMPS/P2A/609038642398/Sour"
   {
     name: "Axis IMPS Debit",
     bank: "Axis Bank",
@@ -1448,7 +1449,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis CC Payment Received ═══
-  // "Payment of INR 8400 has been received towards your Axis Bank Credit Card XX2445 on 26-03-26 - Axis Bank"
+  // "Payment of INR 8400 has been received towards your Axis Bank Credit Card XX6047 on 26-03-26 - Axis Bank"
   {
     name: "Axis CC Payment Received",
     bank: "Axis Bank",
@@ -1478,7 +1479,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   // ─── Axis Extended ───
 
   // ═══ Axis UPI Credit (multiline) ═══
-  // "INR 45000.00 credited\nA/c no. XX2836\n05-01-26, 16:15:41 IST\nUPI/P2A/600573192993/SOURAV  B/SBIN/UPI - Axis Bank"
+  // "INR 45000.00 credited\nA/c no. XX7158\n05-01-26, 16:15:41 IST\nUPI/P2A/600573192993/SOURAV  B/SBIN/UPI - Axis Bank"
   {
     name: "Axis UPI Credit",
     bank: "Axis Bank",
@@ -1539,8 +1540,8 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis Account Credit ═══
-  // Multiline: "INR 5000.00 credited\nA/c no. XX2836\n12-04-26, 10:30:00\nNEFT/ICICI/SALARY"
-  // Single-line NEFT: "INR 145260.00 credited to A/c no. XX2836 on 31-03-26 at 01:31:45 IST. Info - NEFT/CHASH00014169905/Coup."
+  // Multiline: "INR 5000.00 credited\nA/c no. XX7158\n12-04-26, 10:30:00\nNEFT/ICICI/SALARY"
+  // Single-line NEFT: "INR 145260.00 credited to A/c no. XX7158 on 31-03-26 at 01:31:45 IST. Info - NEFT/CHASH00014169905/Coup."
   {
     name: "Axis Account Credit",
     bank: "Axis Bank",
@@ -1621,7 +1622,7 @@ export const BANK_PATTERNS: BankPattern[] = [
 
   // ═══ ICICI CC Refund ═══
   // "IND*AMAZON refund of Rs 4,936.00 credited to ICICI Bank Credit Card
-  //  XX3001 on 19-AUG-25. Revised total due Rs 57,531.50, minimum due Rs 12,094.00"
+  //  XX8269 on 19-AUG-25. Revised total due Rs 57,531.50, minimum due Rs 12,094.00"
   // Also matches: "AMAZON PAY IN E COMMERC refund of Rs 454.00 credited to ..."
   {
     name: "ICICI CC Refund",
@@ -1651,7 +1652,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis Refund ═══
-  // "Refund INR 1087.00 credited to Axis Bank Card XX2445 on 12-04-26."
+  // "Refund INR 1087.00 credited to Axis Bank Card XX6047 on 12-04-26."
   {
     name: "Axis Refund",
     bank: "Axis Bank",
@@ -1679,7 +1680,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis NACH Debit ═══
-  // "NACH mandate debit of INR 1500.00 from A/c XX2836 on 12-04-26 towards TATA AIA LIFE INS. Axis Bank"
+  // "NACH mandate debit of INR 1500.00 from A/c XX7158 on 12-04-26 towards TATA AIA LIFE INS. Axis Bank"
   {
     name: "Axis NACH Debit",
     bank: "Axis Bank",
@@ -1707,7 +1708,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis NACH Bounce ═══
-  // "NACH mandate debit of INR 1500.00 from A/c XX2836 failed on 12-04-26 due to insufficient funds. Axis Bank"
+  // "NACH mandate debit of INR 1500.00 from A/c XX7158 failed on 12-04-26 due to insufficient funds. Axis Bank"
   {
     name: "Axis NACH Bounce",
     bank: "Axis Bank",
@@ -1737,7 +1738,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   // ─── HDFC / SBI savings — formats as sent in 2026 ───
 
   // ═══ HDFC Savings Debit (UPDATE) ═══
-  // "UPDATE: INR 19,980.00 debited from HDFC Bank XX0221 on 08-SEP-26. Info: FD through MOBILE-XXXXXXXXXX6762:SOURAV BAID. Avl bal:INR 0.00"
+  // "UPDATE: INR 19,980.00 debited from HDFC Bank XX0418 on 08-SEP-26. Info: FD through MOBILE-XXXXXXXXXX5309:SOURAV BAID. Avl bal:INR 0.00"
   {
     name: "HDFC Savings Debit (UPDATE)",
     bank: "HDFC Bank",
@@ -1748,7 +1749,7 @@ export const BANK_PATTERNS: BankPattern[] = [
         /(?:INR|Rs\.?)\s*([\d,]+(?:\.\d+)?)\s+debited\s+from\s+HDFC\s+Bank\s+XX(\d+)\s+on\s+(\d{1,2}-[A-Za-z]{3}-\d{2})/i,
       );
       if (!m) return null;
-      // "Info: FD through MOBILE-XXXXXXXXXX6762:SOURAV BAID" → merchant "FD through MOBILE", name "SOURAV BAID"
+      // "Info: FD through MOBILE-XXXXXXXXXX5309:SOURAV BAID" → merchant "FD through MOBILE", name "SOURAV BAID"
       const info = body.match(/Info:\s*(.+?)(?:\.\s*Avl\s+bal|\s+Avl\s+bal|\.?\s*$)/i)?.[1]?.trim() ?? "";
       const colon = info.lastIndexOf(":");
       const name = colon >= 0 ? info.slice(colon + 1).trim() : "";
@@ -1772,7 +1773,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ HDFC IMPS Sent ═══
-  // "IMPS INR 30,000.00\nsent from HDFC Bank A/c XX0221 on 03-09-26\nTo A/c xxxxxxxxxx0006\nRef-624633402819"
+  // "IMPS INR 30,000.00\nsent from HDFC Bank A/c XX0418 on 03-09-26\nTo A/c xxxxxxxxxx2604\nRef-624633402819"
   {
     name: "HDFC IMPS Sent",
     bank: "HDFC Bank",
@@ -1803,7 +1804,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ SBI IMPS Credit (linked mobile) ═══
-  // "Dear Customer, Your a/c no. XXXXXXXX0006 is credited by Rs.20013.00 on 30-09-26 by a/c linked to mobile 9XXXXXX963-SOURAV BAI (IMPS Ref# 627344741256)-SBI"
+  // "Dear Customer, Your a/c no. XXXXXXXX2604 is credited by Rs.20013.00 on 30-09-26 by a/c linked to mobile 9XXXXXX963-SOURAV BAI (IMPS Ref# 627344741256)-SBI"
   {
     name: "SBI IMPS Credit",
     bank: "SBI",
@@ -1835,9 +1836,9 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ SBI Account Credited / Debited (INR, DD/MM/YY) ═══
-  // "Your A/C XXXXX790006 Credited INR 50,079.00 on 30/09/26 -Deposit by transfer from Mr. SOURAVBAID. Avl Bal INR 62,305.01-SBI"
-  // "Dear Customer, Your A/C XXXXX790006 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX031705.-SBI"
-  // "Your A/C XXXXX790006 Debited INR 50,000.00 on 11/09/26 -Transferred to Mr. SOURAVBAID. Avl Balance INR 20,326.76-SBI"
+  // "Your A/C XXXXX792604 Credited INR 50,079.00 on 30/09/26 -Deposit by transfer from Mr. SOURAVBAID. Avl Bal INR 62,305.01-SBI"
+  // "Dear Customer, Your A/C XXXXX792604 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX058317.-SBI"
+  // "Your A/C XXXXX792604 Debited INR 50,000.00 on 11/09/26 -Transferred to Mr. SOURAVBAID. Avl Balance INR 20,326.76-SBI"
   {
     name: "SBI Account Credited/Debited INR",
     bank: "SBI",
@@ -1990,7 +1991,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ SBI Transfer Credit (NEFT/IMPS) ═══
-  // "Dear SBI User, your A/c X0006-credited by Rs.35000 on 14Jun25 transfer from MANOJ KUMAR  JAIN Ref No 864260249409 -SBI"
+  // "Dear SBI User, your A/c X2604-credited by Rs.35000 on 14Jun25 transfer from RAVI KUMAR  SINGH Ref No 123456789012 -SBI"
   {
     name: "SBI Transfer Credit",
     bank: "SBI",
@@ -2018,7 +2019,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ SBI UPI Debit v2 (compact date format) ═══
-  // "Dear UPI user A/C X0006 debited by 17870.68 on date 26Feb26 trf to FINZOOM INVESTME Refno 376828772738"
+  // "Dear UPI user A/C X2604 debited by 17870.68 on date 26Feb26 trf to FINZOOM INVESTME Refno 376828772738"
   {
     name: "SBI UPI Debit v2",
     bank: "SBI",
@@ -2049,7 +2050,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ SBI Short UPI Debit ═══
-  // "Ur 1st UPI Txn of Rs107.0 frm SBIN A/cX0006 is successful."
+  // "Ur 1st UPI Txn of Rs107.0 frm SBIN A/cX2604 is successful."
   {
     name: "SBI Short UPI Debit",
     bank: "SBI",
@@ -2711,7 +2712,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ PhonePe UPI Credit ═══
-  // "Rs 5000 received from NAME to your ICICI Bank A/c XX322 via PhonePe. UPI Ref No. 123456789012."
+  // "Rs 5000 received from NAME to your ICICI Bank A/c XX593 via PhonePe. UPI Ref No. 123456789012."
   {
     name: "PhonePe UPI Credit",
     bank: "PhonePe",
@@ -2920,7 +2921,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI CC Total Due ═══
-  // "ICICI Bank Credit Card XX3001: Total Due Rs.45000, Min Due Rs.2500. Pay by 15-May-26."
+  // "ICICI Bank Credit Card XX8269: Total Due Rs.45000, Min Due Rs.2500. Pay by 15-May-26."
   {
     name: "ICICI CC Total Due",
     bank: "ICICI Bank",
@@ -3008,7 +3009,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis CC Outstanding ═══
-  // "Axis Bank: Your Credit Card XX2445 outstanding is Rs.18500. Min Due Rs.925. Due date: 10-May-26."
+  // "Axis Bank: Your Credit Card XX6047 outstanding is Rs.18500. Min Due Rs.925. Due date: 10-May-26."
   {
     name: "Axis CC Outstanding",
     bank: "Axis Bank",
@@ -3096,8 +3097,8 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI CC Merchant Refund ═══
-  // "IND*AMAZON refund of Rs 4,936.00 credited to ICICI Bank Credit Card XX3001 on 19-AUG-25."
-  // "NETFLIX refund of Rs 2.00 credited to ICICI Bank Credit Card XX3001 on 18-JUL-25."
+  // "IND*AMAZON refund of Rs 4,936.00 credited to ICICI Bank Credit Card XX8269 on 19-AUG-25."
+  // "NETFLIX refund of Rs 2.00 credited to ICICI Bank Credit Card XX8269 on 18-JUL-25."
   {
     name: "ICICI CC Merchant Refund",
     bank: "ICICI Bank",
@@ -3125,7 +3126,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI CC Statement Due ═══
-  // "ICICI Bank Credit Card XX3001 Statement is sent to so*********70@gmail.com. Total of Rs 24,138.86 or minimum of Rs 1,210.00 is due by 30-JUL-25."
+  // "ICICI Bank Credit Card XX8269 Statement is sent to ab*********12@example.com. Total of Rs 24,138.86 or minimum of Rs 1,210.00 is due by 30-JUL-25."
   {
     name: "ICICI CC Statement Due",
     bank: "ICICI Bank",
@@ -3154,7 +3155,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI Account Credit (ACH/NEFT) ═══
-  // "ICICI Bank Account XX322 credited:Rs. 22.00 on 25-Jul-25. Info ACH*TITANFINDIV250725*654710."
+  // "ICICI Bank Account XX593 credited:Rs. 22.00 on 25-Jul-25. Info ACH*TITANFINDIV250725*654710."
   {
     name: "ICICI Account Credit",
     bank: "ICICI Bank",
@@ -3185,7 +3186,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI Customer UPI Credit ═══
-  // "Dear Customer, Acct XX322 is credited with Rs 2279.00 on 01-Jun-25 from SOURAV BAID. UPI:515214511251-ICICI Bank."
+  // "Dear Customer, Acct XX593 is credited with Rs 2279.00 on 01-Jun-25 from SOURAV BAID. UPI:515214511251-ICICI Bank."
   {
     name: "ICICI Customer UPI Credit",
     bank: "ICICI Bank",
@@ -3215,7 +3216,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ ICICI CC Payment INR (alternate format) ═══
-  // "Dear Customer, Payment of INR 10,000.00 has been received on your ICICI Bank Credit Card Account 4xxx3001 on 27-JUN-25."
+  // "Dear Customer, Payment of INR 10,000.00 has been received on your ICICI Bank Credit Card Account 4xxx8269 on 27-JUN-25."
   {
     name: "ICICI CC Payment INR",
     bank: "ICICI Bank",
@@ -3243,7 +3244,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis CC Statement Generated (forecast) ═══
-  // "Your statement for Axis Bank Credit Card no. XX2445 is generated.\nDue on: 05-05-26\nTotal amt: INR  Dr. 10835.73\nMin amt due: INR  Dr. 217.00"
+  // "Your statement for Axis Bank Credit Card no. XX6047 is generated.\nDue on: 05-05-26\nTotal amt: INR  Dr. 10835.73\nMin amt due: INR  Dr. 217.00"
   // Credit balance variant: "Total amt: INR  Cr. 228.00\nMin amt due: INR   0.00" → skip (nothing owed)
   {
     name: "Axis CC Statement",
@@ -3276,7 +3277,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ Axis CC AutoPay Reminder (forecast) ═══
-  // "INR 8400.00 for LinkedIn will be auto debited via Axis Bank Credit Card no. XX2445 by 09-03-26."
+  // "INR 8400.00 for LinkedIn will be auto debited via Axis Bank Credit Card no. XX6047 by 09-03-26."
   {
     name: "Axis CC AutoPay Reminder",
     bank: "Axis Bank",

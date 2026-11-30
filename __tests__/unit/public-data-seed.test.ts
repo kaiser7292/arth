@@ -243,9 +243,9 @@ describe("recordReminderSuggestion", () => {
     const fields: ReminderSuggestionFields = {
       amount: 499,
       merchant: "NETFLIX",
-      account_identifier: "3001",
+      account_identifier: "8269",
       due_date: "2026-05-01",
-      mandate_ref: "Y37xmVJOER",
+      mandate_ref: "K52rtWPQAB",
       reminder_kind: "standing_instruction",
     };
 
@@ -286,7 +286,7 @@ describe("harvestReminderHintFromParsed", () => {
     return {
       amount: 499,
       merchant: "NETFLIX",
-      cardLast4: "3001",
+      cardLast4: "8269",
       date: null,
       bank: "ICICI Bank",
       type: "standing_instruction_reminder",
@@ -310,13 +310,13 @@ describe("harvestReminderHintFromParsed", () => {
     expect(fields.merchant).toBe("NETFLIX");
     expect(fields.due_date).toBe("2026-05-01");
     expect(fields.reminder_kind).toBe("standing_instruction");
-    expect(fields.account_identifier).toBe("3001");
+    expect(fields.account_identifier).toBe("8269");
     expect(fields.amount).toBe(499);
   });
 
   it("maps emi_reminder to reminder_kind=emi", async () => {
     await harvestReminderHintFromParsed(
-      makeParsed({ type: "emi_reminder", merchant: "EMI Payment", cardLast4: "7249" }),
+      makeParsed({ type: "emi_reminder", merchant: "EMI Payment", cardLast4: "1593" }),
       "EMI of INR 22317...",
     );
     const insert = executedRuns.find((r) =>

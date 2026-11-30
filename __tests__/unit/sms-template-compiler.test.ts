@@ -48,12 +48,12 @@ describe("compileTemplate — success cases", () => {
 
   it("extracts amount + account + merchant together", () => {
     const body =
-      "Spent INR 521.98 on your Axis Bank Card no. XX2445 at BOOKMYSHOW 30-04-26";
+      "Spent INR 521.98 on your Axis Bank Card no. XX6047 at BOOKMYSHOW 30-04-26";
     const result = compileTemplate({
       smsBody: body,
       spans: [
         span(body, "amount", "521.98"),
-        span(body, "account", "2445"),
+        span(body, "account", "6047"),
         span(body, "merchant", "BOOKMYSHOW"),
       ],
     });
@@ -61,7 +61,7 @@ describe("compileTemplate — success cases", () => {
     if (result.ok) {
       expect(result.extracted).toEqual({
         amount: "521.98",
-        account: "2445",
+        account: "6047",
         merchant: "BOOKMYSHOW",
       });
       expect(result.capturedFields).toEqual(["amount", "account", "merchant"]);
@@ -281,14 +281,14 @@ describe("compileTemplate — success cases", () => {
   });
 
   it("preserves span order regardless of input order", () => {
-    const body = "Spent INR 521.98 on Card XX2445 at BOOKMYSHOW";
+    const body = "Spent INR 521.98 on Card XX6047 at BOOKMYSHOW";
     // Provide spans in reverse-order; compiler should sort by start.
     const result = compileTemplate({
       smsBody: body,
       spans: [
         span(body, "merchant", "BOOKMYSHOW"),
         span(body, "amount", "521.98"),
-        span(body, "account", "2445"),
+        span(body, "account", "6047"),
       ],
     });
     expect(result.ok).toBe(true);

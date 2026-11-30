@@ -38,20 +38,6 @@
       "predictiveBackGestureEnabled": false,
       "intentFilters": [
         {
-          "autoVerify": false,
-          "action": "VIEW",
-          "data": [
-            {
-              "scheme": "artha",
-              "host": "kite-callback"
-            }
-          ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
-        },
-        {
           "action": "VIEW",
           "category": [
             "DEFAULT",

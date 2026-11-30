@@ -116,7 +116,7 @@ describe("normalizeMerchant", () => {
 
 describe("extractMerchantFromDescription", () => {
   it("extracts merchant before 'via'", () => {
-    expect(extractMerchantFromDescription("ZOMATO LIMITED via ICICI Bank ****3001")).toBe(
+    expect(extractMerchantFromDescription("ZOMATO LIMITED via ICICI Bank ****8269")).toBe(
       "ZOMATO LIMITED",
     );
   });
@@ -129,19 +129,19 @@ describe("extractMerchantFromDescription", () => {
 
   it("strips (Standing Instruction) suffix", () => {
     expect(
-      extractMerchantFromDescription("NETFLIX via ICICI Bank ****3001 (Standing Instruction)"),
+      extractMerchantFromDescription("NETFLIX via ICICI Bank ****8269 (Standing Instruction)"),
     ).toBe("NETFLIX");
   });
 
   it("strips (Upcoming SI) suffix", () => {
     expect(
-      extractMerchantFromDescription("NETFLIX via ICICI ****3001 (Upcoming SI)"),
+      extractMerchantFromDescription("NETFLIX via ICICI ****8269 (Upcoming SI)"),
     ).toBe("NETFLIX");
   });
 
   it("strips (EMI Due) suffix", () => {
     expect(
-      extractMerchantFromDescription("Axis Bank Loan via Axis ****7249 (EMI Due)"),
+      extractMerchantFromDescription("Axis Bank Loan via Axis ****1593 (EMI Due)"),
     ).toBe("Axis Bank Loan");
   });
 

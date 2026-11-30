@@ -12,7 +12,7 @@ describe("analyzeMerchants — V4 merchantName support", () => {
   it("uses merchantName when available instead of parsing description", () => {
     const expenses: ExpenseRecord[] = [
       { id: "1", amount: 500, description: "PYU*ZOMATO LTD via HDFC Card ****9628", merchantName: "Zomato", date: "2026-04-01", categoryId: "c1", paymentModeId: "p1" },
-      { id: "2", amount: 300, description: "PYU*ZOMATO LTD via ICICI Card ****3001", merchantName: "Zomato", date: "2026-04-02", categoryId: "c1", paymentModeId: "p1" },
+      { id: "2", amount: 300, description: "PYU*ZOMATO LTD via ICICI Card ****8269", merchantName: "Zomato", date: "2026-04-02", categoryId: "c1", paymentModeId: "p1" },
     ];
 
     const result = analyzeMerchants(expenses);
@@ -37,7 +37,7 @@ describe("analyzeMerchants — V4 merchantName support", () => {
   it("groups by merchantName correctly even when descriptions differ", () => {
     const expenses: ExpenseRecord[] = [
       { id: "1", amount: 200, description: "SWIGGY FOOD via HDFC ****9628", merchantName: "Swiggy", date: "2026-04-01", categoryId: "c1", paymentModeId: "p1" },
-      { id: "2", amount: 150, description: "SWIGGY INSTAMART via ICICI ****3001", merchantName: "Swiggy", date: "2026-04-02", categoryId: "c1", paymentModeId: "p2" },
+      { id: "2", amount: 150, description: "SWIGGY INSTAMART via ICICI ****8269", merchantName: "Swiggy", date: "2026-04-02", categoryId: "c1", paymentModeId: "p2" },
     ];
 
     const result = analyzeMerchants(expenses);

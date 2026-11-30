@@ -117,12 +117,12 @@ describe("SMS Pipeline — Payment Mode + Time Detection", () => {
       amount: 431,
       type: "debit",
       bank: "Axis",
-      cardLast4: "2836",
+      cardLast4: "7158",
       availableBalance: 12000,
       merchant: "Big Bazaar",
       date: "2026-04-13",
     };
-    const smsBody = "Your Axis Bank CARD xx2836 has been debited for Rs 431. AVL BAL Rs 12000";
+    const smsBody = "Your Axis Bank CARD xx7158 has been debited for Rs 431. AVL BAL Rs 12000";
 
     const mode = inferPaymentMode(parsed as ParsedSMS, smsBody);
 

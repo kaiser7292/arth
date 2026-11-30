@@ -241,7 +241,7 @@
 **What to build:**
 - Add Account Row below hero: Bank name + card type + last 4 digits (from `financial_accounts` via `expense.account_id`)
   - If no account linked: don't show row
-  - Format: bank icon + "ICICI CREDIT 3001" or "AXIS 2836"
+  - Format: bank icon + "ICICI CREDIT 8269" or "AXIS 7158"
 - Add "Other Info" collapsible section at bottom:
   - Source badge: Manual / SMS Auto / Email Auto (from expense.source)
   - Nature: Realized / Forecast (with due_date if forecast)

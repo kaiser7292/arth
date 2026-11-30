@@ -95,12 +95,12 @@ describe("inferPaymentMode", () => {
   // Priority 6: Card keyword analysis
   it("returns 'credit_card' when CARD + credit limit mentioned", () => {
     const parsed = makeParsed({ creditLimit: 200000 });
-    expect(inferPaymentMode(parsed, "Your ICICI CARD ending 3001 has been used for Rs 1000. Avl Credit Limit: Rs 199000")).toBe("credit_card");
+    expect(inferPaymentMode(parsed, "Your ICICI CARD ending 8269 has been used for Rs 1000. Avl Credit Limit: Rs 199000")).toBe("credit_card");
   });
 
   it("returns 'credit_card' when CARD + AVL LIMIT mentioned", () => {
     const parsed = makeParsed({});
-    expect(inferPaymentMode(parsed, "ICICI CARD xx3001 debited for Rs 500. AVL LIMIT Rs 50000")).toBe("credit_card");
+    expect(inferPaymentMode(parsed, "ICICI CARD xx8269 debited for Rs 500. AVL LIMIT Rs 50000")).toBe("credit_card");
   });
 
   it("returns 'debit_card' when CARD + available balance mentioned", () => {
@@ -110,7 +110,7 @@ describe("inferPaymentMode", () => {
 
   it("returns 'debit_card' when CARD + AVL BAL mentioned", () => {
     const parsed = makeParsed({});
-    expect(inferPaymentMode(parsed, "Your Axis Bank CARD xx2836 has been debited for Rs 431. AVL BAL Rs 12000")).toBe("debit_card");
+    expect(inferPaymentMode(parsed, "Your Axis Bank CARD xx7158 has been debited for Rs 431. AVL BAL Rs 12000")).toBe("debit_card");
   });
 
   it("returns 'credit_card' as default when CARD keyword with no balance/limit clues", () => {

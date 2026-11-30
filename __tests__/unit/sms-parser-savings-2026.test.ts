@@ -19,7 +19,7 @@ const SBI_IMPS_CREDIT =
 const SBI_TRANSFER_CREDIT =
   "Your A/C XXXXX798812 Credited INR 50,079.00 on 30/09/26 -Deposit by transfer from Mr. RAHULVERMA. Avl Bal INR 62,305.01-SBI";
 const SBI_TD_CLOSURE =
-  "Dear Customer, Your A/C XXXXX798812 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX031705.-SBI";
+  "Dear Customer, Your A/C XXXXX798812 Credited. INR 50,029.00 on 15/09/26 on account of Closure of TD A/c XXXXX058317.-SBI";
 const SBI_TRANSFER_DEBIT =
   "Your A/C XXXXX798812 Debited INR 50,000.00 on 11/09/26 -Transferred to Mr. RAHULVERMA. Avl Balance INR 20,326.76-SBI";
 
@@ -100,7 +100,7 @@ describe("SBI Credited/Debited INR (DD/MM/YY)", () => {
     expect(r.amount).toBe(50029);
     expect(r.date).toBe("2026-09-15");
     expect(r.fdEvent).toBe("closure");
-    expect(r.fdNumber).toBe("031705");
+    expect(r.fdNumber).toBe("058317");
     expect(r.merchant).toBe("Closure of TD A/c");
   });
 

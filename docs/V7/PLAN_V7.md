@@ -116,12 +116,12 @@ This causes **incorrect savings balances**, **double-counting risk**, and a conf
 
 | SMS Pattern | Type | Parser Action |
 |------------|------|---------------|
-| `Payment of Rs 38,304.98 has been received on your ICICI Bank Credit Card XX3001 through Bharat Bill Payment System on 19-DEC-25.` | `payment_received` | Transfer (not expense). Match to savings debit. Update CC dues + available limit. |
+| `Payment of Rs 38,304.98 has been received on your ICICI Bank Credit Card XX8269 through Bharat Bill Payment System on 19-DEC-25.` | `payment_received` | Transfer (not expense). Match to savings debit. Update CC dues + available limit. |
 | `AIRTEL POSTPAID bill of Rs 824.82 for 9874059999 is due on 31-12-2025.` | Expense forecast | `forecast_type = 'expense'`. Utility bill. |
-| `Debit INR 22717.00, Axis Bank A/c XX2836, PPR000810877249_EMI_11-09-` | Expense (savings debit for loan EMI) | Regular realized expense on savings. |
-| `Debit INR 400.00, Axis Bank A/c XX2836, Loan Repayment - PPR0xxxxx` | Expense (manual loan prepayment) | Regular realized expense on savings. |
-| `Reversal of Rs 10.02 credited to ICICI Bank Credit Card XX3001 on 26-DEC-25.` | Reversal/refund | Credit to CC account (like refund). |
-| `Debit INR 5000.00, Axis Bank A/c XX2836, IMPS/P2A/608731207632/Sour` | Potential transfer | Check if destination is own account. If yes → transfer. If no → expense. |
+| `Debit INR 22717.00, Axis Bank A/c XX7158, PPR000123451593_EMI_11-09-` | Expense (savings debit for loan EMI) | Regular realized expense on savings. |
+| `Debit INR 400.00, Axis Bank A/c XX7158, Loan Repayment - PPR0xxxxx` | Expense (manual loan prepayment) | Regular realized expense on savings. |
+| `Reversal of Rs 10.02 credited to ICICI Bank Credit Card XX8269 on 26-DEC-25.` | Reversal/refund | Credit to CC account (like refund). |
+| `Debit INR 5000.00, Axis Bank A/c XX7158, IMPS/P2A/608731207632/Sour` | Potential transfer | Check if destination is own account. If yes → transfer. If no → expense. |
 
 ### Existing patterns that need `forecast_type` assignment
 
@@ -153,8 +153,8 @@ This causes **incorrect savings balances**, **double-counting risk**, and a conf
 4. **Notification (April 19):** "CC bill Rs 937 due in 2 days — HDFC Card 8957"
 5. **User taps "Mark as Paid":**
    - Account picker opens, showing savings accounts
-   - User selects "Axis Bank XX2836"
-   - System creates `account_transfers` entry: Axis 2836 → HDFC 8957, Rs 937
+   - User selects "Axis Bank XX7158"
+   - System creates `account_transfers` entry: Axis 7158 → HDFC 8957, Rs 937
    - Axis savings balance decreases by Rs 937
    - HDFC CC `total_due` decreases by Rs 937, `last_known_balance` increases by Rs 937
    - Forecast rejected (disappears from upcoming)
@@ -175,20 +175,20 @@ This causes **incorrect savings balances**, **double-counting risk**, and a conf
 
 ### Scenario C: Expense Forecast (Rent, Subscription)
 
-1. **SMS:** "Payment of INR 199.00 towards Merchant NETFLIX to be debited from ICICI Bank Credit Card 3001, is due by 09/04/2026"
-2. **Parser:** Creates forecast expense: `forecast_type='expense'`, linked to ICICI CC 3001
+1. **SMS:** "Payment of INR 199.00 towards Merchant NETFLIX to be debited from ICICI Bank Credit Card 8269, is due by 09/04/2026"
+2. **Parser:** Creates forecast expense: `forecast_type='expense'`, linked to ICICI CC 8269
 3. **User can:** Mark as Paid (current matching flow), Realise Now (converts to expense), Paid Externally (dismiss), Delete
 
 ### Scenario D: IMPS/P2A Self-Transfer
 
-1. **SMS 1:** "Debit INR 5000.00, Axis Bank A/c XX2836, IMPS/P2A/608731207632/Sour"
-2. **SMS 2 (within 1 day):** "INR 5000.00 credited to A/c no. XX0006..." (SBI account)
+1. **SMS 1:** "Debit INR 5000.00, Axis Bank A/c XX7158, IMPS/P2A/608731207632/Sour"
+2. **SMS 2 (within 1 day):** "INR 5000.00 credited to A/c no. XX2604..." (SBI account)
 3. **Parser detects:** Same amount (5000), within ±1 day, both accounts belong to user
-4. **Result:** Creates `account_transfers` entry: Axis 2836 → SBI 0006, Rs 5000. No expense.
+4. **Result:** Creates `account_transfers` entry: Axis 7158 → SBI 2604, Rs 5000. No expense.
 5. **If no matching credit found:** Created as regular expense. User can later tap "Mark as Transfer" to reclassify.
 
 ### Scenario E: IMPS/P2A Payment to Someone Else
 
-1. **SMS:** "INR 200.00 debited, A/c XX2836, UPI/P2A/Vasamsetti Suresh"
+1. **SMS:** "INR 200.00 debited, A/c XX7158, UPI/P2A/Vasamsetti Suresh"
 2. **Parser:** No matching credit on any owned account
 3. **Result:** Regular expense (current behavior, unchanged)

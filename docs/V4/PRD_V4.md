@@ -18,16 +18,16 @@ Version 4 transforms Artha from a *detection* app into a *data-quality* app. The
 
 ### Key Data Model Insight
 
-- **Account** = *where* money comes from (HDFC Savings xx1234, ICICI Credit Card xx3001)
+- **Account** = *where* money comes from (HDFC Savings xx1234, ICICI Credit Card xx8269)
 - **Payment Mode** = *how* the payment was made (Credit Card, Debit Card, UPI, Net Banking, Wallet)
 - **Relationship:** One account → many payment modes. A single HDFC Savings account can be used via debit card, UPI, and net banking. This is a one-to-many relationship formalized in V4.
 
 ### Auto-Detection Philosophy
 
 The SMS text itself tells us the payment mode. No guessing, no default flags:
-- "ICICI Bank **Card** XX3001" + "**Avl Limit**" → Credit Card
-- "A/c no. XX2836 ... **UPI/P2M/**..." → UPI
-- "ICICI Bank **Acc** XX322 debited" (no UPI marker) → Net Banking
+- "ICICI Bank **Card** XX8269" + "**Avl Limit**" → Credit Card
+- "A/c no. XX7158 ... **UPI/P2M/**..." → UPI
+- "ICICI Bank **Acc** XX593 debited" (no UPI marker) → Net Banking
 - "**Wallet** debit" → Wallet
 - EMI / Standing Instruction → Auto Debit
 
@@ -71,32 +71,32 @@ The `account_payment_modes` link table is auto-populated as the parser encounter
 **Real SMS examples and their detection:**
 
 ```
-"INR 492.50 spent using ICICI Bank Card XX3001 ... Avl Limit: INR 1,55,855.32"
-→ Account: ICICI/3001/credit_card | Mode: Credit Card
+"INR 492.50 spent using ICICI Bank Card XX8269 ... Avl Limit: INR 1,55,855.32"
+→ Account: ICICI/8269/credit_card | Mode: Credit Card
   (Signal: "Card" + "Avl Limit")
 
-"INR 1236.00 debited A/c no. XX2836 11-04-26, 15:39:39 UPI/P2M/565346001016/Blue Tokai Coffee R"
-→ Account: Axis/2836/savings | Mode: UPI
+"INR 1236.00 debited A/c no. XX7158 11-04-26, 15:39:39 UPI/P2M/565346001016/Blue Tokai Coffee R"
+→ Account: Axis/7158/savings | Mode: UPI
   (Signal: "UPI/P2M/")
 
-"Spent INR 1087 Axis Bank Card no. XX2445 ... Avl Limit: INR 231506.85"
-→ Account: Axis/2445/credit_card | Mode: Credit Card
+"Spent INR 1087 Axis Bank Card no. XX6047 ... Avl Limit: INR 231506.85"
+→ Account: Axis/6047/credit_card | Mode: Credit Card
   (Signal: "Card" + "Avl Limit")
 
 "Spent Rs.1646.5 On HDFC Bank Card 8957 ... SMS BLOCK CC 8957"
 → Account: HDFC/8957/credit_card | Mode: Credit Card
   (Signal: "Card" + "CC" in block message)
 
-"ICICI Bank Acc XX322 debited Rs. 5,696.00"
-→ Account: ICICI/322/savings | Mode: Net Banking
+"ICICI Bank Acc XX593 debited Rs. 5,696.00"
+→ Account: ICICI/593/savings | Mode: Net Banking
   (Signal: "Acc debited" with no UPI marker)
 
-"INR 120.00 debited A/c no. XX2836 ... UPI/P2A/747576280976/BABAJAN"
-→ Account: Axis/2836/savings | Mode: UPI
+"INR 120.00 debited A/c no. XX7158 ... UPI/P2A/747576280976/BABAJAN"
+→ Account: Axis/7158/savings | Mode: UPI
   (Signal: "UPI/P2A/")
 
-"EMI of INR 22317.00 for Axis Bank Loan A/c XX7249"
-→ Account: Axis/7249/loan | Mode: Auto Debit
+"EMI of INR 22317.00 for Axis Bank Loan A/c XX1593"
+→ Account: Axis/1593/loan | Mode: Auto Debit
   (Signal: "EMI" + "Loan A/c")
 ```
 
@@ -144,12 +144,12 @@ The `account_payment_modes` link table is auto-populated as the parser encounter
 | Account | Linked Payment Modes |
 |---|---|
 | HDFC Savings xx1234 | Debit Card, UPI, Net Banking |
-| ICICI Credit Card xx3001 | Credit Card |
-| Axis Savings xx2836 | Debit Card, UPI, Net Banking |
-| Axis Credit Card xx2445 | Credit Card |
+| ICICI Credit Card xx8269 | Credit Card |
+| Axis Savings xx7158 | Debit Card, UPI, Net Banking |
+| Axis Credit Card xx6047 | Credit Card |
 | HDFC Credit Card xx8957 | Credit Card |
 | HDFC Credit Card xx9628 | Credit Card |
-| Axis Loan xx7249 | Auto Debit |
+| Axis Loan xx1593 | Auto Debit |
 | Paytm Wallet | Wallet |
 | Cash (no account) | Cash |
 

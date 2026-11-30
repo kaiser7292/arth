@@ -477,7 +477,7 @@ if (isRealized && (parsed.type === 'debit' || parsed.type === 'upi_debit')) {
 ### 8.1 New Pattern: ICICI CC Payment via BBPS
 
 ```typescript
-// "Payment of Rs 38,304.98 has been received on your ICICI Bank Credit Card XX3001 through Bharat Bill Payment System on 19-DEC-25."
+// "Payment of Rs 38,304.98 has been received on your ICICI Bank Credit Card XX8269 through Bharat Bill Payment System on 19-DEC-25."
 {
   name: "ICICI CC Payment BBPS",
   bank: "ICICI Bank",
@@ -508,7 +508,7 @@ if (isRealized && (parsed.type === 'debit' || parsed.type === 'upi_debit')) {
 ### 8.2 New Pattern: ICICI CC Reversal
 
 ```typescript
-// "Reversal of Rs 10.02 credited to ICICI Bank Credit Card XX3001 on 26-DEC-25."
+// "Reversal of Rs 10.02 credited to ICICI Bank Credit Card XX8269 on 26-DEC-25."
 {
   name: "ICICI CC Reversal",
   bank: "ICICI Bank",
@@ -551,7 +551,7 @@ if (isRealized && (parsed.type === 'debit' || parsed.type === 'upi_debit')) {
 ### 8.4 New Pattern: Axis Loan EMI Debit from Savings
 
 ```typescript
-// "Debit INR 22717.00\nAxis Bank A/c XX2836\n11-09-25 15:03:48\nPPR000810877249_EMI_11-09-"
+// "Debit INR 22717.00\nAxis Bank A/c XX7158\n11-09-25 15:03:48\nPPR000123451593_EMI_11-09-"
 {
   name: "Axis Loan EMI Debit",
   bank: "Axis Bank",
