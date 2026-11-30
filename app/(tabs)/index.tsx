@@ -3,12 +3,12 @@ import { countAiItems, loadCatchUpAiItems } from "@/services/catch-up-ai";
 import { MyMonthCard } from "@/components/home/MyMonthCard";
 import { SetupChecklistCard } from "@/components/home/SetupChecklistCard";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { InsightsPage } from "@/components/home/pages/InsightsPage";
 import { VaultPage } from "@/components/home/pages/VaultPage";
 import { SimulatorPage } from "@/components/home/pages/SimulatorPage";
-import { Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { InteractionManager, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { AccountPickerSheet } from "@/components/expense/AccountPickerSheet";
 import { LinkExpenseSheet } from "@/components/expense/LinkExpenseSheet";
@@ -65,7 +65,7 @@ import { getHomeCardOrder, homeCardHeadings, isHomeCardVisible, type HomeCardId 
 import { getActiveHousehold } from "@/services/household/store";
 import { isPartOn, type FeatureId } from "@/services/customise";
 import { useCustomisation } from "@/hooks/use-customisation";
-import { peekHomeSnapshot, saveHomeSnapshot, waitForHomeSection, type HomePreloadData } from "@/services/home-preload";
+import { peekHomeSnapshot, saveHomeSnapshot, waitForHomeSection, type HomePreloadData, whenHomePreloadDone } from "@/services/home-preload";
 import { ArthLoader } from "@/components/ArthLoader";
 import type { LoansSummary } from "@/services/loan-accounts";
 import { getLoansSummary } from "@/services/loan-accounts";
@@ -186,6 +186,42 @@ export default function HomeScreen() {
   // opens on zeros. Done here, not by holding the root splash - that delayed the navigator and
   // raced the biometric-lock redirect (v4.1.6). Capped so Home can never stick on the loader.
   const [firstLoadDone, setFirstLoadDone] = useState(snapshot != null);
+
+  // Once Home and the start-up preload are in, build Budget, Goals and Settings quietly, one at a
+  // time, so the first switch to each plays its cross-fade instead of showing the tab you left
+  // while the new one is still being drawn. Their data still loads when you open them. After the
+  // preload, because Goals picks up its preloaded data when it is built. Not Transactions: a
+  // filter handed to it from another screen must arrive before it is built.
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!firstLoadDone) return;
+    let cancelled = false;
+    let task: { cancel: () => void } | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tabs = [...(isPartOn("budget") ? ["budget"] : []), ...(isPartOn("goals") ? ["goals"] : []), "settings"];
+    const preload = (navigation as unknown as { preload?: (name: string) => void }).preload;
+    const next = () => {
+      const name = tabs.shift();
+      if (cancelled || !name || !preload) return;
+      task = InteractionManager.runAfterInteractions(() => {
+        if (cancelled) return;
+        try {
+          preload(name);
+        } catch {
+          // Only a head start: a tab that can't be built now is built when opened, as before.
+        }
+        timer = setTimeout(next, 400);
+      });
+    };
+    void whenHomePreloadDone().then(() => {
+      if (!cancelled) timer = setTimeout(next, 1000);
+    });
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      task?.cancel();
+    };
+  }, [firstLoadDone, navigation]);
   useEffect(() => {
     if (firstLoadDone) return;
     const t = setTimeout(() => setFirstLoadDone(true), HOME_FIRST_LOAD_MAX_WAIT_MS);

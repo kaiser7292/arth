@@ -6,6 +6,7 @@ import {
     consumePendingDeepLink,
     describeBiometricType,
     getBiometricCapability,
+    lockScreenShown,
     promptUnlock,
     setHasLandedOnHome,
     type UnlockResult
@@ -94,6 +95,8 @@ export default function LockScreen() {
 
   return (
     <View
+      // Tells the root layout it can take the splash away: the lock screen now covers Home.
+      onLayout={() => requestAnimationFrame(() => requestAnimationFrame(lockScreenShown))}
       style={{
         flex: 1,
         backgroundColor: theme.background,

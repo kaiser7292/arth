@@ -6,7 +6,7 @@ import { initDatabase } from "@/database";
 import { useHouseholdSync } from "@/hooks/use-household-sync";
 import { AlertProvider } from "@/hooks/use-alert";
 import { ToastProvider } from "@/components/ui";
-import { setPendingDeepLink, shouldShowLock } from "@/services/biometric-lock";
+import { onLockScreenShown, setPendingDeepLink, shouldShowLock } from "@/services/biometric-lock";
 import { seedDefaultCategories } from "@/services/category";
 import { getFlag } from "@/services/feature-flags";
 import { preloadHomeData } from "@/services/home-preload";
@@ -336,13 +336,6 @@ export default function RootLayout(): React.JSX.Element {
             .then((m) => timeJob("bill patterns", () => m.refreshPatternsIfDue()))
             .catch((e) => logger.warn("Pattern refresh failed:", e));
         }, 8000);
-        // Get the main reports ready in the background, and again after every save, so opening
-        // one doesn't wait for it to be worked out (services/report-warmup.ts). After the jobs above.
-        setTimeout(() => {
-          import("@/services/report-warmup")
-            .then((m) => m.startReportWarmup(0))
-            .catch((e) => logger.warn("Report warm-up failed to start:", e));
-        }, 12000);
         
         // Only set dbReady to true after successful initialization
         setDbReady(true);
@@ -452,8 +445,18 @@ export default function RootLayout(): React.JSX.Element {
     let timer: ReturnType<typeof setTimeout>;
     const go = () => {
       try {
+        // Keep the splash over Home until the lock screen has drawn, or Home shows for a moment
+        // between the splash going and the lock screen arriving. The lock screen says when it is
+        // laid out; the timer is only a backup.
+        onLockScreenShown(() => {
+          clearTimeout(timer);
+          setLockPending(false);
+        });
         routerRef.current?.replace("/(lock)/lock");
-        setLockPending(false);
+        timer = setTimeout(() => {
+          onLockScreenShown(null);
+          setLockPending(false);
+        }, 3000);
       } catch (e) {
         // Navigator not ready on this frame yet.
         if (++tries < 20) timer = setTimeout(go, 50);
@@ -464,7 +467,10 @@ export default function RootLayout(): React.JSX.Element {
       }
     };
     timer = setTimeout(go, 0);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      onLockScreenShown(null);
+    };
   }, [lockPending, lockEvaluated]);
 
   // Something handed over by another app - a backup opened with Arth (parked by
@@ -711,7 +717,8 @@ export default function RootLayout(): React.JSX.Element {
         />
         <Stack.Screen
           name="(lock)"
-          options={{ headerShown: false, gestureEnabled: false, animation: "fade" }}
+          // No fade: fading in, it let Home show through behind it while unlocking.
+          options={{ headerShown: false, gestureEnabled: false, animation: "none" }}
         />
         <Stack.Screen
           name="vault"

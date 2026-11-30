@@ -739,6 +739,11 @@ let homeSnapshot: HomeSnapshot | null = null;
 let homePreloadPromise: Promise<void> | null = null;
 let homeSectionPromise: Promise<void> | null = null;
 
+/** Settles when the start-up preload (all its sections) has finished, or at once if none ran. */
+export function whenHomePreloadDone(): Promise<void> {
+  return (homePreloadPromise ?? Promise.resolve()).catch(() => undefined);
+}
+
 export function peekHomeSnapshot(): HomeSnapshot | null {
   return homeSnapshot;
 }

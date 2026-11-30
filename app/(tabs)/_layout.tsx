@@ -3,6 +3,7 @@ import { useCustomisation } from "@/hooks/use-customisation";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { Shadows } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useReduceMotion } from "@/hooks/use-reduce-motion";
 import { useTheme } from "@/hooks/use-theme";
 import { setHasLandedOnHome } from "@/services/biometric-lock";
 import { getPendingExpenseCount } from "@/services/expense";
@@ -11,7 +12,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { Tabs } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { Text } from "@/components/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -19,6 +20,7 @@ export default function TabLayout() {
   const { colors } = useColorScheme();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
   useCustomisation();
   const [pendingCount, setPendingCount] = useState(0);
 
@@ -72,11 +74,11 @@ export default function TabLayout() {
           </Text>
         ),
         headerShown: false,
-        // Switching tabs is a straight cut. The cross-fade with a sideways shift (Nov 2026) showed the
-        // tab you were leaving for a moment on every switch, which read as a glitch; on iPhone a tab
-        // could also stay invisible after the fade.
-        animation: "none",
-        // Each tab paints Arth's background itself, so nothing behind it shows through on a switch.
+        // Switching tabs: a short cross-fade with a slight sideways shift instead of a hard cut.
+        // Off for "Remove animations", and on iPhone, where a tab could stay invisible after the fade
+        // and leave a blank screen above the tab bar until you switched away and back.
+        animation: reduceMotion || Platform.OS === "ios" ? "none" : "shift",
+        // Each tab paints Arth's background itself, so nothing behind it shows through mid-fade.
         sceneStyle: { backgroundColor: theme.background },
       }}
     >
