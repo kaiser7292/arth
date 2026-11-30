@@ -147,18 +147,18 @@ This causes **incorrect savings balances**, **double-counting risk**, and a conf
 
 ### Scenario A: CC Bill Payment (Happy Path)
 
-1. **SMS:** "Amount Due Rs.937 on HDFC Bank Credit Card 8957. Pay by 21/APR/2026"
-2. **Parser:** Creates forecast expense: `forecast_type='repayment'`, `account_id=HDFC CC 8957`, `due_date=2026-04-21`
+1. **SMS:** "Amount Due Rs.937 on HDFC Bank Credit Card 6185. Pay by 21/APR/2026"
+2. **Parser:** Creates forecast expense: `forecast_type='repayment'`, `account_id=HDFC CC 6185`, `due_date=2026-04-21`
 3. **Home screen:** Shows in "Upcoming Dues" with blue REPAYMENT badge
-4. **Notification (April 19):** "CC bill Rs 937 due in 2 days — HDFC Card 8957"
+4. **Notification (April 19):** "CC bill Rs 937 due in 2 days — HDFC Card 6185"
 5. **User taps "Mark as Paid":**
    - Account picker opens, showing savings accounts
    - User selects "Axis Bank XX7158"
-   - System creates `account_transfers` entry: Axis 7158 → HDFC 8957, Rs 937
+   - System creates `account_transfers` entry: Axis 7158 → HDFC 6185, Rs 937
    - Axis savings balance decreases by Rs 937
    - HDFC CC `total_due` decreases by Rs 937, `last_known_balance` increases by Rs 937
    - Forecast rejected (disappears from upcoming)
-6. **Later:** SMS arrives: "PAYMENT OF Rs. 937.05 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 8957"
+6. **Later:** SMS arrives: "PAYMENT OF Rs. 937.05 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 6185"
    - Parser detects `payment_received` → no expense created
    - Updates CC available limit from SMS (if provided)
    - Matches to existing transfer (idempotent — no duplicate)

@@ -36,7 +36,7 @@ export function redactSms(body: string): string {
   // Masked account / card numbers: "XX0418", "XXXXX792604", "xxxxxxxxxx2604", "**1234".
   s = s.replace(/\b[Xx*]{2,}\d{2,}\b/g, "XXXX");
   s = s.replace(/\*{2,}\d{2,}/g, "XXXX");
-  // "Card 9628", "A/c 1234", "a/c no. 1234".
+  // "Card 7296", "A/c 1234", "a/c no. 1234".
   s = s.replace(/\b((?:card|a\/c|acct|account)(?:\s+no\.?)?\s+)\d{3,}\b/gi, "$1XXXX");
 
   // Long digit runs (refs, phone numbers, UANs) — but never an amount or a date.

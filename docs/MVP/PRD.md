@@ -476,7 +476,7 @@ Liability
 **Forecast Detection from SMS:**
 Not all bank SMS represent completed transactions. Some are reminders about future payments:
 - Standing instruction reminders ("Payment of INR 199.00 towards NETFLIX is due by 09/04/2026")
-- Credit card amount due notices ("Amount Due Rs.937 on HDFC Bank Credit Card 8957. Pay by 21/APR/2026")
+- Credit card amount due notices ("Amount Due Rs.937 on HDFC Bank Credit Card 6185. Pay by 21/APR/2026")
 - EMI due reminders ("EMI of INR 22317.00 for Axis Bank Loan A/c XX1593 is due on 10-04-26")
 
 These create **forecast** entries (nature: forecast) with the parsed due_date. When the corresponding actual debit SMS arrives later, the app auto-matches and converts the forecast to a realized expense.

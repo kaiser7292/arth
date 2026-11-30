@@ -100,7 +100,7 @@ export async function migrate036(db: SQLiteDatabase): Promise<void> {
 | `from_account_id` | TEXT NOT NULL | Source account (savings/wallet) |
 | `to_account_id` | TEXT NOT NULL | Destination account (CC/savings/wallet) |
 | `amount` | REAL NOT NULL | Transfer amount in INR |
-| `description` | TEXT | e.g., "CC bill payment — HDFC 8957" or "Self transfer" |
+| `description` | TEXT | e.g., "CC bill payment — HDFC 6185" or "Self transfer" |
 | `date` | TEXT NOT NULL | Transfer date (YYYY-MM-DD) |
 | `linked_forecast_id` | TEXT | If created from a repayment forecast being marked as paid |
 | `linked_expense_id` | TEXT | If created from reclassifying an expense as transfer |

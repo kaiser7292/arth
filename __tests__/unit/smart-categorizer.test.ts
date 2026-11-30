@@ -147,7 +147,7 @@ describe("extractMerchantFromDescription", () => {
 
   it("strips (Amount Due) suffix", () => {
     expect(
-      extractMerchantFromDescription("HDFC Credit Card via HDFC ****8957 (Amount Due)"),
+      extractMerchantFromDescription("HDFC Credit Card via HDFC ****6185 (Amount Due)"),
     ).toBe("HDFC Credit Card");
   });
 

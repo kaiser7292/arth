@@ -85,7 +85,7 @@ describe("looksLikeTransaction", () => {
   it("detects HDFC CC spend SMS", () => {
     expect(
       looksLikeTransaction(
-        "Spent Rs.1646.5 On HDFC Bank Card 8957 At TATA PAYMENTS LIMITED On 2026-04-07:19:25:50.",
+        "Spent Rs.1646.5 On HDFC Bank Card 6185 At TATA PAYMENTS LIMITED On 2026-04-07:19:25:50.",
       ),
     ).toBe(true);
   });
@@ -101,7 +101,7 @@ describe("looksLikeTransaction", () => {
   it("detects HDFC payment received", () => {
     expect(
       looksLikeTransaction(
-        "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 937.05 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 8957",
+        "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 937.05 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 6185",
       ),
     ).toBe(true);
   });

@@ -463,7 +463,7 @@ export function inferPaymentMode(parsed: ParsedSMS, smsBody: string): PaymentMod
     // Credit limit signals → credit card
     if (parsed.creditLimit || parsed.availableCreditLimit) return "credit_card";
     if (/AVL\s*LIMIT|AVAIL\s*LIMIT|CREDIT\s*LIMIT/i.test(smsBody)) return "credit_card";
-    // "CC" in BLOCK message (HDFC pattern: "BLOCK CC 8957")
+    // "CC" in BLOCK message (HDFC pattern: "BLOCK CC 6185")
     if (/BLOCK\s*CC/i.test(smsBody)) return "credit_card";
     // Available balance with card → debit card
     if (parsed.availableBalance && !parsed.creditLimit) return "debit_card";
@@ -706,7 +706,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ HDFC CC Spend ═══
-  // "Spent Rs.1646.5 On HDFC Bank Card 8957 At TATA PAYMENTS LIMITED On 2026-04-07:19:25:50."
+  // "Spent Rs.1646.5 On HDFC Bank Card 6185 At TATA PAYMENTS LIMITED On 2026-04-07:19:25:50."
   {
     name: "HDFC CC Spend",
     bank: "HDFC Bank",
@@ -734,7 +734,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ HDFC Payment Received (credit) ═══
-  // "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 937.05 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 8957 ON 2-4-2026."
+  // "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 937.05 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 6185 ON 2-4-2026."
   {
     name: "HDFC Payment Received",
     bank: "HDFC Bank",
@@ -813,7 +813,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ HDFC Amount Due Reminder (forecast) ═══
-  // "Amount Due\nRs.937 on HDFC Bank Credit Card 8957. Pay instantly by 21/APR/2026 via PayZapp"
+  // "Amount Due\nRs.937 on HDFC Bank Credit Card 6185. Pay instantly by 21/APR/2026 via PayZapp"
   {
     name: "HDFC Amount Due",
     bank: "HDFC Bank",
@@ -1301,7 +1301,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ HDFC Refund ═══
-  // "Refund of Rs.500.00 has been credited to your HDFC Bank Card ending 8957 on 12-04-2026."
+  // "Refund of Rs.500.00 has been credited to your HDFC Bank Card ending 6185 on 12-04-2026."
   {
     name: "HDFC Refund",
     bank: "HDFC Bank",
@@ -1357,7 +1357,7 @@ export const BANK_PATTERNS: BankPattern[] = [
   },
 
   // ═══ HDFC CC Limit Alert ═══
-  // "Your HDFC Bank Credit Card 8957: Credit Limit Rs.1,62,000. Available Limit Rs.1,55,000."
+  // "Your HDFC Bank Credit Card 6185: Credit Limit Rs.1,62,000. Available Limit Rs.1,55,000."
   {
     name: "HDFC CC Limit",
     bank: "HDFC Bank",
@@ -1590,7 +1590,7 @@ export const BANK_PATTERNS: BankPattern[] = [
 
   // ═══ HDFC CC Refund ═══
   // "Alert! Rs. 1438.2 refunded by HOUSEOFPUREECO NEW DELHI IN on 29/APR/2026 &
-  //  adjusted against HDFC Bank Credit Card 8957 View updated balance here: https://..."
+  //  adjusted against HDFC Bank Credit Card 6185 View updated balance here: https://..."
   {
     name: "HDFC CC Refund",
     bank: "HDFC Bank",

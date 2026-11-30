@@ -69,12 +69,12 @@ describe("SMS Pipeline — Payment Mode + Time Detection", () => {
       amount: 2500,
       type: "debit",
       bank: "HDFC",
-      cardLast4: "9628",
+      cardLast4: "7296",
       accountType: "credit_card",
       merchant: "Amazon",
       date: "2026-04-13",
     };
-    const smsBody = "HDFC Bank CARD ending 9628 was used for Rs.2500 at Amazon on 13-Apr-2026";
+    const smsBody = "HDFC Bank CARD ending 7296 was used for Rs.2500 at Amazon on 13-Apr-2026";
 
     const mode = inferPaymentMode(parsed as ParsedSMS, smsBody);
 

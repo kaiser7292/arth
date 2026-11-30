@@ -83,8 +83,8 @@ The `account_payment_modes` link table is auto-populated as the parser encounter
 → Account: Axis/6047/credit_card | Mode: Credit Card
   (Signal: "Card" + "Avl Limit")
 
-"Spent Rs.1646.5 On HDFC Bank Card 8957 ... SMS BLOCK CC 8957"
-→ Account: HDFC/8957/credit_card | Mode: Credit Card
+"Spent Rs.1646.5 On HDFC Bank Card 6185 ... SMS BLOCK CC 6185"
+→ Account: HDFC/6185/credit_card | Mode: Credit Card
   (Signal: "Card" + "CC" in block message)
 
 "ICICI Bank Acc XX593 debited Rs. 5,696.00"
@@ -147,8 +147,8 @@ The `account_payment_modes` link table is auto-populated as the parser encounter
 | ICICI Credit Card xx8269 | Credit Card |
 | Axis Savings xx7158 | Debit Card, UPI, Net Banking |
 | Axis Credit Card xx6047 | Credit Card |
-| HDFC Credit Card xx8957 | Credit Card |
-| HDFC Credit Card xx9628 | Credit Card |
+| HDFC Credit Card xx6185 | Credit Card |
+| HDFC Credit Card xx7296 | Credit Card |
 | Axis Loan xx1593 | Auto Debit |
 | Paytm Wallet | Wallet |
 | Cash (no account) | Cash |

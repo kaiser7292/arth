@@ -93,7 +93,7 @@ System matches using `split_original_amount`. Shows: *"Matched — you recorded 
 
 ### C. CC bill payment (transfer)
 Savings account statement: "IMPS ₹28,819 to HDFC CC".
-Arth `account_transfers`: from=SBI, to=HDFC CC, ₹28,819. Auto-matched as a transfer. Shows the counterpart account name ("HDFC Tata Neu CC ****8957").
+Arth `account_transfers`: from=SBI, to=HDFC CC, ₹28,819. Auto-matched as a transfer. Shows the counterpart account name ("HDFC Tata Neu CC ****6185").
 
 ### D. Salary credit (transfer)
 Savings statement: "NEFT ₹1,27,150 Coupa Software India". Arth `account_transfers` (incoming). If not in Arth: suggests "Add as salary credit transfer."
@@ -440,8 +440,8 @@ These match rates were measured by running the reconciliation algorithm manually
 
 | Account | Statement period | Stmt txns | Auto-matched | Match % | Notes |
 |---------|-----------------|-----------|-------------|---------|-------|
-| HDFC Tata Neu CC ****8957 | Apr–May 2026 | 25 | 22 | **88%** | 3 missing: EMI instalment, EMI charge, cashback credit |
-| HDFC Swiggy CC ****9628 | Apr–May 2026 | 29 | 15 | **52%** | 14 missing: all cashback +/− reversal pairs (noise) |
+| HDFC Tata Neu CC ****6185 | Apr–May 2026 | 25 | 22 | **88%** | 3 missing: EMI instalment, EMI charge, cashback credit |
+| HDFC Swiggy CC ****7296 | Apr–May 2026 | 29 | 15 | **52%** | 14 missing: all cashback +/− reversal pairs (noise) |
 | Amazon ICICI CC ****8269 | Apr–May 2026 | 32 | 28 | **88%** | 4 missing: Lenskart ₹49, Amazon Pay Wallet load ₹323, Uber refund ₹2, closure refund ₹2 |
 | Axis Neo CC ****6047 | Apr–May 2026 | 7 | 7 | **100%** | — |
 | Axis Flipkart CC ****3847 | Apr–May 2026 | 5 | 4 | **80%** | 1 missing: CRED cashback ₹4 |

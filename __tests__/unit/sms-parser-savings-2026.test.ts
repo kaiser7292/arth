@@ -13,7 +13,7 @@ const HDFC_FD_2 =
 const HDFC_IMPS =
   "IMPS INR 30,000.00\nsent from HDFC Bank A/c XX4417 on 03-09-26\nTo A/c xxxxxxxxxx8812\nRef-624633402819\nNot you?Call 18002586161/SMS BLOCK OB to 7308080808";
 const HDFC_CC_REFUND =
-  "Alert! Rs. 2759.39 refunded by RSP*NYKAA VIA SMARTBU  MUMBRA        MAH on 20/SEP/2026 & adjusted against HDFC Bank Credit Card 9628 View updated balance here: https://1.hdfc.bank.in/HDFCBK/s/WlMldLwp";
+  "Alert! Rs. 2759.39 refunded by RSP*NYKAA VIA SMARTBU  MUMBRA        MAH on 20/SEP/2026 & adjusted against HDFC Bank Credit Card 7296 View updated balance here: https://1.hdfc.bank.in/HDFCBK/s/WlMldLwp";
 const SBI_IMPS_CREDIT =
   "Dear Customer, Your a/c no. XXXXXXXX8812 is credited by Rs.20013.00 on 30-09-26 by a/c linked to mobile 9XXXXXX963-RAHUL VER (IMPS Ref# 627344741256)-SBI";
 const SBI_TRANSFER_CREDIT =
@@ -66,7 +66,7 @@ describe("HDFC CC refund (unchanged)", () => {
     const r = parseBankSMS(HDFC_CC_REFUND)!;
     expect(r.type).toBe("refund");
     expect(r.amount).toBe(2759.39);
-    expect(r.cardLast4).toBe("9628");
+    expect(r.cardLast4).toBe("7296");
   });
 });
 

@@ -218,29 +218,29 @@ describe("Axis CC Spend", () => {
 describe("HDFC CC Spend", () => {
   it("parses Tata Payments transaction", () => {
     const result = parseBankSMS(
-      "Spent Rs.1646.5 On HDFC Bank Card 8957 At TATA PAYMENTS LIMITED On 2026-04-07:19:25:50.Not You? To Block+Reissue Call 18002586161/SMS BLOCK CC 8957 to 7308080808",
+      "Spent Rs.1646.5 On HDFC Bank Card 6185 At TATA PAYMENTS LIMITED On 2026-04-07:19:25:50.Not You? To Block+Reissue Call 18002586161/SMS BLOCK CC 6185 to 7308080808",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(1646.5);
     expect(result!.merchant).toBe("TATA PAYMENTS LIMITED");
-    expect(result!.cardLast4).toBe("8957");
+    expect(result!.cardLast4).toBe("6185");
     expect(result!.date).toBe("2026-04-07");
     expect(result!.bank).toBe("HDFC Bank");
   });
 
   it("parses Swiggy Food transaction", () => {
     const result = parseBankSMS(
-      "Spent Rs.316 On HDFC Bank Card 9628 At PYU*Swiggy Food On 2026-03-30:14:53:13.Not You? To Block+Reissue Call 18002586161/SMS BLOCK CC 9628 to 7308080808",
+      "Spent Rs.316 On HDFC Bank Card 7296 At PYU*Swiggy Food On 2026-03-30:14:53:13.Not You? To Block+Reissue Call 18002586161/SMS BLOCK CC 7296 to 7308080808",
     );
     expect(result!.amount).toBe(316);
     expect(result!.merchant).toBe("PYU*Swiggy Food");
-    expect(result!.cardLast4).toBe("9628");
+    expect(result!.cardLast4).toBe("7296");
     expect(result!.date).toBe("2026-03-30");
   });
 
   it("parses small decimal amount", () => {
     const result = parseBankSMS(
-      "Spent Rs.238.7 On HDFC Bank Card 8957 At TATA PAYMENTS LIMITED On 2026-03-27:16:29:17.Not You? To Block+Reissue Call 18002586161/SMS BLOCK CC 8957 to 7308080808",
+      "Spent Rs.238.7 On HDFC Bank Card 6185 At TATA PAYMENTS LIMITED On 2026-03-27:16:29:17.Not You? To Block+Reissue Call 18002586161/SMS BLOCK CC 6185 to 7308080808",
     );
     expect(result!.amount).toBe(238.7);
   });
@@ -253,11 +253,11 @@ describe("HDFC CC Spend", () => {
 describe("HDFC Payment Received", () => {
   it("parses payment received SMS", () => {
     const result = parseBankSMS(
-      "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 937.05 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 8957 ON 2-4-2026.YOUR AVAILABLE LIMIT IS RS. 161956.10",
+      "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 937.05 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 6185 ON 2-4-2026.YOUR AVAILABLE LIMIT IS RS. 161956.10",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(937.05);
-    expect(result!.cardLast4).toBe("8957");
+    expect(result!.cardLast4).toBe("6185");
     expect(result!.date).toBe("2026-04-02");
     expect(result!.type).toBe("payment_received");
     expect(result!.bank).toBe("HDFC Bank");
@@ -265,7 +265,7 @@ describe("HDFC Payment Received", () => {
 
   it("parses larger payment received", () => {
     const result = parseBankSMS(
-      "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 29942.04 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 8957 ON 26-3-2026.YOUR AVAILABLE LIMIT IS RS. 162000.00",
+      "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 29942.04 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 6185 ON 26-3-2026.YOUR AVAILABLE LIMIT IS RS. 162000.00",
     );
     expect(result!.amount).toBe(29942.04);
     expect(result!.date).toBe("2026-03-26");
@@ -323,14 +323,14 @@ describe("Forecast: ICICI Standing Instruction Reminder", () => {
 describe("Forecast: HDFC Amount Due", () => {
   it("parses HDFC amount due as forecast", () => {
     const result = parseBankSMS(
-      "Amount Due\nRs.937 on HDFC Bank Credit Card 8957. Pay instantly by 21/APR/2026 via PayZapp > Bill Pay > Credit Card: https://hdfcbk.io/HDFCBK/s/6xqG7PV9",
+      "Amount Due\nRs.937 on HDFC Bank Credit Card 6185. Pay instantly by 21/APR/2026 via PayZapp > Bill Pay > Credit Card: https://hdfcbk.io/HDFCBK/s/6xqG7PV9",
     );
     expect(result).not.toBeNull();
     expect(result!.skip).toBe(false);
     expect(result!.isForecast).toBe(true);
     expect(result!.type).toBe("amount_due_reminder");
     expect(result!.amount).toBe(937);
-    expect(result!.cardLast4).toBe("8957");
+    expect(result!.cardLast4).toBe("6185");
     expect(result!.dueDate).toBe("2026-04-21");
     expect(result!.date).toBeNull();
     expect(result!.bank).toBe("HDFC Bank");
@@ -339,11 +339,11 @@ describe("Forecast: HDFC Amount Due", () => {
 
   it("parses HDFC amount due with decimal", () => {
     const result = parseBankSMS(
-      "Amount Due\nRs.12345.67 on HDFC Bank Credit Card 9628. Pay instantly by 15/MAR/2026 via PayZapp",
+      "Amount Due\nRs.12345.67 on HDFC Bank Credit Card 7296. Pay instantly by 15/MAR/2026 via PayZapp",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(12345.67);
-    expect(result!.cardLast4).toBe("9628");
+    expect(result!.cardLast4).toBe("7296");
     expect(result!.dueDate).toBe("2026-03-15");
     expect(result!.isForecast).toBe(true);
   });
@@ -401,7 +401,7 @@ describe("Realized transactions have isForecast=false", () => {
 
   it("HDFC CC debit is not a forecast", () => {
     const result = parseBankSMS(
-      "Spent Rs.1646.5 On HDFC Bank Card 8957 At TATA PAYMENTS LIMITED On 2026-04-07:19:25:50.Not You?",
+      "Spent Rs.1646.5 On HDFC Bank Card 6185 At TATA PAYMENTS LIMITED On 2026-04-07:19:25:50.Not You?",
     );
     expect(result!.isForecast).toBe(false);
     expect(result!.dueDate).toBeNull();
@@ -539,12 +539,12 @@ describe("HDFC UPI Debit", () => {
 describe("HDFC Refund", () => {
   it("parses refund to HDFC card", () => {
     const result = parseBankSMS(
-      "Refund of Rs.500.00 has been credited to your HDFC Bank Card ending 8957 on 12-4-2026.",
+      "Refund of Rs.500.00 has been credited to your HDFC Bank Card ending 6185 on 12-4-2026.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(500);
     expect(result!.type).toBe("refund");
-    expect(result!.cardLast4).toBe("8957");
+    expect(result!.cardLast4).toBe("6185");
     expect(result!.date).toBe("2026-04-12");
     expect(result!.accountType).toBe("credit_card");
   });
@@ -554,12 +554,12 @@ describe("HDFC Refund", () => {
   // different date format.
   it("parses HDFC CC 'Alert! Rs. X refunded by ... adjusted against' format", () => {
     const result = parseBankSMS(
-      "Alert! Rs. 1438.2 refunded by HOUSEOFPUREECO           NEW DELHI    IN on 29/APR/2026 & adjusted against HDFC Bank Credit Card 8957 View updated balance here: https://hdfcbk.io/HDFCBK/s/3GZLlqdy",
+      "Alert! Rs. 1438.2 refunded by HOUSEOFPUREECO           NEW DELHI    IN on 29/APR/2026 & adjusted against HDFC Bank Credit Card 6185 View updated balance here: https://hdfcbk.io/HDFCBK/s/3GZLlqdy",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(1438.2);
     expect(result!.type).toBe("refund");
-    expect(result!.cardLast4).toBe("8957");
+    expect(result!.cardLast4).toBe("6185");
     expect(result!.date).toBe("2026-04-29");
     expect(result!.merchant).toBe("HOUSEOFPUREECO NEW DELHI IN");
     expect(result!.bank).toBe("HDFC Bank");
@@ -613,7 +613,7 @@ describe("HDFC NACH Debit", () => {
 describe("HDFC CC Limit", () => {
   it("parses credit card limit alert", () => {
     const result = parseBankSMS(
-      "Your HDFC Bank Credit Card 8957: Credit Limit Rs.1,62,000. Available Limit Rs.1,55,000.",
+      "Your HDFC Bank Credit Card 6185: Credit Limit Rs.1,62,000. Available Limit Rs.1,55,000.",
     );
     expect(result).not.toBeNull();
     expect(result!.amount).toBe(0);

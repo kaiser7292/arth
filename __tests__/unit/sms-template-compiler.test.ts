@@ -70,13 +70,13 @@ describe("compileTemplate — success cases", () => {
 
   it("multi-word merchant is captured non-greedy via trailing anchor", () => {
     const body =
-      "Rs. 1438.20 refunded by AMAZON PAY IN E COMMERC adjusted against HDFC Card 8957";
+      "Rs. 1438.20 refunded by AMAZON PAY IN E COMMERC adjusted against HDFC Card 6185";
     const result = compileTemplate({
       smsBody: body,
       spans: [
         span(body, "amount", "1438.20"),
         span(body, "merchant", "AMAZON PAY IN E COMMERC"),
-        span(body, "account", "8957"),
+        span(body, "account", "6185"),
       ],
     });
     expect(result.ok).toBe(true);
