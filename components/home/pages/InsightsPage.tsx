@@ -19,7 +19,6 @@ import { consumeInsightsPreload } from "@/services/home-preload";
 import { LoadFailed } from "@/components/ui/ListToolbar";
 import { MonthStoryCard } from "@/components/insights/MonthStoryCard";
 import { kindsOff, setKindOff, showAllKinds, snoozeInsight, visibleInsights } from "@/services/insight-dismiss";
-// Shared with the background warm-up (services/report-warmup.ts), so it gets this card's cash flow ready under the same key.
 import { sixMonthsBack } from "@/utils/date";
 
 const preloaded = consumeInsightsPreload();

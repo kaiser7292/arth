@@ -188,13 +188,6 @@ export function formatAsOf(date: string, savedAt: string | null | undefined): st
   return sameDay ? `${day}, ${formatClockTime(saved)}` : day;
 }
 
-/** The month before this one (YYYY-MM). */
-export function previousMonth(month: string): string {
-  const [y, m] = month.split("-").map(Number);
-  const d = new Date(y, m - 2, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
 /** The month five months before this one, so Insights' cash-flow card shows six in all. */
 export function sixMonthsBack(month: string): string {
   const [y, m] = month.split("-").map(Number);

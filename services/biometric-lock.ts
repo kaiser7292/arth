@@ -107,6 +107,20 @@ export function clearAppStartTime(): void {
   storage.delete(KEYS.APP_START_TIME);
 }
 
+let lockShownListener: (() => void) | null = null;
+
+/** The root layout waits on this to take its cover away only once the lock screen is drawn. */
+export function onLockScreenShown(listener: (() => void) | null): void {
+  lockShownListener = listener;
+}
+
+/** Called by the lock screen when it has laid out. */
+export function lockScreenShown(): void {
+  const l = lockShownListener;
+  lockShownListener = null;
+  l?.();
+}
+
 export function setHasLandedOnHome(value: boolean): void {
   storage.set(KEYS.HOME_SCREEN_LANDED, value);
 }
