@@ -131,6 +131,7 @@
       "./plugins/withIosBuildFixes",
       "./plugins/withDisableBackup",
       "./plugins/withArmOnly",
+      "./plugins/withGradleSpeed",
       "./plugins/withAapt2Fix",
       "./plugins/withLargeHeap",
       "./plugins/withOptionalHardware",

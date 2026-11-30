@@ -47,11 +47,19 @@ iPhone uses the same numbers: `expo.version` is its version (CFBundleShortVersio
 
 All commands run from the repo root (`C:\Users\soura\artha`) unless noted.
 
-### Step 1 — Stop any running Gradle daemons
+### Step 1 — Stop Gradle only when needed
 ```powershell
 Get-Process -Name "java" -ErrorAction SilentlyContinue | Stop-Process -Force
 ```
-Skip if nothing is running. Required if a previous build left a locked daemon.
+**Not every build** (Nov 2026): a warm Gradle daemon saves 1–2 minutes. Run it only after a failed build (Gradle can then die in configuration with a bare exit code 255), on `EBUSY` during prebuild, or when another session's build may be holding the daemon. Check first that the Java processes are idle (no CPU use): they may be another session's build.
+
+### Speed (Nov 2026)
+- `plugins/withGradleSpeed.js` turns on Gradle's build cache and gives the daemon 4 GB, so outputs are reused even after prebuild regenerates `android/`.
+- Build only what's needed: `.\gradlew bundleRelease` for Play. The APK only when the owner wants one to install by hand.
+- Windows Defender scans every file a build writes. The owner excludes the build folders once, in an administrator PowerShell (it changes a security setting, so the owner runs it, not Claude):
+  ```powershell
+  Add-MpPreference -ExclusionPath "C:\Users\soura\artha", "C:\Users\soura\.gradle", "$env:LOCALAPPDATA\Android\Sdk", "$env:TEMP\metro-cache"
+  ```
 
 ### Step 2 — Expo prebuild
 ```powershell
@@ -98,7 +106,8 @@ All plugins live in `plugins/` and are registered in `app.json` under `expo.plug
 
 | Plugin | What it does |
 |--------|-------------|
-| `withArmOnly` | Adds `splits { abi { include "arm64-v8a" } }` to `build.gradle`. Cuts APK from ~210 MB to ~120 MB by stripping x86/x86_64 emulator libs. Uses `splits` (NOT `ndk.abiFilters` — they conflict in AGP 8+). |
+| `withArmOnly` | Pins `reactNativeArchitectures=arm64-v8a` in `gradle.properties`, which the React Native gradle plugin turns into `ndk.abiFilters` for the APK and the AAB (~120 MB instead of ~210 MB). Never add APK `splits` back: they conflict with `abiFilters` in AGP 8+ and make the AAB ship all four ABIs (CLAUDE.md lesson 7). |
+| `withGradleSpeed` | Gradle build cache on, daemon memory 4 GB (`org.gradle.caching`, `org.gradle.jvmargs`). No configuration cache: RN/Expo plugins aren't reliably compatible. |
 | `withAapt2Fix` | Writes `android.aapt2FromMavenOverride` to `gradle.properties` pointing to the SDK build-tools 35.0.0 AAPT2 binary. Prevents the AGP 8.11+ AAPT2 daemon crash on this Windows machine. |
 | `withDisableBackup` | Disables Android auto-backup (privacy — no finance data in cloud). |
 | `withLargeHeap` | Sets `android:largeHeap="true"` in the manifest. |
