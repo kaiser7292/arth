@@ -250,6 +250,15 @@ async function syncOnce(start: Household): Promise<SyncResult> {
   // ── 2. Keep my side in step with theirs: my part of their bills, their settle-ups ──
   if (await reconcileMirrors(h, DEFAULT_USER_ID)) changed = true;
 
+  // ── 2b. The head's corrections to my expenses (services/household/edits.ts): applied here, so step 3
+  // shares the corrected expenses in this same sync. Loaded here, as edits.ts uses this module.
+  try {
+    const { applyIncomingEdits } = await import("./edits");
+    if ((await applyIncomingEdits()) > 0) changed = true;
+  } catch (e) {
+    logger.warn("Household: applying the head's changes failed (non-fatal):", e);
+  }
+
   // ── 3. Queue this phone's changes ──
   if (snapshotNeeded) {
     await updateHousehold(h.id, { needs_snapshot: 1 });

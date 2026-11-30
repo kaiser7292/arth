@@ -132,6 +132,7 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("ai_request_focus", "string", PROGRESS),
   S("ai_nano_enabled", "boolean"),
   S("ai_jobs_off", "string"),
+  S("household_notes_notice_seen", "boolean", DEVICE("the one-time notice that notes and payment mode are now shared, answered on this phone")),
   S("health_report_last", "string", DEVICE("the last Financial Health report, shown while a fresh one is worked out; rebuilt from data")),
   S("diag_load_timings", "string", DEVICE("how long this phone's screens took to load; diagnostics for this device only")),
   S("ai_merge_searched_at", "number", DEVICE("when this phone last looked for merchant names that may be one place; a timer, rebuilt on its own")),

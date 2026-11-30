@@ -61,17 +61,19 @@ interface SpendRow {
   merchant_name: string | null;
   description: string | null;
   transaction_time: string | null;
+  payment_mode_name: string | null;
   gross: number;
   effective: number;
 }
 
 async function spendRows(userId: string, from: string): Promise<SpendRow[]> {
   return getDatabase().getAllAsync<SpendRow>(
-    `SELECT e.id, e.date, e.category_id, c.name AS category_name, c.icon AS category_icon, c.color AS category_color, e.merchant_name, e.description, e.transaction_time,
+    `SELECT e.id, e.date, e.category_id, c.name AS category_name, c.icon AS category_icon, c.color AS category_color, e.merchant_name, e.description, e.transaction_time, pm.name AS payment_mode_name,
             CASE WHEN e.split_original_amount > 0 THEN e.split_original_amount ELSE e.amount END AS gross,
             ${effectiveAmountSql("e")} AS effective
      FROM expenses e
      LEFT JOIN categories c ON c.id = e.category_id
+     LEFT JOIN payment_modes pm ON pm.id = e.payment_mode_id
      WHERE e.user_id = ? AND e.status = 'approved' AND e.nature = 'realized' AND e.deleted_at IS NULL
        AND (e.reclassified_as_transfer IS NULL OR e.reclassified_as_transfer = 0)
        AND e.household_ref IS NULL
@@ -117,6 +119,11 @@ export async function desiredItems(h: Household, userId: string = DEFAULT_USER_I
     if (info || choices.allTransactions) {
       // How the category looks on my phone: the person who added a transaction decides its icon.
       const look = r.category_icon && r.category_color ? { icon: r.category_icon, color: r.category_color } : {};
+      // The note and payment mode, unless the member turned that off (What to share): the household
+      // sees them, and the head can correct them (services/household/edits.ts).
+      const notes = choices.notesAndPaymentMode !== false
+        ? { note: r.description?.trim() || null, paymentMode: r.payment_mode_name ?? null, ownCategory: r.category_name ?? null }
+        : {};
       const id = txId(r.id);
       localRefs.set(id, r.id);
       items.push({
@@ -141,8 +148,9 @@ export async function desiredItems(h: Household, userId: string = DEFAULT_USER_I
               // Their own category too, in case the household one doesn't match anything on the other phone.
               ownCategory: r.category_name ?? null,
               ...look,
+              ...notes,
             }
-          : look,
+          : { ...look, ...notes },
       });
     }
   }
@@ -161,6 +169,12 @@ export async function desiredItems(h: Household, userId: string = DEFAULT_USER_I
   // Budgets, acceptances and goals I made stay as they are; my goal parts follow their bucket.
   for (const p of mine.filter((r) => r.kind === "budget" || r.kind === "budget_ok" || r.kind === "goal")) {
     items.push(itemFromRow(p));
+  }
+  // Edits I made or asked for, and my answers to requests (services/household/edits.ts), stay
+  // shared for 60 days: long enough for every phone to get them.
+  const editCutoff = Date.now() - 60 * 86400000;
+  for (const p of mine.filter((r) => r.kind === "edit" || r.kind === "edit_ok" || r.kind === "edit_no")) {
+    if (Date.parse(p.updated_at.replace(" ", "T") + (p.updated_at.includes("Z") ? "" : "Z")) >= editCutoff) items.push(itemFromRow(p));
   }
   for (const p of await refreshedGoalParts(h, mine)) {
     items.push(p);

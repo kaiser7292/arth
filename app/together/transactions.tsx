@@ -3,7 +3,7 @@ import Animated from "react-native-reanimated";
 import { useGroupDrawers, type DrawerFlags } from "@/hooks/use-group-drawers";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { DrawerCell, GroupHeading, ListToolbar, Money, PeriodNavigator, ScreenContainer, Text, useToast } from "@/components/ui";
 import { FilterSummaryCard } from "@/components/expense/FilterSummaryCard";
 import { FullScreenFilter, applySortGroup, sortGroupSections } from "@/components/expense/FullScreenFilter";
@@ -76,6 +76,7 @@ const monthBefore = (month: string) => {
  * Opened from a total on Together.
  */
 export default function TogetherTransactionsScreen() {
+  const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams<{ month?: string; member?: string; category?: string; needsAccount?: string }>();
   const [month, setMonth] = useState(params.month ?? thisMonth());
@@ -282,7 +283,17 @@ export default function TogetherTransactionsScreen() {
                   setViewing(null);
                 },
               }
-            : null
+            : viewing && viewing.relation.kind !== "settle" && viewing.owner && viewing.owner.id !== me && viewing.editState !== "waiting"
+              ? {
+                  // The head corrects it on the owner's phone; anyone else suggests it to the head.
+                  label: s?.household.role === "creator" ? "Edit" : "Suggest a change",
+                  onPress: () => {
+                    const id = viewing.id;
+                    setViewing(null);
+                    router.push({ pathname: "/together/edit", params: { itemId: id } });
+                  },
+                }
+              : null
         }
         onClose={() => setViewing(null)}
       />

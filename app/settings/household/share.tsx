@@ -117,6 +117,12 @@ export default function ShareScreen() {
             value={choices.allTransactions}
             onChange={(v) => set({ allTransactions: v })}
           />
+          <Row
+            title="Notes and payment mode"
+            body="With each shared transaction, so the household sees what it was for and how it was paid. The head of the household can correct them."
+            value={choices.notesAndPaymentMode !== false}
+            onChange={(v) => set({ notesAndPaymentMode: v })}
+          />
           <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mt-4">Money</Text>
           <Row
             title="Savings rate"
@@ -161,7 +167,7 @@ export default function ShareScreen() {
             ))
           )}
           <Text className="text-label text-muted-foreground mt-2 leading-4">
-            Never shared: pending items, income, message text, notes, account numbers, the Vault, loans and investments.
+            Never shared: pending items, income, message text, account numbers, the Vault, loans and investments. Notes and payment mode only while the switch above is on.
           </Text>
         </Card>
 
