@@ -32,7 +32,7 @@ Buckets can optionally link to milestones - a bucket's growth then counts toward
 **Goals tab** (bottom nav).
 - "Life Milestones" card → all your milestones, active and completed, sorted by due date (soonest first; milestones with no date go last).
 - "Investment Buckets" section → all buckets with current vs target.
-- The Financial health card → the Yearly plan: planned vs actual this FY. Its swap icon at the top opens Year over year. The grade on the card opens the full Financial health report.
+- The Financial Health card → the Yearly plan: planned vs actual this FY. Its swap icon at the top opens Year over year. The grade on the card opens the full Financial Health report.
 
 ## Create a milestone
 

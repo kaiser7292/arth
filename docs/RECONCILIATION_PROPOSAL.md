@@ -93,7 +93,7 @@ System matches using `split_original_amount`. Shows: *"Matched — you recorded 
 
 ### C. CC bill payment (transfer)
 Savings account statement: "IMPS ₹28,819 to HDFC CC".
-Arth `account_transfers`: from=SBI, to=HDFC CC, ₹28,819. Auto-matched as a transfer. Shows the counterpart account name ("HDFC Tata Neu CC ****8957").
+Arth `account_transfers`: from=SBI, to=HDFC CC, ₹28,819. Auto-matched as a transfer. Shows the counterpart account name ("HDFC Tata Neu CC ****6185").
 
 ### D. Salary credit (transfer)
 Savings statement: "NEFT ₹1,27,150 Coupa Software India". Arth `account_transfers` (incoming). If not in Arth: suggests "Add as salary credit transfer."
@@ -369,8 +369,8 @@ Arth's `account_identifier` field is not always the last 4 digits of the account
 
 | Account | Statement shows | Arth `account_identifier` | Why |
 |---------|----------------|--------------------------|-----|
-| SBI Savings | ****9176 | `0006` | User stored a branch code, not account suffix |
-| ICICI Savings | ****7322 | `322` | Only 3 digits stored, not 4 |
+| SBI Savings | ****9176 | `2604` | User stored a branch code, not account suffix |
+| ICICI Savings | ****4593 | `593` | Only 3 digits stored, not 4 |
 
 Because of this, the auto-detection step must NOT rely solely on `account_identifier`. Strategy:
 1. Match on `bank_name` + `account_type` first (e.g. "SBI" + "savings")
@@ -440,14 +440,14 @@ These match rates were measured by running the reconciliation algorithm manually
 
 | Account | Statement period | Stmt txns | Auto-matched | Match % | Notes |
 |---------|-----------------|-----------|-------------|---------|-------|
-| HDFC Tata Neu CC ****8957 | Apr–May 2026 | 25 | 22 | **88%** | 3 missing: EMI instalment, EMI charge, cashback credit |
-| HDFC Swiggy CC ****9628 | Apr–May 2026 | 29 | 15 | **52%** | 14 missing: all cashback +/− reversal pairs (noise) |
-| Amazon ICICI CC ****3001 | Apr–May 2026 | 32 | 28 | **88%** | 4 missing: Lenskart ₹49, Amazon Pay Wallet load ₹323, Uber refund ₹2, closure refund ₹2 |
-| Axis Neo CC ****2445 | Apr–May 2026 | 7 | 7 | **100%** | — |
-| Axis Flipkart CC ****8920 | Apr–May 2026 | 5 | 4 | **80%** | 1 missing: CRED cashback ₹4 |
+| HDFC Tata Neu CC ****6185 | Apr–May 2026 | 25 | 22 | **88%** | 3 missing: EMI instalment, EMI charge, cashback credit |
+| HDFC Swiggy CC ****7296 | Apr–May 2026 | 29 | 15 | **52%** | 14 missing: all cashback +/− reversal pairs (noise) |
+| Amazon ICICI CC ****8269 | Apr–May 2026 | 32 | 28 | **88%** | 4 missing: Lenskart ₹49, Amazon Pay Wallet load ₹323, Uber refund ₹2, closure refund ₹2 |
+| Axis Neo CC ****6047 | Apr–May 2026 | 7 | 7 | **100%** | — |
+| Axis Flipkart CC ****3847 | Apr–May 2026 | 5 | 4 | **80%** | 1 missing: CRED cashback ₹4 |
 | FIRST Select CC ****6284/9655 | Mar–Jun 2026 | 18 | 7 | **39%** | 11 missing: UPI payment ₹23,548, BBPS payment ₹3,687, force closure fee ₹674, reward redemption ₹99 + IGST ₹18, other charges |
 | SBI Savings ****9176 | Apr 2025–Mar 2026 | 774 | 2 | **0.3%** | Expected — Arth usage started Apr 2026, no overlap |
-| ICICI Savings ****7322 | Apr 2025–Mar 2026 | 109 | 7 | **6.4%** | Expected — same period mismatch as SBI |
-| Axis Savings ****2836 | Apr 2025–Mar 2026 | 107 | 2 | **1.9%** | Expected — same period mismatch |
+| ICICI Savings ****4593 | Apr 2025–Mar 2026 | 109 | 7 | **6.4%** | Expected — same period mismatch as SBI |
+| Axis Savings ****7158 | Apr 2025–Mar 2026 | 107 | 2 | **1.9%** | Expected — same period mismatch |
 
 **Target for the engine:** CC accounts active in the same period as Arth should reach ≥85% auto-match without any user input. Savings accounts reconciled against a period predating Arth use should immediately show the "pre-Arth period" explanation instead of a 0% match screen.

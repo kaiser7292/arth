@@ -1,3 +1,4 @@
+import { getDatabase } from "@/database";
 import { statementShares } from "@/utils/statement-view";
 import { getBalances, type Balance } from "./settle";
 import { getActiveHousehold, getItems, getMembers } from "./store";
@@ -24,6 +25,13 @@ export interface StatementRow {
   shares: { name: string; amount: number }[];
   /** My own transaction: its expense, to open it. */
   expenseId: string | null;
+  /** Who added (shared) it: the one whose phone holds it, and whose expense an edit changes. */
+  owner?: HouseholdMember;
+  /** Shared with it, unless its owner turned that off (What you share). */
+  note?: string | null;
+  paymentMode?: string | null;
+  /** The head changed it ("edited"), or someone asked to and the head hasn't answered ("waiting"). */
+  editState?: "edited" | "waiting" | null;
 }
 
 export interface Statement {
@@ -38,7 +46,7 @@ export interface Statement {
 
 const extraOf = (
   i: HouseholdItem,
-): { icon?: string; color?: string; owes?: Record<string, number>; split?: string; shared?: number; payer?: string; payee?: string; amount?: number; paidBy?: string } => {
+): { icon?: string; color?: string; owes?: Record<string, number>; split?: string; shared?: number; payer?: string; payee?: string; amount?: number; paidBy?: string; note?: string | null; paymentMode?: string | null; target?: string; itemId?: string; request?: string } => {
   try {
     return i.payload_json ? JSON.parse(i.payload_json) : {};
   } catch {
@@ -51,8 +59,21 @@ export async function getStatement(month: string): Promise<Statement | null> {
   if (!h) return null;
   const everyone = await getMembers(h.id, true);
   const byId = new Map(everyone.map((m) => [m.id, m]));
-  const items = (await getItems(h.id)).filter((i) => i.month === month);
+  const all = await getItems(h.id);
+  const items = all.filter((i) => i.month === month);
   const me = h.my_member_id;
+  // Edits (services/household/edits.ts): which transactions the head changed, which have a change waiting.
+  const head = everyone.find((m) => m.role === "creator" && !m.removed_at);
+  const answered = new Set(all.filter((i) => head && i.member_id === head.id && (i.kind === "edit_ok" || i.kind === "edit_no")).map((i) => extraOf(i).request).filter(Boolean));
+  const edited = new Set(all.filter((i) => head && i.kind === "edit_ok" && i.member_id === head.id).map((i) => extraOf(i).itemId));
+  const waiting = new Set(all.filter((i) => i.kind === "edit" && !answered.has(i.id)).map((i) => extraOf(i).itemId));
+  // On my own expenses, what this phone applied and I haven't undone (an Undo leaves the head's item in place).
+  const myEdited = new Set(
+    (await getDatabase().getAllAsync<{ payload_json: string | null }>("SELECT payload_json FROM household_events WHERE household_id = ? AND type = 'edited';", h.id))
+      .map((r) => { try { return JSON.parse(r.payload_json ?? "{}") as { expenseId?: string; undone?: boolean; failed?: boolean; after?: object }; } catch { return {}; } })
+      .filter((p) => p.expenseId && !p.undone && !p.failed && Object.keys(p.after ?? {}).length > 0)
+      .map((p) => p.expenseId as string),
+  );
 
   const rows: StatementRow[] = [];
   const paidBy = new Map<string, number>();
@@ -99,6 +120,10 @@ export async function getStatement(month: string): Promise<Statement | null> {
         split: (x.split as string) ?? null,
         shares: x.shared ? statementShares(x.owes, (id) => byId.get(id)?.name, me) : [],
         expenseId: i.member_id === me ? i.local_ref : null,
+        owner: member,
+        note: typeof x.note === "string" ? x.note : null,
+        paymentMode: typeof x.paymentMode === "string" ? x.paymentMode : null,
+        editState: waiting.has(i.id) ? "waiting" : (i.member_id === me ? !!i.local_ref && myEdited.has(i.local_ref) : edited.has(i.id)) ? "edited" : null,
       });
     } else if (i.kind === "settle") {
       const payer = byId.get(x.payer ?? "");

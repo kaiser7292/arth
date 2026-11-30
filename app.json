@@ -2,7 +2,7 @@
   "expo": {
     "name": "Arth",
     "slug": "artha",
-    "version": "5.2.4",
+    "version": "5.2.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "artha",
@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "android": {
       "package": "com.souravbaid.arth",
-      "versionCode": 50204,
+      "versionCode": 50205,
       "adaptiveIcon": {
         "backgroundColor": "#134E4A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -37,20 +37,6 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "intentFilters": [
-        {
-          "autoVerify": false,
-          "action": "VIEW",
-          "data": [
-            {
-              "scheme": "artha",
-              "host": "kite-callback"
-            }
-          ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
-        },
         {
           "action": "VIEW",
           "category": [
@@ -131,6 +117,7 @@
       "./plugins/withIosBuildFixes",
       "./plugins/withDisableBackup",
       "./plugins/withArmOnly",
+      "./plugins/withGradleSpeed",
       "./plugins/withAapt2Fix",
       "./plugins/withLargeHeap",
       "./plugins/withOptionalHardware",
@@ -283,7 +270,7 @@
     "owner": "kaiser7292",
     "ios": {
       "bundleIdentifier": "com.souravbaid.arth",
-      "buildNumber": "50204",
+      "buildNumber": "50205",
       "supportsTablet": false,
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Arth reads a payment screenshot you choose, on this phone, to fill in a transaction.",

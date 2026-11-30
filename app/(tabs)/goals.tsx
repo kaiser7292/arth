@@ -262,19 +262,19 @@ export default function GoalsScreen() {
             </Card>
           )}
 
-          {/* ── Financial health ── */}
+          {/* ── Financial Health ── */}
           {hasCockpit && cockpitData && savings && (
             <Appear index={0}>
               <PressableScale
                 onPress={() => router.push({ pathname: "/goals/yearly-plan", params: { fy: String(currentFY) } })}
                 accessibilityRole="button"
-                accessibilityLabel="Financial health, open the yearly plan"
+                accessibilityLabel="Financial Health, open the yearly plan"
               >
                 <Card>
                   <SectionTitle
                     icon="pulse-outline"
                     active
-                    title="Financial health"
+                    title="Financial Health"
                     hint={soFar}
                     right={
                       <Chip variant="status" className="self-center"
@@ -460,7 +460,7 @@ export default function GoalsScreen() {
           <Appear index={2}>
             <GroupLabel>Track</GroupLabel>
             <View className="rounded-card bg-card border border-border overflow-hidden">
-              {/* The Financial health card opens the yearly plan and its grade the report. Without
+              {/* The Financial Health card opens the yearly plan and its grade the report. Without
                   plan data there's no card, so these two rows stand in for it. */}
               {!(hasCockpit && cockpitData && savings) && (
                 <>
@@ -473,7 +473,7 @@ export default function GoalsScreen() {
                   />
                   <LinkRow
                     icon="pulse-outline"
-                    title="Financial health report"
+                    title="Financial Health report"
                     sub="Net worth, savings rate, debt and emergency fund"
                     onPress={() => router.push("/goals/financial-health")}
                   />

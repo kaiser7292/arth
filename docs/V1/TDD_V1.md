@@ -389,7 +389,7 @@ function bulkDismissOverdue(userId: string, today: string): Promise<number>
 │     12 Apr 2026, 3:45 PM       │  Hero: Date + time
 │                                 │
 ├─────────────────────────────────┤
-│  🏦 ICICI CREDIT 3001          │  Account row
+│  🏦 ICICI CREDIT 8269          │  Account row
 ├─────────────────────────────────┤
 │                                 │
 │  Category    [🛒 Shopping    ▼] │  Editable fields

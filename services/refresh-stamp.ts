@@ -10,8 +10,10 @@
  *  - something is switched on or off in Customise,
  *  - a screen's load failed (coming back tries again).
  *
- * Load timings are left out: every load writes one, which would make every screen look changed.
+ * Load timings and the saved Financial Health are left out: they are written by loads, and would
+ * make every screen look changed.
  */
+import { HEALTH_SNAPSHOT_KEY } from "@/services/reports/health-snapshot";
 import { AppState } from "react-native";
 import { customiseVersion } from "@/services/customise";
 import { LOAD_TIMINGS_KEY } from "@/services/load-timings";
@@ -32,7 +34,7 @@ function listen(): void {
   listening = true;
   try {
     settingsStorage.addOnValueChangedListener((key) => {
-      if (key !== LOAD_TIMINGS_KEY) writes += 1;
+      if (key !== LOAD_TIMINGS_KEY && key !== HEALTH_SNAPSHOT_KEY) writes += 1;
     });
     duplicateDismissalsStorage.addOnValueChangedListener(() => (writes += 1));
     minBalanceAcksStorage.addOnValueChangedListener(() => (writes += 1));

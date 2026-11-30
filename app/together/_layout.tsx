@@ -13,6 +13,8 @@ export default function TogetherLayout() {
       <Stack.Screen name="budget" options={{ title: "Household Budget" }} />
       <Stack.Screen name="goal" options={{ title: "Shared Goal" }} />
       <Stack.Screen name="transactions" options={{ title: "Shared Transactions" }} />
+      <Stack.Screen name="edit" options={{ title: "Edit Expense" }} />
+      <Stack.Screen name="approvals" options={{ title: "Changes to Approve" }} />
     </Stack>
     </FeatureGate>
   );

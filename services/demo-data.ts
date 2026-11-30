@@ -10,6 +10,7 @@
  * Data is created through the same services the app uses, so every screen
  * computes it exactly like real data.
  */
+import { clearHealthSnapshot } from "@/services/reports/health-snapshot";
 import Constants from "expo-constants";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getDatabase } from "@/database";
@@ -240,5 +241,6 @@ export async function seedDemoData(): Promise<void> {
     status: "complete", computed_monthly_in_hand: 142500, computed_annual_tax: 290000, salary_credit_day: 1,
   });
 
+  clearHealthSnapshot(); // the saved Financial Health was the real data
   bumpDataVersion();
 }

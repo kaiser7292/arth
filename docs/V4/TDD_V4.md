@@ -126,14 +126,14 @@ export interface ParsedSMS {
 
 | Bank | Pattern | Signal | Inferred Mode |
 |---|---|---|---|
-| ICICI | `spent using ICICI Bank Card XX3001 ... Avl Limit` | Card + Avl Limit | Credit Card |
-| ICICI | `ICICI Bank Acc XX322 debited` | Acc + no UPI | Net Banking |
-| Axis | `A/c no. XX2836 ... UPI/P2M/` | A/c + UPI/P2M | UPI |
-| Axis | `Axis Bank Card no. XX2445 ... Avl Limit` | Card + Avl Limit | Credit Card |
-| HDFC | `HDFC Bank Card 8957 ... BLOCK CC 8957` | Card + CC | Credit Card |
-| HDFC | `HDFC Bank Card 9628 ... BLOCK CC 9628` | Card + CC | Credit Card |
-| Axis | `EMI ... Axis Bank Loan A/c XX7249` | EMI + Loan | Auto Debit |
-| ICICI | `Standing Instruction ... ICICI Bank Credit Card 3001` | SI + CC | Auto Debit |
+| ICICI | `spent using ICICI Bank Card XX8269 ... Avl Limit` | Card + Avl Limit | Credit Card |
+| ICICI | `ICICI Bank Acc XX593 debited` | Acc + no UPI | Net Banking |
+| Axis | `A/c no. XX7158 ... UPI/P2M/` | A/c + UPI/P2M | UPI |
+| Axis | `Axis Bank Card no. XX6047 ... Avl Limit` | Card + Avl Limit | Credit Card |
+| HDFC | `HDFC Bank Card 6185 ... BLOCK CC 6185` | Card + CC | Credit Card |
+| HDFC | `HDFC Bank Card 7296 ... BLOCK CC 7296` | Card + CC | Credit Card |
+| Axis | `EMI ... Axis Bank Loan A/c XX1593` | EMI + Loan | Auto Debit |
+| ICICI | `Standing Instruction ... ICICI Bank Credit Card 8269` | SI + CC | Auto Debit |
 
 ### 3.3 Transaction Time Extraction
 
@@ -339,25 +339,25 @@ Account master data management screen.
 Section: "Accounts & Payment Modes"
 
 ┌─────────────────────────────────────────┐
-│ 🏦 ICICI Bank ****3001                  │
+│ 🏦 ICICI Bank ****8269                  │
 │    Type: Credit Card                     │
 │    Label: "ICICI Amazon Pay CC"     [✏️] │
 │    Modes: [Credit Card]                  │
 │    Balance: ₹1,55,855 available          │
 ├─────────────────────────────────────────┤
-│ 🏦 Axis Bank ****2836                   │
+│ 🏦 Axis Bank ****7158                   │
 │    Type: Savings                         │
 │    Label: "Axis Primary Savings"    [✏️] │
 │    Modes: [UPI] [Debit Card] [Net Bkg]  │
 │    Balance: ₹45,230                      │
 ├─────────────────────────────────────────┤
-│ 🏦 HDFC Bank ****8957                   │
+│ 🏦 HDFC Bank ****6185                   │
 │    Type: Credit Card                     │
 │    Label: "HDFC Millennia"          [✏️] │
 │    Modes: [Credit Card]                  │
 │    Limit: ₹1,62,000                     │
 ├─────────────────────────────────────────┤
-│ 🏦 Axis Bank ****7249                   │
+│ 🏦 Axis Bank ****1593                   │
 │    Type: Loan                            │
 │    Label: "Car Loan EMI"            [✏️] │
 │    Modes: [Auto Debit]                   │

@@ -140,7 +140,7 @@ npx tsc --noEmit                # Type check
 
 ### Build (Windows — the actual machine this runs on)
 ```powershell
-# 1. Stop any running Gradle daemons
+# 1. Only after a failed build or on EBUSY: stop Gradle (a warm daemon saves 1-2 min; check it isn't another session's build)
 Get-Process -Name "java" -ErrorAction SilentlyContinue | Stop-Process -Force
 
 # 2. Prebuild (applies config plugins — do NOT use --clean unless deps changed)
@@ -400,6 +400,7 @@ Shows savings rate + saved-this-FY. Guards:
 | Plugin | File | Effect |
 |--------|------|--------|
 | `withArmOnly` | `plugins/withArmOnly.js` | arm64-v8a only for APK and AAB via `reactNativeArchitectures` → `ndk.abiFilters` (~120 MB vs ~210 MB); keeps APK named `app-arm64-v8a-release.apk` |
+| `withGradleSpeed` | `plugins/withGradleSpeed.js` | Gradle build cache on and 4 GB for the daemon, so builds reuse earlier outputs (no configuration cache: RN/Expo plugins break on it) |
 | `withAapt2Fix` | `plugins/withAapt2Fix.js` | Pins AAPT2 binary to prevent Windows AGP 8.11+ crash |
 | `withDisableBackup` | `plugins/withDisableBackup.js` | Disables Android cloud backup |
 | `withLargeHeap` | `plugins/withLargeHeap.js` | `android:largeHeap="true"` |

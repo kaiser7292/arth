@@ -659,6 +659,7 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
   households: [
     "id", "name", "my_member_id", "role", "relay_url", "key_version", "status",
     "share_household_categories", "share_other_totals", "share_all_transactions", "share_savings_rate", "share_balances",
+    "share_notes_payment", // migration 099
     "next_seq", "needs_snapshot", "last_device_id", "created_at", "joined_at", "left_at", "last_sync_at", "last_sync_error",
   ] as const,
   household_members: [

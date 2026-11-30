@@ -26,7 +26,7 @@ const ROWS: { e: any; c?: any; p?: any }[] = [
   { e: tx("4", "Uber", 312, "2026-11-16"), c: CATS.travel, p: UPI },
   { e: tx("5", "Electricity bill", 1860, "2026-11-12"), c: CATS.bills, p: UPI },
   { e: tx("6", "Amazon", 1299, "2026-11-10"), c: CATS.shop, p: CARD },
-  { e: { ...tx("3", "Salary", 92000, "2026-11-01", "credit"), credit_kind: "salary" } },
+  { e: { ...tx("3", "Salary", 142500, "2026-11-01", "credit"), credit_kind: "salary" } },
 ];
 
 export default function ShotTransactions() {
@@ -40,16 +40,16 @@ export default function ShotTransactions() {
         </View>
         <Text className="text-meta text-muted-foreground">Dec 2025 – Nov 2026</Text>
       </View>
-      <MonthDrawerHeader summary={{ month: "2026-11", spent: 41260, received: 96500, count: 142 }} open mode="all" onToggle={() => {}} />
+      <MonthDrawerHeader summary={{ month: "2026-11", spent: 64734, received: 142500, count: 142 }} open mode="all" onToggle={() => {}} />
       <DrawerBody>
         {ROWS.map((r) => (
           <ExpenseListItem key={r.e.id} expense={r.e} category={r.c} paymentMode={r.p} />
         ))}
       </DrawerBody>
       <DrawerEnd />
-      <MonthDrawerHeader summary={{ month: "2026-10", spent: 52840, received: 94200, count: 168 }} open={false} mode="all" onToggle={() => {}} />
-      <MonthDrawerHeader summary={{ month: "2026-09", spent: 48310, received: 92000, count: 151 }} open={false} mode="all" onToggle={() => {}} />
-      <MonthDrawerHeader summary={{ month: "2026-08", spent: 61900, received: 1240000, count: 173 }} open={false} mode="all" onToggle={() => {}} />
+      <MonthDrawerHeader summary={{ month: "2026-10", spent: 58930, received: 142500, count: 168 }} open={false} mode="all" onToggle={() => {}} />
+      <MonthDrawerHeader summary={{ month: "2026-09", spent: 61240, received: 142500, count: 151 }} open={false} mode="all" onToggle={() => {}} />
+      <MonthDrawerHeader summary={{ month: "2026-08", spent: 63810, received: 142500, count: 173 }} open={false} mode="all" onToggle={() => {}} />
       <View style={{ height: 8, backgroundColor: theme.background }} />
     </Frame>
   );

@@ -17,7 +17,7 @@ describe("detectFdEvent", () => {
     ["transferred to TD A/c XXXX12345", "debit", "open"],
     ["e-TDR created for Rs 10000", "debit", "open"],
     ["RD instalment of Rs 2000 debited", "debit", "open"],
-    ["on account of Closure of TD A/c XXXXX031705", "credit", "closure"],
+    ["on account of Closure of TD A/c XXXXX058317", "credit", "closure"],
     ["FD no 1234 matured and proceeds credited", "credit", "closure"],
     ["maturity proceeds of your deposit", "credit", "closure"],
     ["premature closure of deposit", "credit", "closure"],
@@ -36,7 +36,7 @@ describe("detectFdEvent", () => {
   });
 
   it("captures the deposit number", () => {
-    expect(detectFdEvent("Closure of TD A/c XXXXX031705.-SBI", "credit").fdNumber).toBe("031705");
+    expect(detectFdEvent("Closure of TD A/c XXXXX058317.-SBI", "credit").fdNumber).toBe("058317");
   });
 });
 
@@ -51,7 +51,7 @@ describe("extractCounterpartyName", () => {
   });
 
   it("returns null when there's no name", () => {
-    expect(extractCounterpartyName("on account of Closure of TD A/c XXXXX031705")).toBeNull();
+    expect(extractCounterpartyName("on account of Closure of TD A/c XXXXX058317")).toBeNull();
   });
 });
 

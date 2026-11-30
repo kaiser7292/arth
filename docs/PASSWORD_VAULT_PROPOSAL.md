@@ -281,7 +281,7 @@ app/vault/
 On copy of any sensitive field: store timestamp in MMKV. AppState `change` listener on foreground: if 30 seconds elapsed since last copy, run `Clipboard.setString('')` and show a dismissible toast: *"Clipboard cleared."*
 
 ### Subscription renewal badge
-On app launch, check `vault_entries` where `category = 'subscription'` and `renewal_date` within the next 7 days. Show a badge on the Vault tab and a card on the Home screen: *"Hotstar renews in 3 days — linked to HDFC CC ****8957."*
+On app launch, check `vault_entries` where `category = 'subscription'` and `renewal_date` within the next 7 days. Show a badge on the Vault tab and a card on the Home screen: *"Hotstar renews in 3 days — linked to HDFC CC ****6185."*
 
 ---
 

@@ -60,13 +60,13 @@ beforeEach(() => {
 
 // ─── Helper: build a minimal ParsedSMS ───
 
-const LAST4 = "3001";
+const LAST4 = "8269";
 function makeParsed(overrides: Partial<ParsedSMS> = {}): ParsedSMS {
   return {
     bank: "ICICI Bank",
     amount: 500,
     type: "debit",
-    cardLast4: "3001",
+    cardLast4: "8269",
     merchant: "SWIGGY",
     date: "2026-04-10",
     skip: false,
@@ -101,7 +101,7 @@ describe("discoverOrUpdateAccount", () => {
     expect(insert!.params).toEqual([
       "test-acct-uuid-1",
       "user-1",
-      "3001",
+      "8269",
       "ICICI Bank",
       "savings", // default type for debit SMS
     ]);
@@ -249,7 +249,7 @@ describe("linkExpenseToAccount", () => {
   it("links expense to matching account", async () => {
     mockDb.getFirstAsync.mockResolvedValueOnce({ id: "acct-1" });
 
-    const result = await linkExpenseToAccount("user-1", "exp-1", "3001", "ICICI Bank");
+    const result = await linkExpenseToAccount("user-1", "exp-1", "8269", "ICICI Bank");
 
     expect(result).toBe("acct-1");
     const update = executedRuns.find((r) => r.sql.includes("UPDATE expenses SET account_id"));
@@ -388,7 +388,7 @@ describe("createManualAccount", () => {
       userId: "user-1",
       bankName: "ICICI Bank",
       accountType: "credit_card",
-      accountIdentifier: "3001",
+      accountIdentifier: "8269",
     });
 
     const insert = executedRuns.find((r) => r.sql.includes("INSERT INTO financial_accounts"));

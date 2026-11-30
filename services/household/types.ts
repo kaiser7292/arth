@@ -13,6 +13,9 @@ export const INVITE_PAGE_URL = "https://souravbaid.com/join";
 
 export const MAX_MEMBERS = 5;
 
+/** Answered once per phone on Together: notes and payment mode are now shared (5.2.5). Until then they aren't sent. */
+export const NOTES_NOTICE_KEY = "household_notes_notice_seen";
+
 /**
  * A household's categories are Arth's default categories, so everyone's defaults map by name. The
  * ones here are also shared (and split) by default; whoever started the household can change that.
@@ -39,6 +42,8 @@ export interface Household {
   share_all_transactions: number;
   share_savings_rate: number;
   share_balances: number;
+  /** 1 = shared transactions carry their note and payment mode (migration 099, default on). */
+  share_notes_payment: number;
   next_seq: number;
   needs_snapshot: number;
   last_device_id: string | null;
@@ -90,7 +95,10 @@ export type ItemKind =
   | "budget"
   | "budget_ok"
   | "goal"
-  | "goal_progress";
+  | "goal_progress"
+  | "edit"
+  | "edit_ok"
+  | "edit_no";
 
 export interface HouseholdItem {
   household_id: string;
@@ -128,7 +136,10 @@ export type EventType =
   | "closed"
   | "settled"
   | "budget_proposed"
-  | "goal_started";
+  | "goal_started"
+  | "edited"
+  | "edit_requested"
+  | "edit_declined";
 
 /** The sharing choices, as sent to the others in `member.settings`. */
 export interface SharingChoices {
@@ -137,6 +148,8 @@ export interface SharingChoices {
   allTransactions: boolean;
   savingsRate: boolean;
   balances: boolean;
+  /** Notes and payment mode on shared transactions (missing from older phones: treat as on). */
+  notesAndPaymentMode?: boolean;
 }
 
 // ─── Ops ───

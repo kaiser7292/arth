@@ -250,7 +250,7 @@ Expense
 FinancialAccount
   - id (UUID)
   - user_id (FK)
-  - account_identifier (last 4 digits of card/account — "3001", "7249")
+  - account_identifier (last 4 digits of card/account — "8269", "1593")
   - bank_name ("ICICI Bank", "HDFC Bank", etc.)
   - account_type (enum: savings, credit_card, loan, wallet)
   - account_label (user-editable nickname, nullable)
@@ -476,8 +476,8 @@ Liability
 **Forecast Detection from SMS:**
 Not all bank SMS represent completed transactions. Some are reminders about future payments:
 - Standing instruction reminders ("Payment of INR 199.00 towards NETFLIX is due by 09/04/2026")
-- Credit card amount due notices ("Amount Due Rs.937 on HDFC Bank Credit Card 8957. Pay by 21/APR/2026")
-- EMI due reminders ("EMI of INR 22317.00 for Axis Bank Loan A/c XX7249 is due on 10-04-26")
+- Credit card amount due notices ("Amount Due Rs.937 on HDFC Bank Credit Card 6185. Pay by 21/APR/2026")
+- EMI due reminders ("EMI of INR 22317.00 for Axis Bank Loan A/c XX1593 is due on 10-04-26")
 
 These create **forecast** entries (nature: forecast) with the parsed due_date. When the corresponding actual debit SMS arrives later, the app auto-matches and converts the forecast to a realized expense.
 
@@ -493,7 +493,7 @@ The SMS parser supports 50+ regex patterns across 20+ Indian banks and payment p
 Every parsed SMS that includes a card/account identifier (last 4 digits) and bank name automatically creates or updates a `FinancialAccount` entry. This builds a registry of the user's accounts over time — purely from SMS, no manual setup needed. For credit cards, the parser also extracts credit limit and available limit from balance/limit alert SMS. For bank accounts, available balance is captured from transaction confirmation SMS.
 
 **Refund Detection:**
-Refund SMS (e.g., "Refund of Rs.500 credited to Card XX3001") creates a realized expense with negative semantic. The system searches recent expenses (30 days) for the same amount + card to link the refund to the original debit via `refund_of_expense_id`.
+Refund SMS (e.g., "Refund of Rs.500 credited to Card XX8269") creates a realized expense with negative semantic. The system searches recent expenses (30 days) for the same amount + card to link the refund to the original debit via `refund_of_expense_id`.
 
 **NACH/Auto-Pay Detection:**
 NACH debit SMS ("NACH debit of Rs.X from A/c XX1234 towards MERCHANT") creates a realized expense and updates the account's NACH mandate info. NACH bounce SMS are flagged but don't create expenses.

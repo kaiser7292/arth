@@ -8,11 +8,18 @@ import { PaidBillsNudge } from "@/components/household/PaidBillsCard";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { useTheme } from "@/hooks/use-theme";
 import { formatAmount } from "@/utils/format";
+import { formatError } from "@/utils/error-message";
 import { getStatement, type Statement } from "@/services/household/statement";
 import { ensureMemberLinks, linkMember, linkMemberToNewPerson, type LinkSuggestion } from "@/services/household/shares";
 import { syncHousehold, requestSync } from "@/services/household/sync";
 import { getBudgetState, getGoals, type BudgetState, type Goal } from "@/services/household/plans";
 import { getTheirCategories } from "@/services/household/their-categories";
+import { getChangesToMyExpenses, getEditRequests, undoHouseholdEdit, type ChangeToMyExpense } from "@/services/household/edits";
+import { setSharingChoices } from "@/services/household/household";
+import { choicesOf } from "@/services/household/store";
+import { NOTES_NOTICE_KEY } from "@/services/household/types";
+import { settingsStorage } from "@/services/storage";
+
 import { LoadingState } from "@/components/ui";
 
 const thisMonth = () => {
@@ -36,6 +43,9 @@ export default function TogetherScreen() {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [theirCount, setTheirCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
+  const [requestCount, setRequestCount] = useState(0);
+  const [changes, setChanges] = useState<ChangeToMyExpense[]>([]);
+  const [noticeSeen, setNoticeSeen] = useState(() => settingsStorage.getBoolean(NOTES_NOTICE_KEY) ?? false);
 
   const load = useCallback(async () => {
     const st = await getStatement(month);
@@ -45,6 +55,8 @@ export default function TogetherScreen() {
       setBudget(await getBudgetState(st.household, month).catch(() => null));
       setGoals(await getGoals(st.household).catch(() => []));
       setTheirCount((await getTheirCategories(st.household).catch(() => [])).filter((t) => t.needsChoice).length);
+      setRequestCount((await getEditRequests().catch(() => [])).length);
+      setChanges(await getChangesToMyExpenses(5).catch(() => []));
     }
   }, [month]);
   useDataRefresh(load);
@@ -94,6 +106,57 @@ export default function TogetherScreen() {
         refreshControl={<RefreshControl refreshing={syncing} onRefresh={syncNow} />}
       >
         <View className="px-4">
+          {!noticeSeen && !!h.share_notes_payment && (
+            <Card className="mb-3">
+              <Text className="text-body font-bold" style={{ color: theme.primary }}>Now shared: notes and payment mode</Text>
+              <Text className="text-meta text-foreground mt-1">
+                Your shared transactions now include their note and how you paid, so the household sees the whole story and the head can correct them. Turn it off if you&apos;d rather not.
+              </Text>
+              <View className="flex-row mt-3" style={{ gap: 10 }}>
+                <Button
+                  title="Keep sharing"
+                  className="flex-1"
+                  onPress={() => {
+                    settingsStorage.set(NOTES_NOTICE_KEY, true);
+                    setNoticeSeen(true);
+                  }}
+                />
+                <Button
+                  title="Turn off"
+                  variant="outline"
+                  className="flex-1"
+                  onPress={async () => {
+                    try {
+                      await setSharingChoices({ ...choicesOf(h), notesAndPaymentMode: false });
+                      settingsStorage.set(NOTES_NOTICE_KEY, true);
+                      setNoticeSeen(true);
+                      toast("Notes and payment mode won't be shared");
+                      await load();
+                    } catch (e) {
+                      toast(formatError("Sharing", e), { tone: "danger" });
+                    }
+                  }}
+                />
+              </View>
+            </Card>
+          )}
+          {requestCount > 0 && (
+            <Pressable onPress={() => router.push("/together/approvals")} accessibilityRole="button" className="mb-3">
+              <Card>
+                <Text className="text-label font-semibold uppercase tracking-wider" style={{ color: theme.warning }}>Needs you</Text>
+                <View className="flex-row items-center mt-2" style={{ gap: 12 }}>
+                  <View className="rounded-control items-center justify-center" style={{ width: 38, height: 38, backgroundColor: theme.alpha("warning", 0.1) }}>
+                    <Ionicons name="create-outline" size={18} color={theme.warning} />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-body font-semibold text-foreground">{requestCount} change{requestCount === 1 ? "" : "s"} to approve</Text>
+                    <Text className="text-meta text-muted-foreground">Suggested on shared expenses</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={theme.mutedForeground} />
+                </View>
+              </Card>
+            </Pressable>
+          )}
           {suggestions.map((sg) => (
             <Card key={sg.member.id} className="mb-3">
               <Text className="text-sm font-semibold text-foreground">Is &quot;{sg.person.name}&quot; in your Hisaab the same {sg.member.name}?</Text>
@@ -325,6 +388,37 @@ export default function TogetherScreen() {
             </Pressable>
           </Card>
 
+          {changes.length > 0 && (
+            <Card className="mb-3">
+              <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground">Changes to your expenses</Text>
+              {changes.map((ch) => (
+                <View key={ch.eventId} className="flex-row items-center mt-3" style={{ gap: 10 }}>
+                  <View className="flex-1">
+                    <Text className="text-body text-foreground">
+                      <Text className="text-body font-semibold text-foreground">{ch.byName}</Text> changed {ch.fields.toLowerCase()}
+                    </Text>
+                    <Text className="text-meta text-muted-foreground">{ch.label ?? "A shared expense"} · {ago(ch.at)}</Text>
+                  </View>
+                  {ch.undone ? (
+                    <Text className="text-meta text-muted-foreground">Undone</Text>
+                  ) : (
+                    <Button
+                      title="Undo"
+                      variant="outline"
+                      onPress={async () => {
+                        try {
+                          toast((await undoHouseholdEdit(ch.eventId)) ? "Put back as it was" : "Nothing to undo: it was already put back, or the expense is gone");
+                          await load();
+                        } catch (e) {
+                          toast(formatError("Undo", e), { tone: "danger" });
+                        }
+                      }}
+                    />
+                  )}
+                </View>
+              ))}
+            </Card>
+          )}
           <Text className="text-xs text-muted-foreground text-center mt-4">
             {h.last_sync_error
               ? h.last_sync_error === "offline"

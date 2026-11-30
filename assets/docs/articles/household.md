@@ -48,7 +48,11 @@ Nothing is shared just by joining. Under **What you share**:
 - **Savings rate** - a percentage each month, never your salary.
 - **Account balances** - only the accounts you pick.
 
-The screen shows a preview of what the others will see this month. Pending items, income, message text, notes, account numbers, the Vault, loans and investments are never shared.
+The screen shows a preview of what the others will see this month. Pending items, income, message text, account numbers, the Vault, loans and investments are never shared. Notes and payment mode go with each shared transaction while **Notes and payment mode** is on (it is by default); turn it off there.
+
+## Correcting a shared expense
+
+The head of the household (whoever started it) can correct the category, merchant, note or payment mode of anyone's shared expense: open it in Together and tap **Edit**. The change is made on that person's phone the next time it syncs, marked "Edited by", and they can undo it from Together. Anyone else taps **Suggest a change** instead; it waits for the head to approve or decline.
 
 Under **Household categories** you choose which of your own categories count as which household category. Arth matches most by name ("Grocery" → Groceries).
 

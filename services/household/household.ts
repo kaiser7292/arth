@@ -430,6 +430,8 @@ export async function setSharingChoices(choices: SharingChoices): Promise<void> 
     share_all_transactions: choices.allTransactions ? 1 : 0,
     share_savings_rate: choices.savingsRate ? 1 : 0,
     share_balances: choices.balances ? 1 : 0,
+    // Left out (an older screen): unchanged. Off: notes and payment mode stop being shared.
+    share_notes_payment: choices.notesAndPaymentMode === undefined ? h.share_notes_payment : choices.notesAndPaymentMode ? 1 : 0,
     // Re-send everything so what was turned off disappears from the others' phones too.
     needs_snapshot: JSON.stringify(before) === JSON.stringify(choices) ? h.needs_snapshot : 1,
   });

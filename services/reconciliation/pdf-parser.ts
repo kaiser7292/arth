@@ -397,16 +397,16 @@ function detectBank(text: string): string | null {
 }
 
 function detectSuffix(text: string): string | null {
-  // Standard fully-masked: XXXXXXXX7322, XXXXXXX0006 (4+ X's then 4–6 digits)
+  // Standard fully-masked: XXXXXXXX4593, XXXXXXX2604 (4+ X's then 4–6 digits)
   let m = text.match(/[Xx]{4,}(\d{4,6})\b/);
   if (m) return m[1].slice(-4);
-  // Axis-style mixed: 92201XXXXX22836 (digits, then 3+ X's, then digits)
+  // Axis-style mixed: 91234XXXXX17158 (digits, then 3+ X's, then digits)
   m = text.match(/\b\d{3,}[Xx]{3,}(\d{4,6})\b/);
   if (m) return m[1].slice(-4);
-  // Star-masked: ****7322
+  // Star-masked: ****4593
   m = text.match(/\*{4}(\d{4})/);
   if (m) return m[1];
-  // "card no. ...7322" / "account no. ...7322"
+  // "card no. ...4593" / "account no. ...4593"
   m = text.match(/(?:card|account)\s+(?:no|number)[.\s:]+[\dX\s\-*]+?(\d{4})\b/i);
   if (m) return m[1];
   return null;

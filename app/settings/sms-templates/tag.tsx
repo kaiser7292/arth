@@ -117,7 +117,7 @@ const FIELD_FORMAT_HELP: Record<TaggedField, { format: string; examples: string 
   },
   other_account: {
     format: "Last digits of the other account in a transfer",
-    examples: "xxxxxxxxxx0006   ·   **1234   ·   1234",
+    examples: "xxxxxxxxxx2604   ·   **1234   ·   1234",
   },
 };
 

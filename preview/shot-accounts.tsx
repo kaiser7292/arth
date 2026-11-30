@@ -14,8 +14,8 @@ export default function ShotAccounts() {
       type: "savings",
       icon: "business-outline",
       rows: [
-        { name: "HDFC ****4821", sub: "₹1,42,380 · 2 modes" },
-        { name: "Salary account", sub: "SBI · ₹38,210 · 1 mode" },
+        { name: "HDFC ****4821", sub: "₹1,88,480 · 2 modes" },
+        { name: "SBI ****2207", sub: "₹38,210 · 1 mode" },
         { name: "Joint account ****5512", sub: "Closed Jun 2026", closed: true },
       ],
     },
@@ -28,7 +28,7 @@ export default function ShotAccounts() {
         { name: "Axis ****6604", sub: "Nothing due" },
       ],
     },
-    { title: "Loans", type: "loan", icon: "home-outline", rows: [{ name: "Home loan", sub: "Opens loan details · ₹18.4L left" }] },
+    { title: "Loans", type: "loan", icon: "car-outline", rows: [{ name: "Car loan", sub: "₹6,13,662 left · EMI ₹13,525" }] },
     { title: "Pension", type: "pension", icon: "shield-checkmark-outline", rows: [{ name: "EPF", sub: "₹6,84,500" }] },
   ];
   const pill = (label: string, on: boolean) => (

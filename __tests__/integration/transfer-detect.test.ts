@@ -48,9 +48,9 @@ beforeEach(async () => {
   mockDb.exec(`
     INSERT OR IGNORE INTO users (id, name) VALUES ('${U}', 'Me');
     INSERT INTO financial_accounts (id, user_id, account_identifier, bank_name, account_type)
-      VALUES ('hdfc', '${U}', '0221', 'HDFC', 'savings'),
-             ('kotak', '${U}', '0006', 'Kotak', 'savings'),
-             ('card', '${U}', '322', 'HDFC', 'credit_card');
+      VALUES ('hdfc', '${U}', '0418', 'HDFC', 'savings'),
+             ('kotak', '${U}', '2604', 'Kotak', 'savings'),
+             ('card', '${U}', '593', 'HDFC', 'credit_card');
   `);
 });
 
@@ -64,8 +64,8 @@ const isTransfer = (id: string) => one(`SELECT reclassified_as_transfer f FROM e
 
 describe("digitsIn", () => {
   it("finds masked digits in the usual shapes", () => {
-    expect(digitsIn("IMPS to A/c XX0006")).toEqual(["0006"]);
-    expect(digitsIn("Credit Card Bil ****322")).toEqual(["322"]);
+    expect(digitsIn("IMPS to A/c XX2604")).toEqual(["2604"]);
+    expect(digitsIn("Credit Card Bil ****593")).toEqual(["593"]);
     expect(digitsIn("card ending 4421")).toEqual(["4421"]);
     expect(digitsIn("SWIGGY FOOD")).toEqual([]);
   });
@@ -73,7 +73,7 @@ describe("digitsIn", () => {
 
 describe("settleTransfersAfterScan", () => {
   it("makes an IMPS to one of your accounts a transfer, and folds in its credit", async () => {
-    debit("d1", "IMPS to A/c XX0006", 25000);
+    debit("d1", "IMPS to A/c XX2604", 25000);
     credit("c1", 25000, "kotak");
     expect(await settleTransfersAfterScan(U)).toBe(1);
     expect(isTransfer("d1")).toBe(true);
@@ -83,14 +83,14 @@ describe("settleTransfersAfterScan", () => {
   });
 
   it("makes a card bill payment a transfer to that card", async () => {
-    debit("d1", "Credit Card Bil ****322", 5082.06);
+    debit("d1", "Credit Card Bil ****593", 5082.06);
     await settleTransfersAfterScan(U);
     expect(isTransfer("d1")).toBe(true);
     expect(one("SELECT to_account_id t FROM account_transfers").t).toBe("card");
   });
 
   it("joins a credit that arrives after the debit became a transfer", async () => {
-    debit("d1", "IMPS to A/c XX0006", 1000);
+    debit("d1", "IMPS to A/c XX2604", 1000);
     await settleTransfersAfterScan(U);
     credit("c1", 1000, "kotak");
     expect(await attachCreditToWaitingTransfer(U, "c1")).toBe(true);
@@ -99,16 +99,16 @@ describe("settleTransfersAfterScan", () => {
 
   it("leaves plain spending, your own account's digits and ambiguous digits alone", async () => {
     debit("d1", "SWIGGY FOOD", 291);
-    debit("d2", "IMPS to A/c XX0221", 500); // the paying account itself
+    debit("d2", "IMPS to A/c XX0418", 500); // the paying account itself
     mockDb.exec(`INSERT INTO financial_accounts (id, user_id, account_identifier, bank_name, account_type)
-      VALUES ('other', '${U}', '90006', 'SBI', 'savings');`); // now two accounts end in 0006
-    debit("d3", "IMPS to A/c XX0006", 700);
+      VALUES ('other', '${U}', '92604', 'SBI', 'savings');`); // now two accounts end in 2604
+    debit("d3", "IMPS to A/c XX2604", 700);
     expect(await settleTransfersAfterScan(U)).toBe(0);
     expect([isTransfer("d1"), isTransfer("d2"), isTransfer("d3")]).toEqual([false, false, false]);
   });
 
   it("undo puts both halves back", async () => {
-    debit("d1", "IMPS to A/c XX0006", 25000);
+    debit("d1", "IMPS to A/c XX2604", 25000);
     credit("c1", 25000, "kotak");
     await settleTransfersAfterScan(U);
     const t = one("SELECT id FROM account_transfers WHERE deleted_at IS NULL").id as string;
@@ -119,8 +119,8 @@ describe("settleTransfersAfterScan", () => {
 
 describe("findTransferCandidates", () => {
   it("lists ones it can convert and ones that need the other account added, changing nothing", async () => {
-    debit("d1", "IMPS to A/c XX0006", 100000);
-    debit("d2", "IMPS to A/c XX7322", 71755); // card 322: the last 3 digits match
+    debit("d1", "IMPS to A/c XX2604", 100000);
+    debit("d2", "IMPS to A/c XX4593", 71755); // card 593: the last 3 digits match
     debit("d3", "IMPS to A/c XX5150", 2000); // no account ends 5150
     const list = await findTransferCandidates(U);
     expect(list.map((c) => [c.expenseId, c.toAccountId, c.missingDigits])).toEqual(
@@ -144,14 +144,14 @@ describe("an SMS template marked as a transfer", () => {
   const event = (id: string) => one(`SELECT money_event m FROM expenses WHERE id = '${id}'`).m;
 
   it("reads the side from the words and says it's a transfer; other types don't", () => {
-    expect(match("transfer", "Rs 500 debited a/c 0221")).toMatchObject({ type: "debit", declaredTransfer: true });
-    expect(match("transfer", "Rs 500 credited a/c 0006")).toMatchObject({ type: "credit", declaredTransfer: true });
-    expect(match("auto", "Rs 500 debited a/c 0221").declaredTransfer).toBeUndefined();
+    expect(match("transfer", "Rs 500 debited a/c 0418")).toMatchObject({ type: "debit", declaredTransfer: true });
+    expect(match("transfer", "Rs 500 credited a/c 2604")).toMatchObject({ type: "credit", declaredTransfer: true });
+    expect(match("auto", "Rs 500 debited a/c 0418").declaredTransfer).toBeUndefined();
   });
 
   it("becomes a transfer to the account the template tagged, though the message's format is unknown to Arth", async () => {
     debit("d1", "Some payee", 500);
-    const parsed = match("transfer", "Rs 500 debited a/c 0221 to a/c 0006");
+    const parsed = match("transfer", "Rs 500 debited a/c 0418 to a/c 2604");
     expect(await resolveSelfTransfer(U, "d1", "debit", parsed)).toBe("paired");
     expect(isTransfer("d1")).toBe(true);
     expect(one("SELECT to_account_id t FROM account_transfers WHERE deleted_at IS NULL").t).toBe("kotak");
@@ -160,21 +160,21 @@ describe("an SMS template marked as a transfer", () => {
   it("pairs with the other side when the message names no account", async () => {
     debit("d1", "Some payee", 500);
     credit("c1", 500, "kotak");
-    const parsed = match("transfer", "Rs 500 debited a/c 0221");
+    const parsed = match("transfer", "Rs 500 debited a/c 0418");
     expect(await resolveSelfTransfer(U, "d1", "debit", parsed)).toBe("paired");
     expect([isTransfer("d1"), isTransfer("c1")]).toEqual([true, true]);
   });
 
   it("with no other side yet, is flagged as a self-transfer rather than left as spending", async () => {
     debit("d1", "Some payee", 500);
-    const parsed = match("transfer", "Rs 500 debited a/c 0221");
+    const parsed = match("transfer", "Rs 500 debited a/c 0418");
     expect(await resolveSelfTransfer(U, "d1", "debit", parsed)).toBe("flagged");
     expect(event("d1")).toBe("self_transfer");
   });
 
   it("the same message on an ordinary template stays spending", async () => {
     debit("d1", "Some payee", 500);
-    const parsed = match("debit", "Rs 500 debited a/c 0221");
+    const parsed = match("debit", "Rs 500 debited a/c 0418");
     expect(await resolveSelfTransfer(U, "d1", "debit", parsed)).toBe("none");
     expect(event("d1")).toBeNull();
   });

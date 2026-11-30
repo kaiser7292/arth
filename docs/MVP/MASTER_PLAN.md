@@ -573,7 +573,7 @@
   - Request READ_SMS permission with contextual explanation
   - Background service to monitor incoming SMS
   - SMS reader service: fetch recent SMS from inbox
-  - **Real SMS samples available:** `__tests__/fixtures/sms-samples/real-bank-sms-samples.txt` — Contains ICICI CC, Axis UPI debit, Axis CC, HDFC CC, standing instructions, EMI reminders, and payment receipts
+  - **Real SMS samples available:** (fixture removed Dec 2026; examples now live in `__tests__/unit/sms-parser.test.ts` with made-up digits) — Contains ICICI CC, Axis UPI debit, Axis CC, HDFC CC, standing instructions, EMI reminders, and payment receipts
   - **Prereqs to read:** `docs/PRD.md` (Section 6.1: SMS Parsing), `docs/SECURITY.md` (Section 3.1, Section 5)
 
 - [x] **Task 11.1: SMS Parser Engine**

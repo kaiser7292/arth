@@ -66,6 +66,12 @@ export function StatementRowItem({
         {needsAccount && (
           <Text className="text-label mt-0.5" numberOfLines={1} style={{ color: theme.warning }}>Needs an account</Text>
         )}
+        {row.editState === "edited" && (
+          <Text className="text-label mt-0.5" numberOfLines={1} style={{ color: theme.primary }}>Edited by the head</Text>
+        )}
+        {row.editState === "waiting" && (
+          <Text className="text-label mt-0.5" numberOfLines={1} style={{ color: theme.warning }}>Change waiting for approval</Text>
+        )}
       </View>
       <View className="items-end shrink-0">
         <Text className="text-sm font-bold text-foreground">{formatAmount(row.paid)}</Text>
@@ -113,13 +119,17 @@ export function StatementRowDetail({
               <Detail label="Date" value={formatDateForDisplay(row.date)} />
               <Detail label={isSettle ? "From" : "Paid by"} value={row.member.id === myMemberId ? "You" : row.member.name} />
               {row.category && <Detail label="Category" value={row.category} />}
+              {row.paymentMode && <Detail label="Paid with" value={row.paymentMode} />}
+              {row.note && <Detail label="Note" value={row.note} />}
               <Detail label="Type" value={isSettle ? "Settle-up" : row.relation.kind === "personal" ? "Personal" : SPLIT_LABEL[row.split ?? "equal"]} />
               {row.shares.map((share) => (
                 <Detail key={share.name} label={share.name === "You" ? "You owe" : `${share.name} owes`} value={formatAmount(share.amount)} />
               ))}
-              <Text className="text-xs text-muted-foreground mt-3">
-                Only the person who added this can change it.
-              </Text>
+              {row.editState && (
+                <Text className="text-xs text-muted-foreground mt-3">
+                  {row.editState === "waiting" ? "A change to it is waiting for the head to approve." : "The head of the household has corrected it."}
+                </Text>
+              )}
               {action && <Button title={action.label} onPress={action.onPress} className="mt-3" />}
               <Pressable onPress={onClose} className="mt-3 py-2.5 rounded-lg items-center border border-border" accessibilityRole="button">
                 <Text className="text-sm font-semibold" style={{ color: theme.primary }}>Close</Text>

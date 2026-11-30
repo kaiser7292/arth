@@ -97,7 +97,7 @@ async function seedData(today: Date) {
            ('cc1', '${U}', '0003', 'Sample Bank', 'credit_card', 0, '2023-01-01 00:00:00'),
            ('cc2', '${U}', '0004', 'Other Bank', 'credit_card', 0, '2023-01-01 00:00:00'),
            ('w1', '${U}', '0005', 'Wallet', 'wallet', 0, '2023-01-01 00:00:00'),
-           ('sav3', '${U}', '0006', 'Third Bank', 'savings', 0, '2023-01-01 00:00:00');
+           ('sav3', '${U}', '2604', 'Third Bank', 'savings', 0, '2023-01-01 00:00:00');
   `);
   const accts = ["sav1", "sav2", "cc1", "cc2", "w1", "sav3"];
   const merchants = Array.from({ length: 300 }, (_, i) => `MERCHANT ${i}`);

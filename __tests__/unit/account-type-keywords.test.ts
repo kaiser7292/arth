@@ -9,7 +9,7 @@ import { inferAccountTypeFromKeywords } from "../../services/financial-account";
 describe("inferAccountTypeFromKeywords", () => {
   // ─── Credit Card ───
   it("detects credit card from 'Credit Card'", () => {
-    expect(inferAccountTypeFromKeywords("Your HDFC Credit Card ending 3001 has been charged Rs.500")).toBe("credit_card");
+    expect(inferAccountTypeFromKeywords("Your HDFC Credit Card ending 8269 has been charged Rs.500")).toBe("credit_card");
   });
 
   it("detects credit card from 'CC No'", () => {
@@ -91,7 +91,7 @@ describe("inferAccountTypeFromKeywords", () => {
   });
 
   it("is case-insensitive", () => {
-    expect(inferAccountTypeFromKeywords("your hdfc credit card ending 3001")).toBe("credit_card");
+    expect(inferAccountTypeFromKeywords("your hdfc credit card ending 8269")).toBe("credit_card");
     expect(inferAccountTypeFromKeywords("LOAN A/C 12345")).toBe("loan");
   });
 });
@@ -122,6 +122,6 @@ describe("inferAccountTypeFromKeywords - what the account digits are attached to
     expect(inferAccountTypeFromKeywords(axis, "0799")).toBe("loan");
     expect(inferAccountTypeFromKeywords("EMI of Rs 12,000 debited for Loan Account XX5512", "5512")).toBe("loan");
     // The savings account the EMI came from is still savings.
-    expect(inferAccountTypeFromKeywords("Rs 12,000 debited from A/c XX0221 for Loan Account XX5512", "0221")).toBe("savings");
+    expect(inferAccountTypeFromKeywords("Rs 12,000 debited from A/c XX0418 for Loan Account XX5512", "0418")).toBe("savings");
   });
 });
