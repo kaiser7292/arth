@@ -125,13 +125,11 @@ export function StatementRowDetail({
               {row.shares.map((share) => (
                 <Detail key={share.name} label={share.name === "You" ? "You owe" : `${share.name} owes`} value={formatAmount(share.amount)} />
               ))}
-              <Text className="text-xs text-muted-foreground mt-3">
-                {row.editState === "waiting"
-                  ? "A change to it is waiting for the head to approve."
-                  : row.editState === "edited"
-                    ? "The head of the household has corrected it."
-                    : "Changes to it go through the head of the household."}
-              </Text>
+              {row.editState && (
+                <Text className="text-xs text-muted-foreground mt-3">
+                  {row.editState === "waiting" ? "A change to it is waiting for the head to approve." : "The head of the household has corrected it."}
+                </Text>
+              )}
               {action && <Button title={action.label} onPress={action.onPress} className="mt-3" />}
               <Pressable onPress={onClose} className="mt-3 py-2.5 rounded-lg items-center border border-border" accessibilityRole="button">
                 <Text className="text-sm font-semibold" style={{ color: theme.primary }}>Close</Text>

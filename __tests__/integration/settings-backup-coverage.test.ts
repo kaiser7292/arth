@@ -37,6 +37,7 @@ const DYNAMIC: Record<string, string[]> = {
   "services/portfolio-rows.ts|SORT_PREF(broker)": ["portfolio_sort:kite"],
   "services/salary-periods.ts|dismissKey(month)": ["salary_check_dismissed__2026-10"],
   "components/ui/CollapsibleSection.tsx|fullKey": ["collapsible_x"],
+  "app/together/index.tsx|NOTES_NOTICE_KEY": ["household_notes_notice_seen"], // shared with the publisher, in services/household/types.ts
 };
 
 function sourceFiles(): string[] {

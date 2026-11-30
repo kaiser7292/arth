@@ -8,6 +8,7 @@ import { PaidBillsNudge } from "@/components/household/PaidBillsCard";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { useTheme } from "@/hooks/use-theme";
 import { formatAmount } from "@/utils/format";
+import { formatError } from "@/utils/error-message";
 import { getStatement, type Statement } from "@/services/household/statement";
 import { ensureMemberLinks, linkMember, linkMemberToNewPerson, type LinkSuggestion } from "@/services/household/shares";
 import { syncHousehold, requestSync } from "@/services/household/sync";
@@ -16,10 +17,9 @@ import { getTheirCategories } from "@/services/household/their-categories";
 import { getChangesToMyExpenses, getEditRequests, undoHouseholdEdit, type ChangeToMyExpense } from "@/services/household/edits";
 import { setSharingChoices } from "@/services/household/household";
 import { choicesOf } from "@/services/household/store";
+import { NOTES_NOTICE_KEY } from "@/services/household/types";
 import { settingsStorage } from "@/services/storage";
 
-/** Answered once per phone: notes and payment mode are now shared (5.2.5). */
-const NOTES_NOTICE_KEY = "household_notes_notice_seen";
 import { LoadingState } from "@/components/ui";
 
 const thisMonth = () => {
@@ -126,11 +126,15 @@ export default function TogetherScreen() {
                   variant="outline"
                   className="flex-1"
                   onPress={async () => {
-                    settingsStorage.set(NOTES_NOTICE_KEY, true);
-                    setNoticeSeen(true);
-                    await setSharingChoices({ ...choicesOf(h), notesAndPaymentMode: false });
-                    toast("Notes and payment mode won't be shared");
-                    await load();
+                    try {
+                      await setSharingChoices({ ...choicesOf(h), notesAndPaymentMode: false });
+                      settingsStorage.set(NOTES_NOTICE_KEY, true);
+                      setNoticeSeen(true);
+                      toast("Notes and payment mode won't be shared");
+                      await load();
+                    } catch (e) {
+                      toast(formatError("Sharing", e), { tone: "danger" });
+                    }
                   }}
                 />
               </View>
@@ -402,9 +406,12 @@ export default function TogetherScreen() {
                       title="Undo"
                       variant="outline"
                       onPress={async () => {
-                        await undoHouseholdEdit(ch.eventId);
-                        toast("Put back as it was");
-                        await load();
+                        try {
+                          toast((await undoHouseholdEdit(ch.eventId)) ? "Put back as it was" : "Nothing to undo: it was already put back, or the expense is gone");
+                          await load();
+                        } catch (e) {
+                          toast(formatError("Undo", e), { tone: "danger" });
+                        }
                       }}
                     />
                   )}

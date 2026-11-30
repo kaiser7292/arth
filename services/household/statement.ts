@@ -1,3 +1,4 @@
+import { getDatabase } from "@/database";
 import { statementShares } from "@/utils/statement-view";
 import { getBalances, type Balance } from "./settle";
 import { getActiveHousehold, getItems, getMembers } from "./store";
@@ -66,6 +67,13 @@ export async function getStatement(month: string): Promise<Statement | null> {
   const answered = new Set(all.filter((i) => head && i.member_id === head.id && (i.kind === "edit_ok" || i.kind === "edit_no")).map((i) => extraOf(i).request).filter(Boolean));
   const edited = new Set(all.filter((i) => head && i.kind === "edit_ok" && i.member_id === head.id).map((i) => extraOf(i).itemId));
   const waiting = new Set(all.filter((i) => i.kind === "edit" && !answered.has(i.id)).map((i) => extraOf(i).itemId));
+  // On my own expenses, what this phone applied and I haven't undone (an Undo leaves the head's item in place).
+  const myEdited = new Set(
+    (await getDatabase().getAllAsync<{ payload_json: string | null }>("SELECT payload_json FROM household_events WHERE household_id = ? AND type = 'edited';", h.id))
+      .map((r) => { try { return JSON.parse(r.payload_json ?? "{}") as { expenseId?: string; undone?: boolean; failed?: boolean }; } catch { return {}; } })
+      .filter((p) => p.expenseId && !p.undone && !p.failed)
+      .map((p) => p.expenseId as string),
+  );
 
   const rows: StatementRow[] = [];
   const paidBy = new Map<string, number>();
@@ -115,7 +123,7 @@ export async function getStatement(month: string): Promise<Statement | null> {
         owner: member,
         note: typeof x.note === "string" ? x.note : null,
         paymentMode: typeof x.paymentMode === "string" ? x.paymentMode : null,
-        editState: waiting.has(i.id) ? "waiting" : edited.has(i.id) ? "edited" : null,
+        editState: waiting.has(i.id) ? "waiting" : (i.member_id === me ? !!i.local_ref && myEdited.has(i.local_ref) : edited.has(i.id)) ? "edited" : null,
       });
     } else if (i.kind === "settle") {
       const payer = byId.get(x.payer ?? "");

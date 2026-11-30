@@ -1,3 +1,5 @@
+import { settingsStorage } from "@/services/storage";
+import { NOTES_NOTICE_KEY } from "./types";
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { effectiveAmountSql } from "@/services/expense-effective-amount";
@@ -121,7 +123,11 @@ export async function desiredItems(h: Household, userId: string = DEFAULT_USER_I
       const look = r.category_icon && r.category_color ? { icon: r.category_icon, color: r.category_color } : {};
       // The note and payment mode, unless the member turned that off (What to share): the household
       // sees them, and the head can correct them (services/household/edits.ts).
-      const notes = choices.notesAndPaymentMode !== false
+      // Only once the member has seen the notice on Together (Keep sharing / Turn off), so nothing
+      // new leaves the phone before they know. A split bill's description went before 5.2.5 too; it
+      // stops only when they turn the switch off.
+      const notesOff = choices.notesAndPaymentMode === false;
+      const notes = !notesOff && settingsStorage.getBoolean(NOTES_NOTICE_KEY) === true
         ? { note: r.description?.trim() || null, paymentMode: r.payment_mode_name ?? null, ownCategory: r.category_name ?? null }
         : {};
       const id = txId(r.id);
@@ -143,7 +149,7 @@ export async function desiredItems(h: Household, userId: string = DEFAULT_USER_I
               owes: info.owes,
               // Set when another member paid it (my split says so): the bill is theirs, I owe them.
               ...(info.paidBy ? { paidBy: info.paidBy } : {}),
-              description: r.description?.trim() || null,
+              description: notesOff ? null : r.description?.trim() || null,
               time: r.transaction_time ?? null,
               // Their own category too, in case the household one doesn't match anything on the other phone.
               ownCategory: r.category_name ?? null,

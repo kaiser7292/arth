@@ -86,7 +86,8 @@ describe("the head's changes on the owner's phone", () => {
     expect((mockDb.prepare("SELECT COUNT(*) AS n FROM merchant_aliases").get() as { n: number }).n).toBe(0);
 
     const ev = mockDb.prepare("SELECT id FROM household_events WHERE type = 'edited'").get() as { id: string };
-    await undoHouseholdEdit(ev.id);
+    expect(await undoHouseholdEdit(ev.id)).toBe(true);
+    expect(await undoHouseholdEdit(ev.id)).toBe(false); // nothing left to undo
     expect(expense()).toEqual({ category_id: "c-shop", merchant_name: "FRESH MART", description: null, payment_mode_id: "pm-upi" });
   });
 

@@ -13,6 +13,9 @@ export const INVITE_PAGE_URL = "https://souravbaid.com/join";
 
 export const MAX_MEMBERS = 5;
 
+/** Answered once per phone on Together: notes and payment mode are now shared (5.2.5). Until then they aren't sent. */
+export const NOTES_NOTICE_KEY = "household_notes_notice_seen";
+
 /**
  * A household's categories are Arth's default categories, so everyone's defaults map by name. The
  * ones here are also shared (and split) by default; whoever started the household can change that.

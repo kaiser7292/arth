@@ -290,23 +290,25 @@ async function applyIncomingEditsNow(): Promise<number> {
 }
 
 /** Put an expense back the way it was before the head's change (from the activity list). */
-export async function undoHouseholdEdit(eventId: string): Promise<void> {
+/** True when it was put back; false when there was nothing to undo (already undone, or the expense is gone). */
+export async function undoHouseholdEdit(eventId: string): Promise<boolean> {
   const h = await getActiveHousehold();
-  if (!h) return;
+  if (!h) return false;
   const db = getDatabase();
   const ev = await db.getFirstAsync<{ payload_json: string | null }>("SELECT payload_json FROM household_events WHERE id = ? AND type = 'edited';", eventId);
-  if (!ev?.payload_json) return;
+  if (!ev?.payload_json) return false;
   const p = JSON.parse(ev.payload_json) as EditedEvent;
-  if (p.undone || p.failed || Object.keys(p.before ?? {}).length === 0) return;
+  if (p.undone || p.failed || Object.keys(p.before ?? {}).length === 0) return false;
   const now = await db.getFirstAsync<ExpenseFields>(
     "SELECT category_id, merchant_name, description, payment_mode_id FROM expenses WHERE id = ? AND deleted_at IS NULL;",
     p.expenseId,
   );
-  if (!now) return;
+  if (!now) return false;
   await writeFields(p.expenseId, now, p.before);
   await db.runAsync("UPDATE household_events SET payload_json = ? WHERE id = ?;", JSON.stringify({ ...p, undone: true }), eventId);
   bumpDataVersion();
   requestSync(2000);
+  return true;
 }
 
 export interface EditForm {
@@ -320,6 +322,8 @@ export interface EditForm {
   categories: string[];
   /** The owner's payment modes, as seen on what they share. */
   paymentModes: string[];
+  /** The owner shares notes and payment mode. When they don't, the page hides those, so a change can't overwrite a note nobody can see. */
+  notesShared: boolean;
 }
 
 /** What the edit page shows for one shared transaction. Null when it isn't (or is no longer) shared. */
@@ -349,6 +353,7 @@ export async function getEditForm(itemId: string): Promise<EditForm | null> {
     },
     categories: uniq([...hcats.map((c) => c.name), ...theirs.map((t) => t.ownCategory)]),
     paymentModes: uniq(theirs.map((t) => t.paymentMode)),
+    notesShared: "note" in x,
   };
 }
 
@@ -383,7 +388,7 @@ export async function getChangesToMyExpenses(limit = 10): Promise<ChangeToMyExpe
     .slice(0, limit)
     .map(({ r, p }) => ({
       eventId: r.id,
-      byName: members.find((m) => m.id === r.member_id)?.name ?? "The head",
+      byName: r.member_id === h.my_member_id ? "You" : members.find((m) => m.id === r.member_id)?.name ?? "The head",
       label: p.label,
       fields: (Object.keys(p.after) as (keyof ExpenseFields)[]).map((k) => FIELD_WORDS[k]).join(", "),
       at: r.at,

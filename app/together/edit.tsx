@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Button, Chip, ChipWrap, Input, LoadingState, ScreenContainer, Text, useToast } from "@/components/ui";
@@ -23,11 +23,14 @@ export default function EditSharedExpenseScreen() {
   const [note, setNote] = useState("");
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Fill the fields once: a sync while the page is open reloads the form, and must not wipe what's typed.
+  const filled = useRef(false);
 
   const load = useCallback(async () => {
     const f = await getEditForm(String(itemId ?? ""));
     setForm(f);
-    if (f) {
+    if (f && !filled.current) {
+      filled.current = true;
       setCategory(f.current.category);
       setMerchant(f.current.merchant ?? "");
       setNote(f.current.note ?? "");
@@ -98,9 +101,9 @@ export default function EditSharedExpenseScreen() {
         </View>
 
         <Input label="Merchant" value={merchant} onChangeText={setMerchant} formula={false} maxLength={80} />
-        <Input label="Note" value={note} onChangeText={setNote} formula={false} maxLength={300} placeholder="What it was for" />
+        {form.notesShared && <Input label="Note" value={note} onChangeText={setNote} formula={false} maxLength={300} placeholder="What it was for" />}
 
-        {form.paymentModes.length > 0 && (
+        {form.notesShared && form.paymentModes.length > 0 && (
           <View style={{ gap: 8 }}>
             <Text className="text-heading font-bold text-foreground">Paid with</Text>
             <ChipWrap>
@@ -115,7 +118,7 @@ export default function EditSharedExpenseScreen() {
         {form.isHead && form.ownerName !== "You" && (
           <View className="rounded-control p-3" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>
             <Text className="text-meta" style={{ color: theme.primary }}>
-              Saves on {form.ownerName}&apos;s phone the next time it syncs. They see &quot;Edited by you&quot; on it and can undo.
+              Saves on {form.ownerName}&apos;s phone the next time it syncs. They see that you changed it, and can undo it.
             </Text>
           </View>
         )}
