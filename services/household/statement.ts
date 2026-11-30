@@ -70,8 +70,8 @@ export async function getStatement(month: string): Promise<Statement | null> {
   // On my own expenses, what this phone applied and I haven't undone (an Undo leaves the head's item in place).
   const myEdited = new Set(
     (await getDatabase().getAllAsync<{ payload_json: string | null }>("SELECT payload_json FROM household_events WHERE household_id = ? AND type = 'edited';", h.id))
-      .map((r) => { try { return JSON.parse(r.payload_json ?? "{}") as { expenseId?: string; undone?: boolean; failed?: boolean }; } catch { return {}; } })
-      .filter((p) => p.expenseId && !p.undone && !p.failed)
+      .map((r) => { try { return JSON.parse(r.payload_json ?? "{}") as { expenseId?: string; undone?: boolean; failed?: boolean; after?: object }; } catch { return {}; } })
+      .filter((p) => p.expenseId && !p.undone && !p.failed && Object.keys(p.after ?? {}).length > 0)
       .map((p) => p.expenseId as string),
   );
 

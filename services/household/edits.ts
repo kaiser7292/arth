@@ -1,6 +1,7 @@
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getDatabase } from "@/database";
 import { getCategories } from "@/services/category";
+import { FOLLOW_CATEGORY_SQL } from "@/services/expense-defaults";
 import { recordEdits } from "@/services/expense-edit-history";
 import { getPaymentModes } from "@/services/payment-mode";
 import { bumpDataVersion } from "@/services/settings";
@@ -122,6 +123,7 @@ export async function getEditRequests(): Promise<EditRequest[]> {
   const h = await getActiveHousehold();
   if (!h || !isHead(h)) return [];
   const [items, members] = await Promise.all([getItems(h.id), getMembers(h.id)]);
+  const txs = new Map(items.filter((i) => i.kind === "tx").map((i) => [i.id, i]));
   const answered = new Set(
     items
       .filter((i) => i.member_id === h.my_member_id && (i.kind === "edit_ok" || i.kind === "edit_no"))
@@ -140,12 +142,14 @@ export async function getEditRequests(): Promise<EditRequest[]> {
         target: String(x.target ?? ""),
         targetName: name(String(x.target ?? "")),
         itemId: String(x.itemId ?? ""),
-        label: typeof x.label === "string" ? x.label : null,
+        label: labelOf(txs.get(String(x.itemId ?? ""))),
         changes: cleanChanges(x.changes),
         at: i.updated_at,
+        exists: txs.get(String(x.itemId ?? ""))?.member_id === x.target,
       };
     })
-    .filter((r) => r.target && r.itemId && Object.keys(r.changes).length > 0)
+    .filter((r) => r.exists && r.target && r.itemId && Object.keys(r.changes).length > 0)
+    .map(({ exists: _, ...r }) => r)
     .sort((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -204,9 +208,12 @@ async function writeFields(expenseId: string, before: ExpenseFields, patch: Part
   const keys = Object.keys(patch) as (keyof ExpenseFields)[];
   if (keys.length === 0) return;
   const db = getDatabase();
+  // A new category also brings its needs/wants setting, as in updateExpense (FOLLOW_CATEGORY_SQL).
+  const follow = patch.category_id ? `, ${FOLLOW_CATEGORY_SQL}` : "";
   await db.runAsync(
-    `UPDATE expenses SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = datetime('now') WHERE id = ?;`,
+    `UPDATE expenses SET ${keys.map((k) => `${k} = ?`).join(", ")}${follow}, updated_at = datetime('now') WHERE id = ?;`,
     ...keys.map((k) => patch[k] ?? null),
+    ...(patch.category_id ? [patch.category_id] : []),
     expenseId,
   );
   await recordEdits(expenseId, Object.fromEntries(keys.map((k) => [k, { old: before[k] ?? null, new: patch[k] ?? null }])));
@@ -304,7 +311,10 @@ export async function undoHouseholdEdit(eventId: string): Promise<boolean> {
     p.expenseId,
   );
   if (!now) return false;
-  await writeFields(p.expenseId, now, p.before);
+  // Only fields still as this change left them: a later change to the same field stays.
+  const back: Partial<ExpenseFields> = {};
+  for (const k of Object.keys(p.before) as (keyof ExpenseFields)[]) if ((now[k] ?? null) === (p.after?.[k] ?? null)) back[k] = p.before[k];
+  await writeFields(p.expenseId, now, back);
   await db.runAsync("UPDATE household_events SET payload_json = ? WHERE id = ?;", JSON.stringify({ ...p, undone: true }), eventId);
   bumpDataVersion();
   requestSync(2000);
@@ -326,6 +336,13 @@ export interface EditForm {
   notesShared: boolean;
 }
 
+/** "Swiggy · ₹450 · 2026-11-20", from the shared item itself (never from what a request says). */
+function labelOf(item: HouseholdItem | undefined): string | null {
+  if (!item) return null;
+  const amount = item.paid != null ? `₹${Math.round(item.paid).toLocaleString("en-IN")}` : "";
+  return [item.merchant ?? item.category_name ?? "Shared", amount, item.date?.slice(0, 10)].filter(Boolean).join(" · ");
+}
+
 /** What the edit page shows for one shared transaction. Null when it isn't (or is no longer) shared. */
 export async function getEditForm(itemId: string): Promise<EditForm | null> {
   const h = await getActiveHousehold();
@@ -338,13 +355,12 @@ export async function getEditForm(itemId: string): Promise<EditForm | null> {
   const x = extraOf<{ note?: unknown; paymentMode?: unknown; ownCategory?: unknown }>(item);
   const theirs = items.filter((i) => i.member_id === item.member_id && i.kind === "tx").map((i) => extraOf<{ ownCategory?: unknown; paymentMode?: unknown }>(i));
   const uniq = (xs: unknown[]) => [...new Set(xs.filter((v): v is string => typeof v === "string" && v.trim() !== ""))];
-  const amount = item.paid != null ? `₹${Math.round(item.paid).toLocaleString("en-IN")}` : "";
   return {
     isHead: isHead(h),
     headName: head ? (head.id === h.my_member_id ? "You" : head.name) : "the head",
     ownerId: item.member_id,
     ownerName: owner ? (owner.id === h.my_member_id ? "You" : owner.name) : "Someone",
-    label: [item.merchant ?? item.category_name ?? "Shared", amount, item.date?.slice(0, 10)].filter(Boolean).join(" · "),
+    label: labelOf(item) ?? "Shared",
     current: {
       category: item.category_name,
       merchant: item.merchant,

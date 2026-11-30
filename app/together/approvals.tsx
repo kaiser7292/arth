@@ -25,10 +25,15 @@ export default function EditApprovalsScreen() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const h = await getActiveHousehold();
-    setMembers(h ? await getMembers(h.id) : []);
-    setRequests(await getEditRequests());
-  }, []);
+    try {
+      const h = await getActiveHousehold();
+      setMembers(h ? await getMembers(h.id) : []);
+      setRequests(await getEditRequests());
+    } catch (e) {
+      setRequests([]); // never an endless spinner
+      toast(formatError("Changes", e), { tone: "danger" });
+    }
+  }, [toast]);
   useDataRefresh(load);
 
   const answer = async (r: EditRequest, approve: boolean) => {

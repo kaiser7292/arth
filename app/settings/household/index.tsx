@@ -197,7 +197,8 @@ export default function HouseholdScreen() {
   const isCreator = h.role === "creator";
   const nameOf = (id: string | null) => (id === h.my_member_id ? "You" : (everMembers.find((m) => m.id === id)?.name ?? "Someone"));
   // Moments only: who joined, left, settled up. Spending lives in Together; sync is never news.
-  const moments = events.filter((e) => e.type !== "shared" && e.type !== "rekeyed");
+  // Changes to expenses are shown (with Undo) on Together.
+  const moments = events.filter((e) => e.type !== "shared" && e.type !== "rekeyed" && e.type !== "edited" && e.type !== "edit_requested" && e.type !== "edit_declined");
 
   return (
     <ScreenContainer padTop={false}>

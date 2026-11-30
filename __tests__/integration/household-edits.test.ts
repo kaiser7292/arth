@@ -91,6 +91,23 @@ describe("the head's changes on the owner's phone", () => {
     expect(expense()).toEqual({ category_id: "c-shop", merchant_name: "FRESH MART", description: null, payment_mode_id: "pm-upi" });
   });
 
+  it("a new category brings its needs/wants setting, as on the Edit form", async () => {
+    mockDb.exec("UPDATE categories SET is_unavoidable = 0 WHERE id = 'c-shop'; UPDATE categories SET is_unavoidable = 1 WHERE id = 'c-groc'; UPDATE expenses SET is_right_spend = 0 WHERE id = 'e1'");
+    editItem(HEAD, { category: "Groceries" }, 1);
+    await applyIncomingEdits();
+    expect((mockDb.prepare("SELECT is_right_spend FROM expenses WHERE id = 'e1'").get() as { is_right_spend: number }).is_right_spend).toBe(1);
+  });
+
+  it("undoing an older change leaves a later change to the same field", async () => {
+    editItem(HEAD, { note: "A" }, 1);
+    await applyIncomingEdits();
+    editItem(HEAD, { note: "B" }, 2);
+    await applyIncomingEdits();
+    const first = (mockDb.prepare("SELECT id, payload_json FROM household_events WHERE type = 'edited'").all() as { id: string; payload_json: string }[]).find((e) => JSON.parse(e.payload_json).after.description === "A")!;
+    await undoHouseholdEdit(first.id);
+    expect(expense().description).toBe("B");
+  });
+
   it("ignores a change written by anyone but the head", async () => {
     editItem(OTHER, { merchant: "Hacked" }, 1);
     expect(await applyIncomingEdits()).toBe(0);

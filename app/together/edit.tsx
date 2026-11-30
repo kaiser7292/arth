@@ -27,7 +27,12 @@ export default function EditSharedExpenseScreen() {
   const filled = useRef(false);
 
   const load = useCallback(async () => {
-    const f = await getEditForm(String(itemId ?? ""));
+    let f: EditForm | null;
+    try {
+      f = await getEditForm(String(itemId ?? ""));
+    } catch {
+      f = null; // shown as "can't be changed from here", never an endless spinner
+    }
     setForm(f);
     if (f && !filled.current) {
       filled.current = true;
@@ -68,7 +73,7 @@ export default function EditSharedExpenseScreen() {
     setSaving(true);
     try {
       const r = await editHouseholdExpense(form.ownerId, String(itemId), changes, form.label);
-      toast(r === "applied" ? (form.ownerName === "You" ? "Saved" : `Saved. It changes on ${form.ownerName}'s phone at its next sync.`) : `Sent to ${form.headName} to approve`);
+      toast(r === "applied" ? (form.ownerName === "You" ? "Saved" : `Saved. It changes on ${form.ownerName}'s phone when Arth there next syncs (5.2.5 or later).`) : `Sent to ${form.headName} to approve`);
       router.back();
     } catch (e) {
       toast(formatError("Change", e), { tone: "danger" });
