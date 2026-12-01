@@ -101,7 +101,7 @@
 
 **What it does:** Reads bank/wallet SMS from your phone, recognizes the transaction (14+ private banks, 11 PSU banks, EPFO, wallets, plus any custom templates you've taught it), and creates a pending expense/credit for you to approve. You can also teach it new SMS formats it doesn't recognize yet ("Smart SMS Templates").
 
-**Where:** `app/expense/review-queue.tsx` (approve/reject), `app/settings/sms-templates/` (teach new formats), `app/settings/sms-scan-runs.tsx` (diagnostic log of every SMS the last scan processed, including ones it skipped/ignored)
+**Where:** `app/expense/review-queue.tsx` (approve/reject), `app/settings/sms-templates/` (teach new formats), `app/settings/sms-scan-runs.tsx` (diagnostic log of every SMS the last scan processed, including ones it skipped/ignored; each message says what read it and can be corrected into Catch Up or handed to the on-device AI, via `services/sms/correct-reading.ts`)
 
 **Full detail file:** [`.context/features/sms-pipeline.md`](features/sms-pipeline.md)
 

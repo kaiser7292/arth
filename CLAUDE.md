@@ -431,6 +431,7 @@ All registered in `app.json` under `expo.plugins`. Applied automatically on ever
 | Pension balance reads zero when user hasn't seeded | `getMonthBalanceSummary` returns null for unseeded accounts | Use `computeUnseededBalance` (chains from earliest activity, opening=0). Don't try to seed via `addCredit` — the recursive seeding caused UNIQUE constraint errors. |
 | Manual credit added from FAB invisible in viewed month | FAB was defaulting date to today; user viewing a past month | `account-ledger.tsx` FAB onPress: `today >= startDate && today <= endDate ? today : startDate` |
 | SMS Scan Runs UI shows "no scan history" | Error path didn't call `saveScanRun` before returning | `services/sms/sms-orchestrator.ts` — every exit path (read error, no SMS, catch block) must log a run |
+| A real debit/credit SMS shows in Scan history as `balance_inquiry` and never reaches Catch Up or the AI | A template tagged `balance_inquiry` returned a reading; `sms-to-expense` ignores that type silently. Fixed in 5.2.8: `matchTemplateRow` never returns `balance_inquiry` rows (they're helper patterns, e.g. the built-in `generic_amount_extractor`) | `services/public-data/sms-template-matcher.ts` `matchTemplateRow`; `assets/data/sms-templates.json` `__generic__` rows |
 | "balance updated but no transaction row" right after adding a credit/transfer | Date mismatch (FAB) OR the data-load callback threw between `setOpening` and `setEntries` | Same playbook as the empty-list bug above |
 
 ---
