@@ -11,6 +11,7 @@ import {
   countOlderUnread,
   countQueued,
   getAiQueueState,
+  OLDER_DAYS,
   queueOlderUnread,
   runAiQueue,
   stopAiQueue,
@@ -18,9 +19,6 @@ import {
 } from "@/services/ai/reading-queue";
 import { logger } from "@/utils/logger";
 import { AiJobsSettings } from "@/components/ai/AiJobsSettings";
-
-/** How far back "Read older messages too" looks. */
-const OLDER_DAYS = 90;
 
 const IOS = Platform.OS === "ios";
 const STATUS: Record<NanoStatus, { label: string; note: string; tone: "success" | "warning" | "mutedForeground" }> = {
@@ -120,6 +118,8 @@ export default function OnDeviceAiScreen() {
     if (r.unavailable && r.unavailable !== "available") setMessage(STATUS[r.unavailable].note);
     else if (r.gaveUp) setMessage("On-device AI stopped answering. The rest wait for next time.");
     else if (r.done > 0) setMessage(`Read ${r.done}. ${r.added > 0 ? `${r.added} added to Catch Up for you to check.` : "Nothing new to add."}`);
+    // The run may have started the model's download: show its status, not the old one.
+    await load();
   };
 
   const readOlder = async () => {

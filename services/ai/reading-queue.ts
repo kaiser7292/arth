@@ -17,12 +17,13 @@
  */
 
 import { timeJob } from "@/services/load-timings";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { bumpDataVersion, getOnboardingCompletedVersion } from "@/services/settings";
 import { saveScanRun, type ScanDetail } from "@/services/sms/sms-scan-logging";
 import { markSmsIgnored } from "@/services/sms/sms-parser";
+import { settingsStorage } from "@/services/storage";
 import { formatLocalDate } from "@/utils/fiscal-year";
 import { logger } from "@/utils/logger";
 import { isAiReadingOn } from "./ai-reading";
@@ -30,7 +31,7 @@ import { runAiJobs } from "./job-runner";
 import { addAiReadToCatchUp } from "./add-ai-read";
 import { readRowToDetail, type RunRow } from "./ai-read-row";
 import { loadMoneyMap, type MoneyMap } from "./money-map";
-import { getNanoStatus, NanoUnavailableError, type NanoStatus } from "./nano";
+import { downloadNano, getNanoStatus, NanoUnavailableError, type NanoStatus } from "./nano";
 import { readSmsWithNano, type AiReadSms, type ReadSmsOutcome } from "./tasks/read-sms";
 
 /**
@@ -89,6 +90,13 @@ const EMPTY: AiQueueState = { running: false, paused: false, total: 0, done: 0, 
 const GIVE_UP_AFTER = 3;
 /** Background top-up runs (after a scan, on app open) read this many at most. */
 export const BACKGROUND_LIMIT = 40;
+/** How far back older unread messages are given to the AI (once by itself, or from Settings). */
+export const OLDER_DAYS = 90;
+
+/** Set once the messages left Unrecognised before the AI could read them have been queued. */
+const OLDER_QUEUED_KEY = "ai_older_queued";
+/** "<status>|<date>": the last day a run that couldn't read was put in Scan history ("unavailable" alone: noted once, ever). */
+const UNAVAILABLE_LOGGED_KEY = "ai_unavailable_logged";
 
 const WHERE_QUEUED = `user_id = ? AND ai_status IN ('queued', 'retry') AND expense_id IS NULL AND status = 'failed'`;
 
@@ -211,8 +219,19 @@ async function work(opts: AiQueueRunOptions): Promise<AiQueueState> {
 
   const status = await getNanoStatus();
   if (status !== "available") {
+    await whenUnavailable(status);
     set({ running: false, unavailable: status });
     return state;
+  }
+  // Messages a scan saw before the AI could read them (an earlier version, the model not yet
+  // downloaded) are never queued by later scans, which skip messages they've seen: queue them once.
+  if (!settingsStorage.getBoolean(OLDER_QUEUED_KEY)) {
+    try {
+      await queueOlderUnread(Date.now() - OLDER_DAYS * 86400000);
+      settingsStorage.set(OLDER_QUEUED_KEY, true);
+    } catch (e) {
+      logger.warn("AI queue: queueing older messages failed (non-fatal)", e);
+    }
   }
   // Messages first; with none waiting, the run still answers the other questions (ai_jobs).
   const queued = await loadQueued(opts.limit ?? 500);
@@ -362,6 +381,64 @@ async function work(opts: AiQueueRunOptions): Promise<AiQueueState> {
   return state;
 }
 
+/** Why the model couldn't be asked, for Scan history. Pure; exported for tests. */
+export function unavailableText(status: Exclude<NanoStatus, "available">, os: string = Platform.OS): string {
+  if (os === "ios") {
+    return status === "unavailable"
+      ? "This iPhone can't run Apple Intelligence, so these messages stay Unrecognised."
+      : status === "downloadable"
+        ? "Apple Intelligence is off. Turn it on in the iPhone's Settings; the messages wait until then."
+        : "The iPhone is still getting Apple Intelligence ready. The messages wait until it's ready.";
+  }
+  return status === "unavailable"
+    ? "This phone can't run the on-device model, so these messages stay Unrecognised."
+    : status === "downloadable"
+      ? "The on-device model isn't downloaded yet. Arth has asked Android to fetch it; the messages wait until it's ready."
+      : "The on-device model is still downloading. The messages wait until it's ready.";
+}
+
+let downloadAsked = false;
+
+/**
+ * The model can't be asked: say so in Scan history, only with messages waiting. Waiting for a
+ * download or a setting: once a day. A phone that can't run it at all: once, ever, since nothing
+ * the person does changes that. If Android can fetch the model, ask it to (once per app start),
+ * then read when done.
+ */
+async function whenUnavailable(status: Exclude<NanoStatus, "available">): Promise<void> {
+  if (status === "downloadable" && Platform.OS === "android" && !downloadAsked) {
+    downloadAsked = true;
+    void downloadNano()
+      .then(() => scheduleAiQueue())
+      .catch((e) => logger.warn("AI queue: model download failed (non-fatal)", e));
+  }
+  try {
+    const waiting = await countQueued();
+    if (waiting === 0) return;
+    const mark = status === "unavailable" ? status : `${status}|${formatLocalDate(new Date())}`;
+    if (settingsStorage.getString(UNAVAILABLE_LOGGED_KEY) === mark) return;
+    await saveScanRun({
+      userId: DEFAULT_USER_ID,
+      source: "ai",
+      label: `Couldn't read · ${waiting} waiting`,
+      isManual: false,
+      smsReadCount: 0,
+      hardcodedMatchCount: 0,
+      templateMatchCount: 0,
+      filteredCount: 0,
+      unrecognizedCount: 0,
+      skippedCount: 0,
+      expenseCreatedCount: 0,
+      creditCreatedCount: 0,
+      error: unavailableText(status),
+      details: [],
+    });
+    settingsStorage.set(UNAVAILABLE_LOGGED_KEY, mark);
+  } catch (e) {
+    logger.warn("AI queue: noting the model was unavailable failed (non-fatal)", e);
+  }
+}
+
 /** Read the queue now. Joins the run already going, if there is one. */
 export function runAiQueue(opts: AiQueueRunOptions = {}): Promise<AiQueueState> {
   if (inFlight) return inFlight;
@@ -405,6 +482,7 @@ export function __resetAiQueue(): void {
   state = EMPTY;
   inFlight = null;
   stopRequested = false;
+  downloadAsked = false;
   if (scheduled) clearTimeout(scheduled);
   scheduled = null;
   listeners.clear();

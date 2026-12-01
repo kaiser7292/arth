@@ -8,7 +8,7 @@ import { DEFAULT_USER_ID } from "@/constants/app";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { useTheme } from "@/hooks/use-theme";
 import { getCurrentMonth } from "@/services/budget";
-import { BALANCE_ADJUSTMENTS, getMyMonth, type MyMonth } from "@/services/my-month";
+import { getMyMonth, type MyMonth } from "@/services/my-month";
 import type { MyMonthSection } from "@/services/my-month-rows";
 import { getDaysRemaining } from "@/utils/budget-helpers";
 import { formatMonthLabel } from "@/utils/date";
@@ -32,8 +32,8 @@ function SectionLabel({ children }: { children: string }) {
 }
 
 /**
- * The month on Home, one card with two questions. Cash flow: money in against money out, a bar showing
- * where it went, and a line on what that means. Budget, once one is set: how it's going against it,
+ * The month on Home, one card with two questions. Cash flow: money in against money out and a line on what
+ * that means (the breakdown is on My Month). Budget, once one is set: how it's going against it,
  * tap for the Budget tab. Tap anywhere else for My Month. Self-loading; a section that can't load or
  * is turned off in Customise Arth is left out, and with neither there's no card.
  *
@@ -135,15 +135,6 @@ function CashFlow({ d, month }: { d: MyMonth; month: string }) {
           : `${formatAmount(left)} left, about ${formatAmount(Math.floor(left / daysLeft))} a day for ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`;
   const messageColor = due || d.salaryMissing || moneyIn <= 0 ? theme.mutedForeground : d.leftOver < 0 ? theme.danger : theme.success;
 
-  const whole = Math.max(moneyIn, moneyOut, 1);
-  const segments = [
-    { key: "Invested", value: d.savedTotal, color: theme.warning, section: "saved" as const },
-    { key: "Spent by you", value: d.spent, color: theme.primary, section: "spent" as const },
-    { key: "For others", value: d.people.billsShare, color: theme.alpha("primary", 0.45), section: "bills" as const },
-    { key: BALANCE_ADJUSTMENTS, value: d.adjustedOut, color: theme.mutedForeground, section: "adjustedOut" as const },
-    { key: "Left", value: left, color: theme.success, section: "left" as const },
-  ];
-
   return (
     <>
       <SectionLabel>Cash flow</SectionLabel>
@@ -162,23 +153,6 @@ function CashFlow({ d, month }: { d: MyMonth; month: string }) {
           </View>
           <AnimatedNumber value={moneyOut} className="text-heading font-bold text-foreground mt-0.5" numberOfLines={1} />
         </Pressable>
-      </View>
-
-      {/* Out against in: an empty track past the coloured part is what hasn't gone anywhere yet. */}
-      <View className="flex-row rounded-full overflow-hidden mt-3" style={{ height: 8, backgroundColor: theme.alpha("foreground", 0.08), gap: 2 }}>
-        {segments.filter((s) => s.value > 0).map((s) => (
-          <View key={s.key} style={{ width: `${(s.value / whole) * 100}%`, backgroundColor: s.color }} />
-        ))}
-      </View>
-      <View className="flex-row flex-wrap mt-1.5" style={{ columnGap: 14 }}>
-        {segments.map((s) => (
-          <Pressable key={s.key} onPress={drill(s.section, s.key)} hitSlop={6} className="flex-row items-center" accessibilityRole="button">
-            <View className="w-2 h-2 rounded-full mr-1" style={{ backgroundColor: s.color }} />
-            <Text className="text-label text-muted-foreground">
-              {s.key} {formatAmount(s.value)}
-            </Text>
-          </Pressable>
-        ))}
       </View>
 
       <Text className="text-meta font-semibold mt-2.5" style={{ color: messageColor }} numberOfLines={2}>
