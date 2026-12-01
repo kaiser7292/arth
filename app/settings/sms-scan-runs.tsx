@@ -1,13 +1,17 @@
 import { listLayout } from "@/components/motion/motion";
 import Animated from "react-native-reanimated";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { SendSmsToDeveloperSheet } from "@/components/sms/SendSmsToDeveloperSheet";
-import { View, FlatList, Pressable, BackHandler } from "react-native";
+import { View, FlatList, Pressable, BackHandler, Platform } from "react-native";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Card, Chip, GroupHeading, ListToolbar, LoadingState, ScreenContainer, Segmented, Text, useToast } from "@/components/ui";
 import { ResultRow, type RunRow } from "@/components/ai/LabResultRow";
 import { addAiReadToCatchUp } from "@/services/ai/add-ai-read";
+import { isAiReadingOn } from "@/services/ai/ai-reading";
+import { getAiQueueState, runAiQueue } from "@/services/ai/reading-queue";
+import { queueForAi, templateSourcesOf, type ScanMessage } from "@/services/sms/correct-reading";
+import { CorrectReadingSheet, type CorrectReadingTarget } from "@/components/sms/CorrectReadingSheet";
 import { useListTools } from "@/hooks/use-list-tools";
 import type { ListField, ListSort } from "@/utils/list-tools";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -140,6 +144,10 @@ export default function SmsScanRunsScreen() {
   const [selectedCategory, setSelectedCategory] = useState<ScanDetailCategory | null>(null);
   const [reportSms, setReportSms] = useState<{ body: string; address: string } | null>(null);
   const [ruleNameMap, setRuleNameMap] = useState<Record<string, string>>({});
+  const [templateSources, setTemplateSources] = useState<Record<string, "user" | "system">>({});
+  const [correcting, setCorrecting] = useState<CorrectReadingTarget | null>(null);
+  const [aiReadingId, setAiReadingId] = useState<string | null>(null);
+  const openRunRef = useRef<string | null>(null);
   const categoryDetails = useMemo(() => details.filter((d) => d.category === selectedCategory), [details, selectedCategory]);
   const tools = useListTools<ScanDetailRow>({
     screen: "sms_scan_details",
@@ -177,11 +185,17 @@ export default function SmsScanRunsScreen() {
   }
 
   async function openDrilldown(run: ScanRunRow) {
+    openRunRef.current = run.id;
+    setTemplateSources({});
     setSelectedRun(run);
     setViewMode("drilldown");
     setDetailsLoading(true);
     const [d, rules] = await Promise.all([getScanRunDetails(run.id), listRules()]);
     setDetails(d);
+    const templateIds = d.map((x) => x.matched_template_id).filter((x): x is string => !!x);
+    const sources = await templateSourcesOf(templateIds).catch(() => ({}));
+    // Another run opened meanwhile: its labels, not these.
+    if (openRunRef.current === run.id) setTemplateSources(sources);
     const nameMap: Record<string, string> = {};
     for (const r of rules) nameMap[r.id] = r.name;
     setRuleNameMap(nameMap);
@@ -216,6 +230,39 @@ export default function SmsScanRunsScreen() {
     setDetails((all) => all.map((x) => (x.id === d.id ? { ...x, added_expense_id: added.expenseId, added_note: added.note } : x)));
     setAddingId(null);
     toast(added.expenseId ? "Added to Catch Up" : "Not added", added.expenseId ? { actionLabel: "Open", onAction: () => router.push("/expense/catch-up") } : undefined);
+  }
+
+  // A message from a scan, as the correction tools need it.
+  function messageOf(d: ScanDetailRow): ScanMessage | null {
+    if (!d.sms_body_preview || d.sms_date == null) return null;
+    return { pendingSmsId: d.pending_sms_id, body: d.sms_body_preview, address: d.sms_address, smsDate: d.sms_date };
+  }
+
+  // "Let the AI read it": this one message, now.
+  async function readWithAi(d: ScanDetailRow) {
+    const m = messageOf(d);
+    if (!m) return;
+    setAiReadingId(d.id);
+    try {
+      const q = await queueForAi(m);
+      if (q.already) {
+        const id = q.expenseId;
+        if (id) toast("This message is already a transaction", { actionLabel: "Open", onAction: () => router.push(`/expense/${id}`) });
+        else toast("Arth already recorded this one (as a transfer, a bounce or a reminder)");
+        return;
+      }
+      // A run already going didn't load this message: let it finish, then read this one.
+      while (getAiQueueState().running) await runAiQueue();
+      const r = await runAiQueue({ ids: [q.id], label: "From Scan history", jobs: false });
+      if (r.unavailable && r.unavailable !== "available") toast("On-device AI isn't ready on this phone");
+      else if (r.added > 0) toast("The AI read it: added to Catch Up", { actionLabel: "Open", onAction: () => router.push("/expense/catch-up") });
+      else if (r.notMoney > 0) toast("The AI says it isn't a transaction. Correct it yourself if it is.");
+      else toast("The AI couldn't read it. Correct it yourself.");
+    } catch {
+      toast("Couldn't hand it to the AI. Try again.");
+    } finally {
+      setAiReadingId(null);
+    }
   }
 
   function handleBack() {
@@ -615,8 +662,19 @@ export default function SmsScanRunsScreen() {
                 <ParsedRow label="Type" value={detail.parsed_type} />
               )}
               {detail.matched_template_id && (
-                <ParsedRow label="Matched By" value="User Template" isAccent />
+                <ParsedRow
+                  label="Read by"
+                  value={
+                    templateSources[detail.matched_template_id] === "user"
+                      ? "Your template"
+                      : templateSources[detail.matched_template_id] === "system"
+                        ? "Built-in template"
+                        : "Template"
+                  }
+                  isAccent
+                />
               )}
+              {detail.category === "hardcoded" && <ParsedRow label="Read by" value="Built-in bank pattern" isAccent />}
               {detail.filter_reason && (
                 <ParsedRow label="Filter" value={formatFilterReason(detail.filter_reason)} isWarning />
               )}
@@ -644,6 +702,42 @@ export default function SmsScanRunsScreen() {
               </View>
             );
           })()}
+
+          {/* Read wrongly, or not at all: correct it and add it to Catch Up, or let the AI read it. */}
+          {detail.category !== "filtered" && messageOf(detail) && (
+            <View className="mt-2 pt-2 border-t border-border">
+              <Pressable
+                onPress={() =>
+                  setCorrecting({
+                    message: messageOf(detail)!,
+                    amount: detail.parsed_amount,
+                    merchant: detail.parsed_merchant,
+                    type: detail.parsed_type,
+                  })
+                }
+                className="flex-row items-center py-1.5"
+                accessibilityRole="button"
+              >
+                <Ionicons name="create-outline" size={14} color={theme.primary} />
+                <Text className="text-label font-medium ml-1" style={{ color: theme.primary }}>
+                  {detail.category === "unrecognized" || detail.category === "skipped" ? "Add it to Catch Up yourself" : "Not right? Correct it and add to Catch Up"}
+                </Text>
+              </Pressable>
+              {isAiReadingOn() && Platform.OS === "android" && (
+                <Pressable
+                  onPress={() => void readWithAi(detail)}
+                  disabled={aiReadingId != null}
+                  className="flex-row items-center py-1.5"
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="sparkles-outline" size={14} color={theme.primary} />
+                  <Text className="text-label font-medium ml-1" style={{ color: theme.primary }}>
+                    {aiReadingId === detail.id ? "The AI is reading it…" : "Let the AI read it"}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
 
           {/* Teach action for unrecognized */}
           {detail.category === "unrecognized" && detail.sms_body_preview && (
@@ -866,6 +960,19 @@ export default function SmsScanRunsScreen() {
 
       {viewMode === "drilldown" && renderDrilldown()}
       {viewMode === "category" && renderCategoryDetail()}
+      <CorrectReadingSheet
+        target={correcting}
+        onClose={() => setCorrecting(null)}
+        onDone={(res) => {
+          setCorrecting(null);
+          if (res.kind === "added") toast("Added to Catch Up", { actionLabel: "Open", onAction: () => router.push("/expense/catch-up") });
+          else if (res.kind === "already") {
+            const id = res.expenseId;
+            if (id) toast("This message is already a transaction: correct it there", { actionLabel: "Open", onAction: () => router.push(`/expense/${id}`) });
+            else toast("Arth already recorded this one (as a transfer, a bounce or a reminder)");
+          }
+        }}
+      />
       <SendSmsToDeveloperSheet
         visible={reportSms != null}
         onClose={() => setReportSms(null)}

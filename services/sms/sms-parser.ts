@@ -55,6 +55,8 @@ export interface ParsedItem {
   parsed: ParsedSMS;
   rawBody: string;
   smsDate: number;
+  /** The sender, for Scan history. */
+  address?: string;
 }
 
 /**
@@ -139,6 +141,18 @@ export async function parseSmsBatch(
       );
 
       if (existing) {
+        result.duplicates++;
+        continue;
+      }
+      // Kept by hand from Scan history before any scan stored it (services/sms/correct-reading.ts):
+      // the same message, so it takes the phone's id and isn't read a second time.
+      const kept = await db.getFirstAsync<{ id: string }>(
+        `SELECT id FROM pending_sms WHERE sms_id LIKE 'kept-%' AND sms_date = ? AND substr(body, 1, 500) = substr(?, 1, 500);`,
+        sms.date,
+        sms.body,
+      );
+      if (kept) {
+        await db.runAsync(`UPDATE pending_sms SET sms_id = ? WHERE id = ?;`, sms._id, kept.id);
         result.duplicates++;
         continue;
       }
@@ -271,6 +285,7 @@ export async function parseSmsBatch(
         parsed,
         rawBody: sms.body,
         smsDate: sms.date,
+        address: sms.address,
       });
     } catch (e) {
       result.errors.push(

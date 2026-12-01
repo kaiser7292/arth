@@ -381,8 +381,14 @@ export default function RootLayout(): React.JSX.Element {
         logger.warn("App-open SMS scan failed:", outcome.error);
       }
       // Messages a background scan couldn't read waited for on-device AI, which only runs while
-      // Arth is open: read some now.
-      import("@/services/ai/reading-queue")
+      // Arth is open: read some now. Once, first: messages the built-in helper templates wrongly
+      // ignored come back as Unrecognised, for the AI too (services/sms/correct-reading.ts). Not
+      // awaited, so nothing else at app open waits behind it.
+      void timeJob("re-read wrongly ignored messages", () =>
+        import("@/services/sms/correct-reading").then((m) => m.rereadSwallowedOnce()),
+      )
+        .catch((e) => logger.warn("Re-reading ignored messages failed (non-fatal):", e))
+        .then(() => import("@/services/ai/reading-queue"))
         .then((q) => q.scheduleAiQueue())
         .catch(() => {});
       // iPhone: bank messages the Shortcuts automation handed over while Arth was closed.
