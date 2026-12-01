@@ -3,7 +3,7 @@ import { Platform, ScrollView, Switch, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
-import { Button, Card, ScreenContainer, Text } from "@/components/ui";
+import { Button, Card, DateInput, ScreenContainer, Text } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { isAiReadingSwitchOn, setAiReadingSwitch } from "@/services/ai/ai-reading";
 import { downloadNano, getNanoStatus, getOnDeviceReason, ON_DEVICE_MODEL_NAME, onDeviceReasonText, type NanoStatus, type OnDeviceReason } from "@/services/ai/nano";
@@ -11,9 +11,11 @@ import {
   countOlderUnread,
   countQueued,
   getAiQueueState,
+  getAiReadFrom,
   OLDER_DAYS,
   queueOlderUnread,
   runAiQueue,
+  setAiReadFrom,
   stopAiQueue,
   subscribeAiQueue,
 } from "@/services/ai/reading-queue";
@@ -62,6 +64,7 @@ export default function OnDeviceAiScreen() {
   const [older, setOlder] = useState(0);
   const [downloaded, setDownloaded] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [readFrom, setReadFrom] = useState<string | null>(getAiReadFrom);
 
   const load = useCallback(async () => {
     const since = Date.now() - OLDER_DAYS * 86400000;
@@ -130,6 +133,12 @@ export default function OnDeviceAiScreen() {
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Couldn't queue them. Try again.");
     }
+  };
+
+  const changeReadFrom = (date: string | null) => {
+    setReadFrom(date);
+    setAiReadFrom(date);
+    void load();
   };
 
   const meta = status ? STATUS[status] : null;
@@ -213,6 +222,18 @@ export default function OnDeviceAiScreen() {
               )}
             </Card>
           </>
+        )}
+
+        {on && !IOS && (
+          <Card className="mb-4">
+            <DateInput label="Only read messages from" value={readFrom ?? ""} onChange={(d) => changeReadFrom(d)} placeholder="Any date" />
+            <Text className="text-xs text-muted-foreground mt-2 leading-5">
+              {readFrom
+                ? "The AI leaves older messages alone. They stay in the list of messages Arth couldn't read."
+                : "No date set: the AI reads the messages Arth couldn't read, going back up to 90 days for ones from before it was on. Pick a date so it doesn't go that far back."}
+            </Text>
+            {readFrom && <Button title="Any date" variant="ghost" onPress={() => changeReadFrom(null)} className="mt-1" />}
+          </Card>
         )}
 
         {on && <AiJobsSettings />}
