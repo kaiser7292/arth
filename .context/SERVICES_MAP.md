@@ -96,6 +96,7 @@ All business logic lives in `services/`. UI components call services; services c
 | `sms/sms-permissions.ts` | SMS permission handling |
 | `sms/sms-orchestrator.ts` | Background SMS scan orchestration |
 | `sms/sms-scan-logging.ts` | Writes `sms_scan_runs` + `sms_scan_details` rows per scan, for the Scan Runs UI |
+| `sms/correct-reading.ts` | Scan history corrections: correct a misread message and add it to Catch Up (through `processParseResults`), hand one message to the on-device AI, label templates as yours or built-in, and the one-time re-read of messages the built-in helper templates wrongly ignored (5.2.8) |
 
 ### Simulator
 | File | Purpose |
