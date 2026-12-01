@@ -5,6 +5,7 @@ import { Shadows } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
 import { useTheme } from "@/hooks/use-theme";
+import { forTabSwitch, TAB_SWITCH_SPEC } from "@/constants/tab-transition";
 import { isAwaitingUnlock, setHasLandedOnHome, subscribeAwaitingUnlock } from "@/services/biometric-lock";
 import { ArthLoader } from "@/components/ArthLoader";
 import { getPendingExpenseCount } from "@/services/expense";
@@ -83,6 +84,9 @@ export default function TabLayout() {
         // Off for "Remove animations", and on iPhone, where a tab could stay invisible after the fade
         // and leave a blank screen above the tab bar until you switched away and back.
         animation: reduceMotion || Platform.OS === "ios" ? "none" : "shift",
+        // The new tab fades in quickly over the old one, which stays solid: the two never show as
+        // half see-through ghosts of each other (constants/tab-transition.ts).
+        ...(reduceMotion || Platform.OS === "ios" ? {} : { sceneStyleInterpolator: forTabSwitch, transitionSpec: TAB_SWITCH_SPEC }),
         // Each tab paints Arth's background itself, so nothing behind it shows through mid-fade.
         sceneStyle: { backgroundColor: theme.background },
       }}
