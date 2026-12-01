@@ -15,7 +15,7 @@ import { AppState, Platform } from "react-native";
 import {
   checkNanoReason,
   checkNanoStatus,
-  downloadNano,
+  downloadNano as downloadNanoNative,
   generateWithNano,
   isNanoModulePresent,
   warmupNano,
@@ -49,7 +49,25 @@ export async function getNanoStatus(): Promise<NanoStatus> {
   }
 }
 
-export { downloadNano, warmupNano };
+export { warmupNano };
+
+let downloadInFlight: Promise<void> | null = null;
+
+/**
+ * Ask Android to fetch the model. One download at a time: a second caller (Settings' button while
+ * the queue's automatic download runs) joins the one going, without its own progress figures.
+ */
+export function downloadNano(onProgress?: (bytes: number) => void): Promise<void> {
+  if (downloadInFlight) return downloadInFlight;
+  const p = downloadNanoNative(onProgress);
+  downloadInFlight = p;
+  void p
+    .catch(() => {})
+    .finally(() => {
+      if (downloadInFlight === p) downloadInFlight = null;
+    });
+  return p;
+}
 
 /** Why on-device AI isn't ready on this iPhone, exactly (Settings shows it). */
 export type OnDeviceReason =

@@ -31,6 +31,7 @@ jest.mock("react-native-mmkv", () => ({
 jest.mock("../../services/ai/ai-reading", () => ({ isAiReadingOn: () => true }));
 jest.mock("../../services/ai/nano", () => ({
   getNanoStatus: jest.fn(async () => "available"),
+  downloadNano: jest.fn(async () => {}),
   NanoUnavailableError: class extends Error {},
 }));
 jest.mock("../../services/ai/tasks/read-sms", () => ({ readSmsWithNano: jest.fn() }));
@@ -42,7 +43,7 @@ jest.mock("../../services/transfer-detect", () => ({ settleTransfersAfterScan: j
 import { runMigrations } from "../../database/migrations";
 import { seedDefaultUser } from "../../database/seed";
 import { addAiReadToCatchUp } from "../../services/ai/add-ai-read";
-import { getNanoStatus } from "../../services/ai/nano";
+import { downloadNano, getNanoStatus } from "../../services/ai/nano";
 import { readSmsWithNano } from "../../services/ai/tasks/read-sms";
 import { saveScanRun } from "../../services/sms/sms-scan-logging";
 import {
@@ -52,9 +53,10 @@ import {
   countQueued,
   queueOlderUnread,
   runAiQueue,
+  unavailableText,
 } from "../../services/ai/reading-queue";
 
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 const read = readSmsWithNano as jest.Mock;
 // Arth on screen: the queue only reads while it is.
@@ -100,6 +102,9 @@ beforeEach(async () => {
   add.mockReset();
   (saveScanRun as jest.Mock).mockClear();
   (getNanoStatus as jest.Mock).mockResolvedValue("available");
+  (downloadNano as jest.Mock).mockClear();
+  // Older messages already handed over, unless a test says otherwise.
+  mockStore.set("ai_older_queued", true);
 });
 
 it("adds what the AI reads, marks it Read by AI, and records every outcome", async () => {
@@ -252,4 +257,102 @@ it("older unread messages can be queued from a date", async () => {
 
 it("aiFieldsOf lists only what the AI filled", () => {
   expect(aiFieldsOf({ ...reading, merchant: null, last4: null, event: null } as never)).toEqual(["amount"]);
+});
+
+it("queues older unread messages once, on the first run the model can answer", async () => {
+  mockStore.delete("ai_older_queued");
+  unread("seen-before", Date.now() - 86400000, null);
+  unread("too-old", Date.now() - 200 * 86400000, null);
+  read.mockResolvedValue({ outcome: { kind: "not_transaction" }, raw: "{}", ms: 5 });
+
+  await runAiQueue();
+
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(status("seen-before")).toBe("not_txn");
+  expect(status("too-old")).toBeNull();
+  expect(mockStore.get("ai_older_queued")).toBe(true);
+
+  // Never again by itself: one turned back to unread stays unread.
+  mockDb.prepare(`UPDATE pending_sms SET ai_status = NULL WHERE id = 'seen-before'`).run();
+  await runAiQueue();
+  expect(status("seen-before")).toBeNull();
+});
+
+it("doesn't queue older messages while the model can't answer", async () => {
+  mockStore.delete("ai_older_queued");
+  unread("seen-before", Date.now() - 86400000, null);
+  (getNanoStatus as jest.Mock).mockResolvedValue("unavailable");
+  await runAiQueue();
+  expect(status("seen-before")).toBeNull();
+  expect(mockStore.has("ai_older_queued")).toBe(false);
+});
+
+it("says in Scan history why it couldn't read, once a day per reason", async () => {
+  unread("m1", 1000);
+  (getNanoStatus as jest.Mock).mockResolvedValue("downloading");
+
+  await runAiQueue();
+  await runAiQueue();
+
+  expect(saveScanRun).toHaveBeenCalledTimes(1);
+  const run = (saveScanRun as jest.Mock).mock.calls[0][0];
+  expect(run.source).toBe("ai");
+  expect(run.error).toMatch(/still/);
+  expect(run.label).toBe("Couldn't read · 1 waiting");
+
+  (getNanoStatus as jest.Mock).mockResolvedValue("unavailable");
+  await runAiQueue();
+  expect(saveScanRun).toHaveBeenCalledTimes(2);
+});
+
+it("notes nothing when no messages are waiting", async () => {
+  (getNanoStatus as jest.Mock).mockResolvedValue("unavailable");
+  await runAiQueue();
+  expect(saveScanRun).not.toHaveBeenCalled();
+});
+
+it("asks Android to download the model when it can, once", async () => {
+  const os = Platform.OS;
+  Object.defineProperty(Platform, "OS", { get: () => "android", configurable: true });
+  try {
+    unread("m1", 1000);
+    (getNanoStatus as jest.Mock).mockResolvedValue("downloadable");
+    await runAiQueue();
+    await runAiQueue();
+    expect(downloadNano).toHaveBeenCalledTimes(1);
+    expect(status("m1")).toBe("queued");
+  } finally {
+    Object.defineProperty(Platform, "OS", { get: () => os, configurable: true });
+  }
+});
+
+it("never asks for a download on an iPhone (there, downloadable means Apple Intelligence is off)", async () => {
+  const os = Platform.OS;
+  Object.defineProperty(Platform, "OS", { get: () => "ios", configurable: true });
+  try {
+    unread("m1", 1000);
+    (getNanoStatus as jest.Mock).mockResolvedValue("downloadable");
+    await runAiQueue();
+    expect(downloadNano).not.toHaveBeenCalled();
+    expect((saveScanRun as jest.Mock).mock.calls[0][0].error).toMatch(/Apple Intelligence is off/);
+  } finally {
+    Object.defineProperty(Platform, "OS", { get: () => os, configurable: true });
+  }
+});
+
+it("a phone that can't run the model is noted once, not every day", async () => {
+  unread("m1", 1000);
+  (getNanoStatus as jest.Mock).mockResolvedValue("unavailable");
+  await runAiQueue();
+  expect(saveScanRun).toHaveBeenCalledTimes(1);
+  expect(mockStore.get("ai_unavailable_logged")).toBe("unavailable");
+  await runAiQueue();
+  expect(saveScanRun).toHaveBeenCalledTimes(1);
+});
+
+it("unavailableText never blames Android on an iPhone", () => {
+  for (const st of ["downloadable", "downloading", "unavailable"] as const) {
+    expect(unavailableText(st, "ios")).not.toMatch(/Android/);
+  }
+  expect(unavailableText("downloadable", "android")).toMatch(/asked Android/);
 });
