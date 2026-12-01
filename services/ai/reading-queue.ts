@@ -82,6 +82,8 @@ export interface AiQueueRunOptions {
   label?: string;
   /** false: messages only (onboarding reads messages, not the other questions). Default true. */
   jobs?: boolean;
+  /** Only these messages (pending_sms ids): "Let the AI read it" from Scan history. */
+  ids?: string[];
 }
 
 const EMPTY: AiQueueState = { running: false, paused: false, total: 0, done: 0, added: 0, notMoney: 0, leftOut: 0, errors: 0, moneyIn: 0, moneyOut: 0 };
@@ -227,7 +229,20 @@ async function readOne(msg: QueuedMessage, map: MoneyMap): Promise<Read | null> 
   }
 }
 
-async function loadQueued(limit: number): Promise<QueuedMessage[]> {
+async function loadQueued(limit: number, ids?: string[]): Promise<QueuedMessage[]> {
+  // Asked for by the person: the read-from date doesn't apply.
+  if (ids) {
+    if (ids.length === 0) return [];
+    return getDatabase().getAllAsync<QueuedMessage>(
+      `SELECT id, ai_status, address, body, sms_date FROM pending_sms
+        WHERE user_id = ? AND ai_status IN ('queued', 'retry') AND expense_id IS NULL AND status = 'failed'
+          AND id IN (${ids.map(() => "?").join(", ")})
+        LIMIT ?;`,
+      DEFAULT_USER_ID,
+      ...ids,
+      limit,
+    );
+  }
   return getDatabase().getAllAsync<QueuedMessage>(
     // Fresh ones first, newest first; second tries after them.
     `SELECT id, ai_status, address, body, sms_date FROM pending_sms WHERE ${WHERE_QUEUED}
@@ -260,7 +275,7 @@ async function work(opts: AiQueueRunOptions): Promise<AiQueueState> {
     }
   }
   // Messages first; with none waiting, the run still answers the other questions (ai_jobs).
-  const queued = await loadQueued(opts.limit ?? 500);
+  const queued = await loadQueued(opts.limit ?? 500, opts.ids);
   set({ total: queued.length });
 
   // Nothing waiting (the usual app open): no need for the accounts map.
@@ -278,7 +293,7 @@ async function work(opts: AiQueueRunOptions): Promise<AiQueueState> {
   for (const msg of queued) {
     if (stopRequested) break;
     // The read-from date moved later during this run: leave the older ones (they stay queued).
-    if (msg.sms_date < readFromMs()) continue;
+    if (!opts.ids && msg.sms_date < readFromMs()) continue;
     const r = await readOne(msg, map);
     if (r == null) break;
     const row: RunRow = { id: msg.id, sender: msg.address, body: msg.body, date: msg.sms_date };

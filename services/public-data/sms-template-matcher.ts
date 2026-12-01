@@ -238,6 +238,13 @@ export async function tryTemplateMatch(
  * Shared by the live matcher and by reading the Unrecognised backlog with a new template.
  */
 export function matchTemplateRow(row: TemplateRow, normalizedBody: string, bank: string | null): ParsedSMS | null {
+  // A balance_inquiry row is a helper pattern (a balance, an amount, an account number, a UPI ref),
+  // never a reading of a whole message. Returning it as one made the built-in
+  // generic_amount_extractor ("INR <amount>" anywhere) read every message no bank pattern knew as a
+  // balance check, which is then quietly ignored: real debits were dropped and never reached the
+  // on-device AI. Not a match, so the message stays Unrecognised (and the AI reads it).
+  if (row.tx_type === "balance_inquiry") return null;
+
   const regex = compile(row.pattern_regex);
   if (!regex) return null;
 

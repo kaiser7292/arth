@@ -133,6 +133,7 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("ai_nano_enabled", "boolean"),
   S("ai_jobs_off", "string"),
   S("ai_read_from", "string"),
+  S("sms_swallowed_reread_done", "boolean", DEVICE("one-time: this phone's wrongly ignored messages were re-read; the messages are this phone's")),
   S("ai_older_queued", "boolean", DEVICE("one-time: this phone's older unread messages were given to the AI; the messages are this phone's")),
   S("ai_unavailable_logged", "string", DEVICE("the last day Scan history noted the AI couldn't read; this phone's model only")),
   S("household_notes_notice_seen", "boolean", DEVICE("the one-time notice that notes and payment mode are now shared, answered on this phone")),

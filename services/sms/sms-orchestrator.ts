@@ -278,6 +278,7 @@ export async function runSmsScan(
         pendingSmsId: item.pendingSmsId,
         smsBodyPreview: item.rawBody,
         smsDate: item.smsDate,
+        smsAddress: item.address ?? null,
         category: cat,
         matchedTemplateId: item.parsed._matchedTemplateId ?? null,
         parsedAmount: item.parsed.amount ?? null,
