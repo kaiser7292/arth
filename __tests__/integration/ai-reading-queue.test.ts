@@ -46,6 +46,7 @@ import { addAiReadToCatchUp } from "../../services/ai/add-ai-read";
 import { downloadNano, getNanoStatus } from "../../services/ai/nano";
 import { readSmsWithNano } from "../../services/ai/tasks/read-sms";
 import { saveScanRun } from "../../services/sms/sms-scan-logging";
+import { loadMoneyMap } from "../../services/ai/money-map";
 import {
   __resetAiQueue,
   aiFieldsOf,
@@ -53,6 +54,7 @@ import {
   countQueued,
   queueOlderUnread,
   runAiQueue,
+  setAiReadFrom,
   unavailableText,
 } from "../../services/ai/reading-queue";
 
@@ -355,4 +357,65 @@ it("unavailableText never blames Android on an iPhone", () => {
     expect(unavailableText(st, "ios")).not.toMatch(/Android/);
   }
   expect(unavailableText("downloadable", "android")).toMatch(/asked Android/);
+});
+
+it("only reads messages on or after the read-from date, and an earlier date brings older ones back", async () => {
+  const day = (iso: string) => new Date(`${iso}T10:00:00`).getTime();
+  unread("new", day("2026-11-20"));
+  unread("old", day("2026-08-01"));
+  setAiReadFrom("2026-11-01");
+  expect(await countQueued()).toBe(1);
+  read.mockResolvedValue({ outcome: { kind: "not_transaction" }, raw: "{}", ms: 5 });
+
+  await runAiQueue();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(status("new")).toBe("not_txn");
+  expect(status("old")).toBe("queued");
+
+  setAiReadFrom("2026-07-01");
+  expect(await countQueued()).toBe(1);
+  setAiReadFrom(null);
+  expect(await countQueued()).toBe(1);
+});
+
+it("a date set during a run stops it reading older messages", async () => {
+  const day = (iso: string) => new Date(`${iso}T10:00:00`).getTime();
+  unread("new", day("2026-11-20"));
+  unread("old", day("2026-08-01"));
+  // The date is picked while the first (newest) message is being read.
+  read.mockImplementation(async () => {
+    setAiReadFrom("2026-11-01");
+    return { outcome: { kind: "not_transaction" }, raw: "{}", ms: 5 };
+  });
+  await runAiQueue();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(status("old")).toBe("queued");
+});
+
+it("the read-from date also bounds older unread messages", async () => {
+  const day = (iso: string) => new Date(`${iso}T10:00:00`).getTime();
+  unread("recent", day("2026-11-20"), null);
+  unread("ancient", day("2025-01-01"), null);
+  setAiReadFrom("2026-11-01");
+  expect(await countOlderUnread(0)).toBe(1);
+  expect(await queueOlderUnread(0)).toBe(1);
+  expect(status("ancient")).toBeNull();
+});
+
+it("a read-from date further back than the window only narrows, never widens", async () => {
+  const day = (iso: string) => new Date(`${iso}T10:00:00`).getTime();
+  unread("recent", day("2026-11-20"), null);
+  unread("ancient", day("2025-01-01"), null);
+  setAiReadFrom("2024-01-01");
+  expect(await queueOlderUnread(day("2026-09-01"))).toBe(1);
+  expect(status("ancient")).toBeNull();
+});
+
+it("with nothing waiting, a run asks the model nothing and records nothing", async () => {
+  (loadMoneyMap as jest.Mock).mockClear();
+  const state = await runAiQueue();
+  expect(read).not.toHaveBeenCalled();
+  expect(loadMoneyMap).not.toHaveBeenCalled();
+  expect(saveScanRun).not.toHaveBeenCalled();
+  expect(state.done).toBe(0);
 });

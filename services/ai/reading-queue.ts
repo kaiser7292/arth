@@ -98,7 +98,31 @@ const OLDER_QUEUED_KEY = "ai_older_queued";
 /** "<status>|<date>": the last day a run that couldn't read was put in Scan history ("unavailable" alone: noted once, ever). */
 const UNAVAILABLE_LOGGED_KEY = "ai_unavailable_logged";
 
-const WHERE_QUEUED = `user_id = ? AND ai_status IN ('queued', 'retry') AND expense_id IS NULL AND status = 'failed'`;
+/** Waiting for the AI, and on or after the person's "read from" date. Params: user id, from (ms). */
+const WHERE_QUEUED = `user_id = ? AND ai_status IN ('queued', 'retry') AND expense_id IS NULL AND status = 'failed' AND sms_date >= ?`;
+
+/** "YYYY-MM-DD": the AI reads no message older than this. Unset: everything Arth has scanned. */
+const READ_FROM_KEY = "ai_read_from";
+
+export function getAiReadFrom(): string | null {
+  const v = settingsStorage.getString(READ_FROM_KEY);
+  return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+}
+
+/** Messages before `date` are left alone (they stay queued, so an earlier date brings them back). */
+export function setAiReadFrom(date: string | null): void {
+  if (date) settingsStorage.set(READ_FROM_KEY, date);
+  else settingsStorage.delete(READ_FROM_KEY);
+  // No data-version mark: nothing cached depends on it, and screens that show the count reload it.
+}
+
+/** The read-from date as the start of that day on this phone, in ms; 0 when unset. */
+export function readFromMs(): number {
+  const d = getAiReadFrom();
+  if (!d) return 0;
+  const [y, m, day] = d.split("-").map(Number);
+  return new Date(y, m - 1, day).getTime();
+}
 
 let state: AiQueueState = EMPTY;
 let inFlight: Promise<AiQueueState> | null = null;
@@ -122,13 +146,14 @@ export function subscribeAiQueue(listener: () => void): () => void {
 }
 
 export async function countQueued(userId: string = DEFAULT_USER_ID): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM pending_sms WHERE ${WHERE_QUEUED};`, userId);
+  const row = await getDatabase().getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM pending_sms WHERE ${WHERE_QUEUED};`, userId, readFromMs());
   return row?.n ?? 0;
 }
 
 /**
- * Messages that were Unrecognised before the AI was on (or before this version), since `sinceMs`:
- * queue them so the AI reads them too. Returns how many were queued.
+ * Messages that were Unrecognised before the AI was on (or before this version), since `sinceMs`,
+ * and never before the person's read-from date: queue them so the AI reads them too.
+ * Returns how many were queued.
  */
 export async function queueOlderUnread(sinceMs: number, userId: string = DEFAULT_USER_ID): Promise<number> {
   const res = await getDatabase().runAsync(
@@ -136,7 +161,7 @@ export async function queueOlderUnread(sinceMs: number, userId: string = DEFAULT
       WHERE user_id = ? AND ai_status IS NULL AND status = 'failed' AND expense_id IS NULL
         AND error_message = 'unrecognised' AND sms_date >= ?;`,
     userId,
-    sinceMs,
+    Math.max(readFromMs(), sinceMs),
   );
   return res.changes;
 }
@@ -148,7 +173,7 @@ export async function countOlderUnread(sinceMs: number, userId: string = DEFAULT
       WHERE user_id = ? AND ai_status IS NULL AND status = 'failed' AND expense_id IS NULL
         AND error_message = 'unrecognised' AND sms_date >= ?;`,
     userId,
-    sinceMs,
+    Math.max(readFromMs(), sinceMs),
   );
   return row?.n ?? 0;
 }
@@ -208,6 +233,7 @@ async function loadQueued(limit: number): Promise<QueuedMessage[]> {
     `SELECT id, ai_status, address, body, sms_date FROM pending_sms WHERE ${WHERE_QUEUED}
       ORDER BY CASE ai_status WHEN 'retry' THEN 1 ELSE 0 END, sms_date DESC LIMIT ?;`,
     DEFAULT_USER_ID,
+    readFromMs(),
     limit,
   );
 }
@@ -237,7 +263,8 @@ async function work(opts: AiQueueRunOptions): Promise<AiQueueState> {
   const queued = await loadQueued(opts.limit ?? 500);
   set({ total: queued.length });
 
-  let map = await loadMoneyMap();
+  // Nothing waiting (the usual app open): no need for the accounts map.
+  let map = (queued.length > 0 ? await loadMoneyMap() : null) as MoneyMap;
   const rows: RunRow[] = [];
   /** Failures in a row, not written yet. */
   let failing: QueuedMessage[] = [];
@@ -250,6 +277,8 @@ async function work(opts: AiQueueRunOptions): Promise<AiQueueState> {
 
   for (const msg of queued) {
     if (stopRequested) break;
+    // The read-from date moved later during this run: leave the older ones (they stay queued).
+    if (msg.sms_date < readFromMs()) continue;
     const r = await readOne(msg, map);
     if (r == null) break;
     const row: RunRow = { id: msg.id, sender: msg.address, body: msg.body, date: msg.sms_date };
