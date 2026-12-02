@@ -271,6 +271,28 @@ export function plainHeadline(s: MonthStory): string {
 }
 
 /**
+ * The headlines the Insights card turns through, one at a time, over the same chart and tiles
+ * (owner, Dec 2026). The pace headline comes first; each other one says one more fact, so every
+ * turn tells you something new. `ai` (the phone's own wording, when there is one) leads. Pure.
+ */
+export function headlineSet(s: MonthStory, ai: string | null = null): string[] {
+  const prev = monthLong(s.prevMonth);
+  const out = [ai, plainHeadline(s)];
+  if (s.payments > 0) {
+    if (s.topPlace && s.topPlace.count >= 2) {
+      out.push(`${s.topPlace.name} is your regular: ${s.topPlace.count} times, ${amt(s.topPlace.amount)}.`);
+    }
+    if (s.drop) out.push(`${s.drop.name} is down ${Math.abs(s.drop.pct)}% from ${prev}.`);
+    if (s.rise) out.push(`${s.rise.name} is up ${s.rise.pct}% from ${prev}.`);
+    if (s.quietDays > 0) {
+      out.push(`${s.quietDays} ${s.quietDays === 1 ? "day" : "days"} with no spending${s.isCurrent ? " so far" : ""}.`);
+    }
+    if (s.biggestDay && s.payments >= 3) out.push(`Biggest day: ${dayLabel(s.biggestDay.date)}, ${amt(s.biggestDay.amount)}.`);
+  }
+  return out.filter((h, i): h is string => !!h && out.indexOf(h) === i);
+}
+
+/**
  * The facts the AI headline may use, one per line, in the same wording and number format the card
  * shows, so the checker can match every number. Pure.
  */

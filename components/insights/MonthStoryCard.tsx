@@ -10,7 +10,8 @@ import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { isAiJobOn } from "@/services/ai/ai-reading";
 import { getNanoStatus } from "@/services/ai/nano";
 import { savedHeadline, writeHeadline } from "@/services/ai/tasks/month-note";
-import { loadMonthStory, monthLong, plainHeadline, prevYm, storyFacts, storyTiles, ymOf, type MonthStory } from "@/services/month-story";
+import { headlineSet, loadMonthStory, monthLong, prevYm, storyFacts, storyTiles, ymOf, type MonthStory } from "@/services/month-story";
+import { RotatingHeadline } from "@/components/insights/RotatingHeadline";
 import { isAmountsHidden } from "@/services/privacy-mode";
 import { formatShortAmount } from "@/utils/format";
 import { logger } from "@/utils/logger";
@@ -24,7 +25,8 @@ const CHART_H = 76;
  * headline, the spending pace against last month by the same day, and three small facts. Tapping
  * it plays this month's story; the link plays last month's. On phones with on-device AI the
  * headline is reworded once per change of facts, checked number by number
- * (services/ai/tasks/month-note.ts). Shows nothing before the first spend of two months.
+ * (services/ai/tasks/month-note.ts). The headline turns through a few facts in a loop
+ * (headlineSet, RotatingHeadline). Shows nothing before the first spend of two months.
  */
 export function MonthStoryCard() {
   const theme = useTheme();
@@ -84,7 +86,9 @@ export function MonthStoryCard() {
   if (!story || (story.payments === 0 && story.prevTotal === 0)) return null;
   const s = story;
   const tiles = storyTiles(s);
-  const headline = aiHeadline ?? plainHeadline(s);
+  // The headlines take turns over the same chart and tiles; the phone's own wording, if any, leads.
+  const headlines = headlineSet(s, aiHeadline);
+  const headline = headlines[0];
   const prevShort = monthLong(s.prevMonth).slice(0, 3);
   const open = (month: string) => router.push({ pathname: "/insights/month-story", params: { month } } as never);
 
@@ -103,15 +107,7 @@ export function MonthStoryCard() {
           </Text>
         </View>
 
-        <Text className="text-foreground" style={{ fontSize: 20, lineHeight: 27, fontWeight: "700", letterSpacing: -0.3 }}>
-          {headline}
-        </Text>
-        {aiHeadline && (
-          <View className="flex-row items-center mt-1">
-            <Ionicons name="sparkles-outline" size={11} color={theme.mutedForeground} />
-            <Text className="text-label text-muted-foreground ml-1">Written on this phone</Text>
-          </View>
-        )}
+        <RotatingHeadline items={headlines} aiFirst={!!aiHeadline && headlines[0] === aiHeadline} />
 
         {s.prevTotal > 0 && <PaceChart s={s} projected={projected} />}
         <View className="flex-row items-center mt-1.5" style={{ gap: 14 }}>

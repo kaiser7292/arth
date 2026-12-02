@@ -26,7 +26,7 @@ Each report lives where it belongs:
 - **Financial Health** - tap the **grade** on the Financial Health card at the top of the Goals tab.
 - **Retirement readiness** - the **Retirement readiness** tile under Plan on the Goals tab. You can switch it off in **Settings → Customise Arth**.
 - **Loan payoff** - **Goals → Loans & debt → Payoff plan**.
-- **Spending personality** - a slide in **Year in review** (Home → Insights → Explore → Year in review).
+- **Spending personality** - Home → Insights → Explore → **Spending personality**. It is also a slide in **Year in review**.
 
 ## The reports
 
@@ -50,7 +50,7 @@ Compares paying off your loans **avalanche** style (highest interest first) agai
 
 ### Spending personality
 
-Needs no input. Gives your spending an archetype from recent months, with its traits. It's one slide in Year in review.
+Needs no input, and at least two months of spending. Gives you a spender type from recent months, and shows what it's based on: weekdays against weekends, each day of the week, your top categories and places, and how steady your months are.
 
 ## Save as PDF
 

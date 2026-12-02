@@ -1,5 +1,5 @@
 /** The month story (services/month-story.ts): facts worked out by code. Made-up data only. */
-import { buildMonthStory, dayLabel, pickPersona, plainHeadline, prevYm, storyFacts, storyTiles } from "@/services/month-story";
+import { buildMonthStory, dayLabel, headlineSet, pickPersona, plainHeadline, prevYm, storyFacts, storyTiles } from "@/services/month-story";
 
 jest.mock("@/utils/format", () => ({
   formatShortAmount: (n: number) => `₹${n >= 1000 ? `${Math.round(n / 100) / 10}K` : n}`,
@@ -91,5 +91,28 @@ describe("month story", () => {
   it("dates and months", () => {
     expect(prevYm("2026-01")).toBe("2025-12");
     expect(dayLabel("2026-11-08")).toBe("Sun 8 Nov");
+  });
+
+  it("turns through one headline per fact, pace first, with no repeats", () => {
+    const now = [
+      row("2026-11-02", 300, "Corner Cafe"),
+      row("2026-11-03", 300, "Corner Cafe"),
+      row("2026-11-05", 2000, "Fuel Stop", "fuel"),
+    ];
+    const before = [row("2026-10-03", 4000, null, "fuel"), row("2026-10-09", 3000)];
+    const s = buildMonthStory("2026-11", now, before, NAMES, 0, new Date(2026, 10, 10));
+    const set = headlineSet(s);
+    expect(set[0]).toBe(plainHeadline(s));
+    expect(set.some((h) => h.startsWith("Corner Cafe is your regular"))).toBe(true);
+    expect(set.some((h) => /days with no spending so far/.test(h))).toBe(true);
+    expect(new Set(set).size).toBe(set.length);
+  });
+
+  it("puts the phone's own wording first, and leaves a clean slate as one headline", () => {
+    const before = [row("2026-10-03", 4000)];
+    const empty = buildMonthStory("2026-11", [], before, NAMES, 0, new Date(2026, 10, 10));
+    expect(headlineSet(empty)).toEqual([plainHeadline(empty)]);
+    const s = buildMonthStory("2026-11", [row("2026-11-02", 500, "Corner Cafe")], before, NAMES, 0, new Date(2026, 10, 10));
+    expect(headlineSet(s, "Written by the phone.")[0]).toBe("Written by the phone.");
   });
 });
