@@ -26,6 +26,7 @@ import { getScanRuns, type ScanRunRow } from "@/services/sms/sms-scan-logging";
 import { countUnrecognisedSms } from "@/services/sms/user-sms-templates";
 import { getStartDate } from "@/services/start-date";
 import { formatDisplayDate } from "@/utils/date";
+import { accountNumberTail } from "@/utils/account-number";
 
 const PRESETS = [
   { value: "7", label: "Last 7 days", days: 7 },
@@ -466,7 +467,7 @@ export default function TransactionMessagesScreen() {
               <AccountOption
                 key={a.id}
                 label={a.account_label || a.bank_name}
-                sub={a.account_identifier ? `••••${a.account_identifier}` : ""}
+                sub={accountNumberTail(a.account_identifier)}
                 selected={accountIds.includes(a.id)}
                 onPress={() => toggleAccount(a.id)}
               />

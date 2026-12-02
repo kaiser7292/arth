@@ -11,7 +11,7 @@ import { seedDefaultCategories } from "@/services/category";
 import { getFlag } from "@/services/feature-flags";
 import { preloadHomeData } from "@/services/home-preload";
 import { runDailyNotificationCheck, syncNotifBackgroundTask } from "@/services/notification-scheduler";
-import { materialiseMaturedInvestments, migrateLegacyDematPensionAccounts } from "@/services/investment-accounts";
+import { materialiseMaturedInvestments, migrateLegacyDematPensionAccounts, repairFDPayoutSplits } from "@/services/investment-accounts";
 import { repairWithdrawalSplits } from "@/services/demat-transfer";
 import { repairWithdrawalBucketAmounts } from "@/services/investment-withdrawal";
 import { migrateInvestmentsHomeCardPreference } from "@/services/home-card-preferences";
@@ -317,7 +317,10 @@ export default function RootLayout(): React.JSX.Element {
           // Idempotent FD-maturity catch-up pass (docs/INVESTMENT_ACCOUNTS_PROPOSAL.md
           // section 8) — must be correct on its own since there is no reliable
           // background trigger (Doze makes BackgroundFetch unreliable).
-          timeJob("FD maturities", () => materialiseMaturedInvestments(DEFAULT_USER_ID)).catch((e) => logger.warn("Investment maturity check failed:", e));
+          timeJob("FD maturities", () => materialiseMaturedInvestments(DEFAULT_USER_ID))
+            // FDs matured before 5.2.9 counted their whole payout as income: split out the principal. Idempotent.
+            .then(() => repairFDPayoutSplits(DEFAULT_USER_ID))
+            .catch((e) => logger.warn("Investment maturity check failed:", e));
           syncNotifBackgroundTask().catch((e) => logger.warn("Notif background task sync failed:", e));
           syncBackupBackgroundTask().catch((e) => logger.warn("Backup background task sync failed:", e));
           syncBrokerCaptureTask().catch((e) => logger.warn("Broker capture task sync failed:", e));

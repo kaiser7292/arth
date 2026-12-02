@@ -32,6 +32,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { todayIso } from "@/utils/local-date";
 import { LoadingState } from "@/components/ui";
 import { tint } from "@/constants/brand";
+import { accountNumberTail } from "@/utils/account-number";
 
 const ACCOUNT_SUFFIX_MAP_KEY = "recon_account_suffix_map";
 
@@ -587,7 +588,7 @@ export default function NewReconciliationScreen() {
                   </Text>
                   {(acc.account_identifier || accountBalances[acc.id] != null) && (
                     <Text className="text-label text-muted-foreground mt-0.5">
-                      {withPickerBalance(acc.account_identifier ? `****${acc.account_identifier}` : "", accountBalances[acc.id])}
+                      {withPickerBalance(accountNumberTail(acc.account_identifier, "****"), accountBalances[acc.id])}
                     </Text>
                   )}
                 </View>
@@ -637,7 +638,7 @@ export default function NewReconciliationScreen() {
               <Ionicons name="wallet-outline" size={13} color={theme.primary} />
               <Text className="text-label font-semibold ml-1.5" style={{ color: theme.primary }}>
                 {selectedAccount.account_label || selectedAccount.bank_name}
-                {selectedAccount.account_identifier ? ` ····${selectedAccount.account_identifier}` : ""}
+                {accountNumberTail(selectedAccount.account_identifier, " ····")}
               </Text>
             </View>
           )}

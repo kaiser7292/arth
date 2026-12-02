@@ -18,6 +18,7 @@ const mockAdapter = {
     mockSqlite.prepare(sql).all(...(params as never[])) as never[],
   getFirstAsync: async (sql: string, ...params: unknown[]) =>
     (mockSqlite.prepare(sql).get(...(params as never[])) ?? null) as never,
+  withTransactionAsync: async (fn: () => Promise<void>) => fn(),
 };
 
 jest.mock("../../database", () => ({ getDatabase: () => mockAdapter }));
@@ -43,7 +44,7 @@ function seed(
   mockSqlite = new DatabaseSync(":memory:");
   mockSqlite.exec(`
     CREATE TABLE financial_accounts (
-      id TEXT PRIMARY KEY, user_id TEXT, is_active INTEGER DEFAULT 1, bank_name TEXT,
+      id TEXT PRIMARY KEY, user_id TEXT, is_active INTEGER DEFAULT 1, bank_name TEXT, account_label TEXT,
       closed_at TEXT, closed_note TEXT, updated_at TEXT, account_type TEXT
     );
     CREATE TABLE investment_products (
@@ -65,7 +66,8 @@ function seed(
     CREATE TABLE expenses (
       id TEXT PRIMARY KEY, user_id TEXT, amount REAL, currency TEXT, description TEXT,
       account_id TEXT, date TEXT, nature TEXT, source TEXT, status TEXT, created_at TEXT,
-      deleted_at TEXT
+      deleted_at TEXT, updated_at TEXT, credit_kind TEXT, linked_transfer_id TEXT,
+      reclassified_as_transfer INTEGER DEFAULT 0, money_event TEXT
     );
   `);
   mockSqlite.exec(`

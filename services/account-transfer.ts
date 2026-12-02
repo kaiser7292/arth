@@ -36,6 +36,8 @@ export interface AccountTransfer {
 }
 
 export interface CreateTransferParams {
+  /** Use this id instead of a new one (a caller that stamps the id elsewhere first). */
+  id?: string;
   userId: string;
   fromAccountId: string;
   toAccountId: string;
@@ -70,7 +72,7 @@ export async function createTransfer(params: CreateTransferParams): Promise<stri
     throw new Error("Transfer date must be in YYYY-MM-DD format");
   }
   const db = getDatabase();
-  const id = generateUUID();
+  const id = params.id ?? generateUUID();
   const now = new Date().toISOString(); // Local time in ISO format
   await db.runAsync(
     `INSERT INTO account_transfers
