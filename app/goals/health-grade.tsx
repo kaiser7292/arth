@@ -311,16 +311,25 @@ export default function HealthGradeScreen() {
           {/* The full report: net worth, savings trend, spending mix, spikes, and the PDF. */}
           <Pressable
             onPress={() => router.push("/goals/financial-health")}
-            className="rounded-card bg-card border border-border px-4 mb-4 flex-row items-center"
-            style={{ minHeight: 56, gap: 12 }}
             accessibilityRole="button"
+            accessibilityLabel="Full report: net worth, savings trend, spending mix and a PDF"
+            className="mb-4"
           >
-            <Ionicons name="document-text-outline" size={18} color={theme.mutedForeground} />
-            <View className="flex-1">
-              <Text className="text-body font-semibold text-foreground">Full report</Text>
-              <Text className="text-meta text-muted-foreground">Net worth, savings trend, spending mix, and a PDF</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={theme.mutedForeground} />
+            <Card className="flex-row items-center gap-3">
+              <View
+                className="w-9 h-9 rounded-control items-center justify-center"
+                style={{ backgroundColor: theme.alpha("primary", 0.1) }}
+              >
+                <Ionicons name="document-text-outline" size={18} color={theme.primary} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-body font-semibold text-foreground">Full report</Text>
+                <Text className="text-label text-muted-foreground mt-0.5" numberOfLines={1}>
+                  Net worth, savings, spending · PDF
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.mutedForeground} />
+            </Card>
           </Pressable>
 
           {/* Grade scale reference */}

@@ -43,6 +43,11 @@ function gradeColor(grade: string, theme: Theme) {
   return theme.danger;
 }
 
+// Monthly breakdown columns. "Rate" needs room for "-30%" and "100%" on one line; the amounts get
+// a little gap so "-₹15.23K" and "-8%" don't run together.
+const RATE_COL = { width: 40, marginLeft: 4, fontVariant: ["tabular-nums" as const] };
+const AMOUNT_COL = { marginLeft: 6, fontVariant: ["tabular-nums" as const] };
+
 function StatBox({ label, value, color }: { label: string; value: React.ReactNode; color?: string }) {
   return (
     <View className="bg-card rounded-card p-3 border border-border flex-1">
@@ -265,9 +270,6 @@ export default function FinancialHealthReportScreen() {
   return (
     <ScreenContainer padTop={false}>
       {loadFailed && <LoadFailedBanner onRetry={loadData} />}
-      {updating && (
-        <Text className="text-meta text-muted-foreground px-4 pt-2">Updating…</Text>
-      )}
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
@@ -277,6 +279,7 @@ export default function FinancialHealthReportScreen() {
         <View className="px-4 pt-2 pb-1">
           <Text className="text-label text-muted-foreground opacity-60">
             Generated {new Date(report.generatedAt).toLocaleDateString()}
+            {updating ? " · Updating…" : ""}
           </Text>
         </View>
 
@@ -382,13 +385,20 @@ export default function FinancialHealthReportScreen() {
             </Text>
             <Card>
               {/* Bar chart */}
-              <View className="flex-row items-end gap-1.5" style={{ height: 80 }}>
+              <View className="flex-row items-end gap-1" style={{ height: 88 }}>
                 {report.monthlySavingsRates.map((m, i) => {
-                  const h = Math.max(4, (Math.max(0, m.rate) / 100) * 70);
+                  // 64 + the one-line label (~20) + gap fits the 88 high row, even at 100%.
+                  const h = Math.max(4, (Math.min(100, Math.max(0, m.rate)) / 100) * 64);
                   const isLast = i === report.monthlySavingsRates.length - 1;
                   return (
                     <View key={m.month} className="flex-1 items-center gap-1">
-                      <Text className="text-label font-medium" style={{ color: m.rate >= 0 ? theme.success : theme.danger }}>
+                      <Text
+                        className="text-label font-medium"
+                        style={{ color: m.rate >= 0 ? theme.success : theme.danger, fontVariant: ["tabular-nums"] }}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.5}
+                      >
                         {Math.round(m.rate)}%
                       </Text>
                       <View
@@ -404,13 +414,9 @@ export default function FinancialHealthReportScreen() {
                   );
                 })}
               </View>
-              <View className="flex-row gap-1.5 mt-1">
+              <View className="flex-row gap-1 mt-1.5">
                 {report.monthlySavingsRates.map((m) => (
-                  <Text
-                    key={m.month}
-                    className="flex-1 text-center text-muted-foreground"
-                   
-                  >
+                  <Text key={m.month} className="flex-1 text-center text-label text-muted-foreground" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                     {m.month}
                   </Text>
                 ))}
@@ -425,38 +431,44 @@ export default function FinancialHealthReportScreen() {
                 </Text>
                 {/* Header */}
                 <View className="flex-row items-center pb-1.5 mb-1 border-b border-border">
-                  <Text className="text-label font-semibold text-muted-foreground w-12" numberOfLines={1}>Month</Text>
-                  <Text className="text-label font-semibold text-muted-foreground flex-1 text-right">Income</Text>
-                  <Text className="text-label font-semibold text-muted-foreground flex-1 text-right">Spent</Text>
-                  <Text className="text-label font-semibold text-muted-foreground flex-1 text-right">Saved</Text>
-                  <Text className="text-label font-semibold text-muted-foreground w-10 text-right">Rate</Text>
+                  <Text className="text-label font-semibold text-muted-foreground w-11" numberOfLines={1}>Month</Text>
+                  <Text className="text-label font-semibold text-muted-foreground flex-1 text-right" style={AMOUNT_COL} numberOfLines={1}>Income</Text>
+                  <Text className="text-label font-semibold text-muted-foreground flex-1 text-right" style={AMOUNT_COL} numberOfLines={1}>Spent</Text>
+                  <Text className="text-label font-semibold text-muted-foreground flex-1 text-right" style={AMOUNT_COL} numberOfLines={1}>Saved</Text>
+                  <Text className="text-label font-semibold text-muted-foreground text-right" style={RATE_COL} numberOfLines={1}>Rate</Text>
                 </View>
                 {report.monthlySavingsRates.map((m) => (
                   <View key={m.month} className="flex-row items-center py-1.5 border-b border-border">
-                    <Text className="text-label text-muted-foreground w-12">{m.month}</Text>
-                    <Text className="text-label text-foreground flex-1 text-right" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><ReportAmount value={m.income} /></Text>
-                    <Text className="text-label flex-1 text-right" style={{ color: theme.danger }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><ReportAmount value={m.expenses} /></Text>
-                    <Text className="text-label font-medium flex-1 text-right" style={{ color: m.saved >= 0 ? theme.success : theme.danger }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    <Text className="text-label text-muted-foreground w-11" numberOfLines={1}>{m.month}</Text>
+                    <Text className="text-label text-foreground flex-1 text-right" style={AMOUNT_COL} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><ReportAmount value={m.income} /></Text>
+                    <Text className="text-label flex-1 text-right" style={[AMOUNT_COL, { color: theme.danger }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><ReportAmount value={m.expenses} /></Text>
+                    <Text className="text-label font-medium flex-1 text-right" style={[AMOUNT_COL, { color: m.saved >= 0 ? theme.success : theme.danger }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                       <ReportAmount value={m.saved} />
                     </Text>
-                    <Text className="text-label font-semibold w-10 text-right" style={{ color: m.rate >= 30 ? theme.success : m.rate >= 0 ? theme.warning : theme.danger }}>
+                    <Text
+                      className="text-label font-semibold text-right"
+                      style={[RATE_COL, { color: m.rate >= 30 ? theme.success : m.rate >= 0 ? theme.warning : theme.danger }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.7}
+                    >
                       {Math.round(m.rate)}%
                     </Text>
                   </View>
                 ))}
                 {/* Average row */}
                 <View className="flex-row items-center pt-2 mt-1">
-                  <Text className="text-label font-semibold text-foreground w-12">Avg</Text>
-                  <Text className="text-label font-semibold text-foreground flex-1 text-right" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  <Text className="text-label font-semibold text-foreground w-11">Avg</Text>
+                  <Text className="text-label font-semibold text-foreground flex-1 text-right" style={AMOUNT_COL} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     <ReportAmount value={report.monthlySavingsRates.reduce((s, m) => s + m.income, 0) / report.monthlySavingsRates.length} />
                   </Text>
-                  <Text className="text-label font-semibold flex-1 text-right" style={{ color: theme.danger }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  <Text className="text-label font-semibold flex-1 text-right" style={[AMOUNT_COL, { color: theme.danger }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     <ReportAmount value={report.monthlySavingsRates.reduce((s, m) => s + m.expenses, 0) / report.monthlySavingsRates.length} />
                   </Text>
-                  <Text className="text-label font-semibold flex-1 text-right" style={{ color: theme.success }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  <Text className="text-label font-semibold flex-1 text-right" style={[AMOUNT_COL, { color: theme.success }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     <ReportAmount value={report.monthlySavingsRates.reduce((s, m) => s + m.saved, 0) / report.monthlySavingsRates.length} />
                   </Text>
-                  <Text className="text-label font-bold w-10 text-right" style={{ color: report.avgSavingsRate >= 30 ? theme.success : theme.warning }}>
+                  <Text className="text-label font-bold text-right" style={[RATE_COL, { color: report.avgSavingsRate >= 30 ? theme.success : theme.warning }]} numberOfLines={1}>
                     {Math.round(report.avgSavingsRate)}%
                   </Text>
                 </View>
