@@ -4,7 +4,7 @@
  * so other engines (the simulator) can reuse the same tested cycle math instead of
  * carrying a second copy.
  */
-import { todayIso } from "@/utils/date";
+import { addMonthsClamped, todayIso } from "@/utils/date";
 import type { RecurringFrequency } from "@/services/recurring-detector";
 
 /** Returns the Nth occurrence of `weekday` in the given UTC month (0-indexed). ordinal -1 = last. */
@@ -25,14 +25,52 @@ export function nthWeekdayOfMonth(year: number, month: number, ordinal: number, 
   return first.toISOString().slice(0, 10);
 }
 
-/** Add one cycle of `frequency` to `iso` (YYYY-MM-DD). */
-export function addCycle(iso: string, frequency: RecurringFrequency, repeatOrdinal?: number | null, repeatWeekday?: number | null): string {
+/** Months in one cycle, for the frequencies that repeat on a day of the month. */
+export const MONTHS_PER_CYCLE: Partial<Record<RecurringFrequency, number>> = { monthly: 1, quarterly: 3, yearly: 12 };
+
+const dayOf = (iso: string) => Number(iso.slice(8, 10));
+
+function isMonthEnd(iso: string): boolean {
+  const [y, m, d] = iso.split("-").map(Number);
+  return d === new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+/**
+ * The day of the month a reminder belongs on. Usually its start date's day. But the reminder sheet
+ * suggests a start one cycle after the expense, so a 31 Jan expense starts on 28 Feb: there the
+ * expense's own day (31) is the real one.
+ */
+export function cycleDay(startDate: string, sourceDate?: string | null): number {
+  const day = dayOf(startDate);
+  return sourceDate && isMonthEnd(startDate) ? Math.max(day, dayOf(sourceDate)) : day;
+}
+
+/**
+ * Add one cycle of `frequency` to `iso` (YYYY-MM-DD).
+ *
+ * Month-based cycles never spill into the next month: 31 Oct → 30 Nov. `preferredDay` (see
+ * cycleDay) brings the day back once a month is long enough: 30 Nov → 31 Dec. It only applies from
+ * a month's last day, so a date moved by hand to the 15th stays on the 15th. (A date moved by hand
+ * near a month's end becomes the reminder's new start: see updateRule.)
+ */
+export function addCycle(
+  iso: string,
+  frequency: RecurringFrequency,
+  repeatOrdinal?: number | null,
+  repeatWeekday?: number | null,
+  preferredDay?: number | null,
+): string {
+  const months = MONTHS_PER_CYCLE[frequency];
+  if (months) {
+    const next = addMonthsClamped(iso, months);
+    if (!preferredDay || preferredDay <= dayOf(iso) || !isMonthEnd(iso)) return next;
+    const [ny, nm] = next.split("-").map(Number);
+    const day = Math.min(preferredDay, new Date(Date.UTC(ny, nm, 0)).getUTCDate());
+    return `${next.slice(0, 8)}${String(day).padStart(2, "0")}`;
+  }
   const [y, m, d] = iso.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   if (frequency === "weekly") date.setUTCDate(date.getUTCDate() + 7);
-  else if (frequency === "monthly") date.setUTCMonth(date.getUTCMonth() + 1);
-  else if (frequency === "quarterly") date.setUTCMonth(date.getUTCMonth() + 3);
-  else if (frequency === "yearly") date.setUTCFullYear(date.getUTCFullYear() + 1);
   else if (frequency === "last_day_of_month") {
     // Last day of the month following the current date's month.
     date.setUTCMonth(date.getUTCMonth() + 2, 0);
@@ -48,9 +86,15 @@ export function addCycle(iso: string, frequency: RecurringFrequency, repeatOrdin
  * If start_date is today or in the future, use it as-is. If start_date is in the
  * past, project forward to the first future cycle.
  */
-export function firstNextDue(startDate: string, frequency: RecurringFrequency, repeatOrdinal?: number | null, repeatWeekday?: number | null): string {
+export function firstNextDue(
+  startDate: string,
+  frequency: RecurringFrequency,
+  repeatOrdinal?: number | null,
+  repeatWeekday?: number | null,
+  preferredDay: number = cycleDay(startDate),
+): string {
   const today = todayIso();
   let due = startDate;
-  while (due < today) due = addCycle(due, frequency, repeatOrdinal, repeatWeekday);
+  while (due < today) due = addCycle(due, frequency, repeatOrdinal, repeatWeekday, preferredDay);
   return due;
 }
