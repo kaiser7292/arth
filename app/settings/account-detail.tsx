@@ -33,7 +33,15 @@ import {
   getSnapshotCountForAccount,
 } from "@/services/financial-account";
 import type { FinancialAccount, AccountType } from "@/services/financial-account";
-import { getInvestmentProduct, isDematLikeAccountById, isFDIncomplete, isFDEditable, type InvestmentProduct } from "@/services/investment-accounts";
+import {
+  defaultFDName,
+  getInvestmentProduct,
+  isDematLikeAccountById,
+  isFDIncomplete,
+  isFDEditable,
+  isGeneratedFDIdentifier,
+  type InvestmentProduct,
+} from "@/services/investment-accounts";
 import { CompleteFDDetailsSheet } from "@/components/account/CompleteFDDetailsSheet";
 import { FDPartialWithdrawSheet } from "@/components/account/FDPartialWithdrawSheet";
 import { getAllActiveBuckets } from "@/services/yearly-plan";
@@ -558,7 +566,7 @@ export default function AccountDetailScreen() {
                   {account.bank_name}
                 </Text>
                 <Text className="text-meta text-muted-foreground">
-                  ····{account.account_identifier}
+                  {isGeneratedFDIdentifier(account.account_identifier) ? "No receipt number" : `····${account.account_identifier}`}
                 </Text>
               </View>
               <Chip variant="status" className="self-center" tone={account.closed_at ? "neutral" : "success"} label={account.closed_at ? "Closed" : "Open"} />
@@ -598,7 +606,13 @@ export default function AccountDetailScreen() {
               label="Nickname"
               value={labelValue}
               onChangeText={(v) => { setLabelValue(v); setDirty(true); }}
-              placeholder={account ? `${account.bank_name} ****${account.account_identifier}` : "e.g., Salary Account"}
+              placeholder={
+                account
+                  ? isGeneratedFDIdentifier(account.account_identifier)
+                    ? defaultFDName(account.bank_name)
+                    : `${account.bank_name} ****${account.account_identifier}`
+                  : "e.g., Salary Account"
+              }
               maxLength={50}
             />
           </Card>
@@ -868,7 +882,19 @@ export default function AccountDetailScreen() {
               >
                 <Ionicons name="create-outline" size={16} color={theme.data.series[3]} />
                 <Text className="text-body font-semibold ml-2" style={{ color: theme.data.series[3] }}>
-                  {fdEditable ? "Edit fixed deposit" : "Correct amount / bucket"}
+                  {fdEditable ? "Edit fixed deposit" : "Edit name, amount or bucket"}
+                </Text>
+              </Pressable>
+              {/* A new FD like this one: same bank, amount, rate, term and account, starting today. */}
+              <Pressable
+                onPress={() => router.push({ pathname: "/investments/add-fd", params: { duplicateOf: accountId } })}
+                className="flex-row items-center justify-center py-2.5 rounded-control border mt-2"
+                style={{ borderColor: theme.border }}
+                accessibilityRole="button"
+              >
+                <Ionicons name="copy-outline" size={16} color={theme.data.series[3]} />
+                <Text className="text-body font-semibold ml-2" style={{ color: theme.data.series[3] }}>
+                  Duplicate
                 </Text>
               </Pressable>
               {/* Take part of it out before maturity: only while it's active and nothing has matured. */}
@@ -1181,6 +1207,7 @@ export default function AccountDetailScreen() {
         <CompleteFDDetailsSheet
           visible={completeFDVisible}
           product={investmentProduct}
+          account={account}
           editable={fdEditable}
           onDone={() => {
             setCompleteFDVisible(false);

@@ -28,7 +28,11 @@ jest.mock("../../database", () => ({ getDatabase: () => mockAdapter }));
 jest.mock("../../services/settings", () => ({ bumpDataVersion: jest.fn() }));
 jest.mock("../../utils/uuid", () => ({ generateUUID: () => `gen-${++mockNextId}` }));
 
-import { createFDAccount } from "../../services/investment-accounts";
+import {
+  createFDAccount,
+  isGeneratedFDIdentifier,
+  updateFDIdentity,
+} from "../../services/investment-accounts";
 
 function seed() {
   mockNextId = 0;
@@ -38,7 +42,7 @@ function seed() {
       id TEXT PRIMARY KEY, user_id TEXT, account_identifier TEXT, bank_name TEXT,
       account_type TEXT, account_label TEXT, discovered_from_sms INTEGER,
       last_known_balance REAL, last_balance_date TEXT, fund_balance REAL, account_number TEXT,
-      is_active INTEGER DEFAULT 1
+      is_active INTEGER DEFAULT 1, updated_at TEXT
     );
     CREATE TABLE investment_products (
       id TEXT PRIMARY KEY, financial_account_id TEXT, instrument TEXT, valuation TEXT,
@@ -142,5 +146,68 @@ describe("createFDAccount", () => {
         source_account_id: "savings-fa",
       }),
     ).rejects.toThrow(/[Cc]ompounding/);
+  });
+});
+
+describe("FD name and receipt number are optional", () => {
+  const base = {
+    user_id: "u1",
+    bank_name: "HDFC",
+    principal: 50000,
+    interest_rate_pa: 7,
+    interest_method: "simple" as const,
+    start_date: "2026-01-01",
+    maturity_date: "2027-01-01",
+    source_account_id: "savings-fa",
+  };
+  const account = (id: string) =>
+    mockSqlite.prepare("SELECT bank_name, account_label, account_identifier FROM financial_accounts WHERE id = ?").get(id) as {
+      bank_name: string;
+      account_label: string;
+      account_identifier: string;
+    };
+
+  it("blank name and receipt: named after the bank, with a made-up receipt number that has no digits", async () => {
+    seed();
+    const id = await createFDAccount({ ...base, account_identifier: "  " });
+    const a = account(id);
+    expect(a.account_label).toBe("HDFC FD");
+    expect(isGeneratedFDIdentifier(a.account_identifier)).toBe(true);
+    expect(a.account_identifier).not.toMatch(/\d/);
+  });
+
+  it("two FDs at one bank with no receipt numbers don't clash", async () => {
+    seed();
+    const a = await createFDAccount({ ...base });
+    const b = await createFDAccount({ ...base });
+    expect(a).not.toBe(b);
+  });
+
+  it("a typed name and receipt number are kept (spaces removed)", async () => {
+    seed();
+    const id = await createFDAccount({ ...base, account_label: "Tax saver", account_identifier: "AB 12 34" });
+    expect(account(id)).toMatchObject({ account_label: "Tax saver", account_identifier: "AB1234" });
+  });
+
+  it("edit: adding a receipt number later replaces the made-up one; clearing the name goes back to the default", async () => {
+    seed();
+    const id = await createFDAccount({ ...base, account_label: "Tax saver" });
+    await updateFDIdentity(id, { bankName: "HDFC", name: "", receipt: "7788" });
+    expect(account(id)).toMatchObject({ account_label: "HDFC FD", account_identifier: "7788" });
+  });
+
+  it("edit: a blank receipt number keeps the made-up one", async () => {
+    seed();
+    const id = await createFDAccount({ ...base });
+    const made = account(id).account_identifier;
+    await updateFDIdentity(id, { bankName: "HDFC", name: "Holiday", receipt: "" });
+    expect(account(id)).toMatchObject({ account_label: "Holiday", account_identifier: made });
+  });
+
+  it("edit: refuses a receipt number another account at the same bank uses", async () => {
+    seed();
+    await createFDAccount({ ...base, account_identifier: "9911" });
+    const id = await createFDAccount({ ...base });
+    await expect(updateFDIdentity(id, { bankName: "HDFC", name: "", receipt: "9911" })).rejects.toThrow(/already has receipt number/);
   });
 });

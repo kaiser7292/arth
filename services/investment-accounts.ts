@@ -102,7 +102,8 @@ export interface InvestmentProduct {
 export interface CreateFDInput {
   user_id: string;
   bank_name: string;
-  account_identifier: string;
+  /** The receipt number; blank makes one up (fdIdentifierOrNew). */
+  account_identifier?: string;
   account_label?: string;
   principal: number;
   interest_rate_pa: number;
@@ -114,6 +115,77 @@ export interface CreateFDInput {
   renewal_mode?: FDRenewalMode;
   /** The bank's maturity figure when it differs from Arth's (same as setFDMaturityOverride). */
   maturity_amount_override?: number | null;
+}
+
+// ─── Name and receipt number ──────────────────────────────
+
+/**
+ * The receipt number is optional (owner, Dec 2026). Without one, the FD still needs an
+ * identifier (financial_accounts tells accounts at one bank apart by it), so Arth makes one up:
+ * letters only, so matching a closure SMS by deposit number (pickFdForClosure compares digits)
+ * can never hit it; that FD is matched by amount instead.
+ */
+const GENERATED_FD_ID = /^FD-[A-Z]{6}$/;
+
+export function newFDIdentifier(): string {
+  let s = "FD-";
+  for (let i = 0; i < 6; i++) s += String.fromCharCode(65 + Math.floor(Math.random() * 26));
+  return s;
+}
+
+/** True for an identifier Arth made up because no receipt number was given. */
+export function isGeneratedFDIdentifier(identifier: string | null | undefined): boolean {
+  return GENERATED_FD_ID.test(identifier ?? "");
+}
+
+/** The receipt number to store: what the user typed (spaces removed), or a made-up one. */
+export function fdIdentifierOrNew(receipt: string | null | undefined): string {
+  const typed = (receipt ?? "").replace(/\s+/g, "");
+  return typed || newFDIdentifier();
+}
+
+/** The name an FD gets when none is typed. */
+export function defaultFDName(bankName: string): string {
+  return `${bankName.trim()} FD`;
+}
+
+/**
+ * Changes an FD's bank, name or receipt number (the edit form). A blank name goes back to the
+ * default; a blank receipt number keeps a made-up one (or makes one). Refuses a receipt number
+ * another open account at the same bank already uses.
+ */
+export async function updateFDIdentity(
+  financialAccountId: string,
+  input: { bankName: string; name: string; receipt: string },
+): Promise<void> {
+  const db = getDatabase();
+  const account = await db.getFirstAsync<{ user_id: string; account_identifier: string; account_type: string }>(
+    "SELECT user_id, account_identifier, account_type FROM financial_accounts WHERE id = ?;",
+    financialAccountId,
+  );
+  if (!account) throw new Error("Fixed deposit not found");
+  const bankName = input.bankName.trim();
+  if (!bankName) throw new Error("Bank name is required");
+  const typed = input.receipt.replace(/\s+/g, "");
+  const identifier = typed || (isGeneratedFDIdentifier(account.account_identifier) ? account.account_identifier : newFDIdentifier());
+  const clash = await db.getFirstAsync<{ id: string }>(
+    `SELECT id FROM financial_accounts
+      WHERE user_id = ? AND account_identifier = ? AND bank_name = ? AND account_type = ? AND id != ? AND is_active = 1;`,
+    account.user_id,
+    identifier,
+    bankName,
+    account.account_type,
+    financialAccountId,
+  );
+  if (clash) throw new Error(`Another ${bankName} account already has receipt number ${identifier}.`);
+  await db.runAsync(
+    `UPDATE financial_accounts SET bank_name = ?, account_label = ?, account_identifier = ?, updated_at = datetime('now') WHERE id = ?;`,
+    bankName,
+    input.name.trim() || defaultFDName(bankName),
+    identifier,
+    financialAccountId,
+  );
+  bumpDataVersion();
 }
 
 // ─── Create ───────────────────────────────────────────────
@@ -218,8 +290,8 @@ export async function createFDAccount(input: CreateFDInput): Promise<string> {
     userId: input.user_id,
     bankName: input.bank_name,
     accountType: "investment",
-    accountIdentifier: input.account_identifier,
-    accountLabel: input.account_label ?? `${input.bank_name} FD`,
+    accountIdentifier: fdIdentifierOrNew(input.account_identifier),
+    accountLabel: input.account_label?.trim() || defaultFDName(input.bank_name),
     initialBalance: input.principal,
   });
 
@@ -256,7 +328,8 @@ export async function createFDAccount(input: CreateFDInput): Promise<string> {
 export interface CreateFDShellInput {
   user_id: string;
   bank_name: string;
-  account_identifier: string;
+  /** The receipt number; blank makes one up (fdIdentifierOrNew). */
+  account_identifier?: string;
   account_label?: string;
   principal: number;
   start_date: string;
@@ -305,8 +378,8 @@ export async function createFDAccountShell(input: CreateFDShellInput): Promise<s
     userId: input.user_id,
     bankName: input.bank_name,
     accountType: "investment",
-    accountIdentifier: input.account_identifier,
-    accountLabel: input.account_label ?? `${input.bank_name} FD`,
+    accountIdentifier: fdIdentifierOrNew(input.account_identifier),
+    accountLabel: input.account_label?.trim() || defaultFDName(input.bank_name),
     initialBalance: input.principal,
   });
 
@@ -1590,6 +1663,147 @@ async function finaliseScheduleEntry(scheduleId: string): Promise<void> {
      WHERE id = ? AND closed_at IS NULL;`,
     entry.financial_account_id,
   );
+
+  // The payout: principal back from the FD as a transfer, only the interest as income.
+  try {
+    await splitFDPayout(scheduleId);
+  } catch (e) {
+    logger.warn(`FD payout split failed for ${scheduleId} (non-fatal):`, e);
+  }
+}
+
+/** Below this, what's left after the principal is rounding, not interest. */
+const MIN_FD_INTEREST = 1;
+
+/**
+ * An FD's payout credit holds the principal coming back as well as the interest. Putting the
+ * principal into an FD is a transfer (Mark as Fixed Deposit, createFDAccount), so taking it out
+ * must be one too, or money in counts 1L of "income" that was only ever the user's own money.
+ *
+ *   payout ≈ principal (or a principal-only credit when the bank paid in two): the whole credit
+ *            becomes the transfer FD → bank (reclassified_as_transfer = 1).
+ *   payout > principal: a transfer of the principal FD → bank; the credit keeps only the
+ *            interest (credit_kind 'interest') and points at the transfer with
+ *            reclassified_as_transfer = 0, the same shape as an investment withdrawal's gain, so
+ *            deleting the transfer puts the principal back on it (restoreGainCreditsInTxn).
+ *   payout < principal (closed early with a penalty): the whole payout is the transfer.
+ *
+ * The transfer is stamped on the schedule entry (linked_transfer_id), which keeps it out of the
+ * FD's partial withdrawals and marks the entry as done: a deleted transfer stays stamped, so an
+ * undo is never redone. The bank account's balance is unchanged either way. Idempotent.
+ * Returns the transfer id, or null when there was nothing to split.
+ */
+export async function splitFDPayout(scheduleId: string): Promise<string | null> {
+  const db = getDatabase();
+  const entry = await db.getFirstAsync<{
+    kind: string;
+    status: string;
+    principal_component: number | null;
+    linked_expense_id: string | null;
+    linked_transfer_id: string | null;
+    financial_account_id: string;
+    bank_name: string;
+    account_label: string | null;
+  }>(
+    `SELECT se.kind, se.status, se.principal_component, se.linked_expense_id, se.linked_transfer_id,
+            ip.financial_account_id, fa.bank_name, fa.account_label
+       FROM investment_schedule_entries se
+       JOIN investment_products ip ON ip.id = se.product_id
+       JOIN financial_accounts fa ON fa.id = ip.financial_account_id
+      WHERE se.id = ?;`,
+    scheduleId,
+  );
+  if (!entry || entry.kind !== "maturity" || entry.status !== "materialised") return null;
+  if (!entry.linked_expense_id || entry.linked_transfer_id) return null;
+  const principal = entry.principal_component ?? 0;
+  if (!(principal > 0)) return null;
+
+  const credit = await db.getFirstAsync<{
+    id: string;
+    user_id: string;
+    account_id: string | null;
+    amount: number;
+    date: string;
+    status: string;
+    linked_transfer_id: string | null;
+    reclassified_as_transfer: number | null;
+  }>(
+    `SELECT id, user_id, account_id, amount, date, status, linked_transfer_id, reclassified_as_transfer
+       FROM expenses WHERE id = ? AND nature = 'credit' AND deleted_at IS NULL;`,
+    entry.linked_expense_id,
+  );
+  if (!credit || credit.status !== "approved" || !credit.account_id) return null;
+  if (credit.account_id === entry.financial_account_id) return null;
+  if (credit.linked_transfer_id || credit.reclassified_as_transfer === 1) return null;
+
+  const interest = round2(credit.amount - principal);
+  const wholeCredit = interest < MIN_FD_INTEREST;
+  const moved = wholeCredit ? credit.amount : principal;
+  const name = entry.account_label ?? `${entry.bank_name} FD`;
+
+  const transferId = await createTransfer({
+    userId: credit.user_id || DEFAULT_USER_ID,
+    fromAccountId: entry.financial_account_id,
+    toAccountId: credit.account_id,
+    amount: round2(moved),
+    description: `${name} matured`,
+    date: credit.date,
+    linkedExpenseId: wholeCredit ? credit.id : undefined,
+    source: "manual",
+  });
+  if (wholeCredit) {
+    await db.runAsync(
+      `UPDATE expenses SET reclassified_as_transfer = 1, linked_transfer_id = ?, money_event = NULL, updated_at = datetime('now')
+        WHERE id = ?;`,
+      transferId,
+      credit.id,
+    );
+  } else {
+    await db.runAsync(
+      `UPDATE expenses
+          SET amount = ?, credit_kind = 'interest', linked_transfer_id = ?, reclassified_as_transfer = 0,
+              money_event = NULL, updated_at = datetime('now')
+        WHERE id = ?;`,
+      interest,
+      transferId,
+      credit.id,
+    );
+  }
+  await db.runAsync(`UPDATE investment_schedule_entries SET linked_transfer_id = ? WHERE id = ?;`, transferId, scheduleId);
+  bumpDataVersion();
+  return transferId;
+}
+
+/**
+ * FDs that matured before 5.2.9 counted their whole payout as income. Splits each one's payout
+ * (splitFDPayout) once: only the last maturity of a matured FD (earlier ones were renewals, whose
+ * credit is interest only), and only entries never split, so an undone split stays undone.
+ * Idempotent. Returns how many it split.
+ */
+export async function repairFDPayoutSplits(userId: string): Promise<number> {
+  const db = getDatabase();
+  const rows = await db.getAllAsync<{ id: string }>(
+    `SELECT se.id FROM investment_schedule_entries se
+       JOIN investment_products ip ON ip.id = se.product_id
+       JOIN financial_accounts fa ON fa.id = ip.financial_account_id
+      WHERE fa.user_id = ? AND ip.valuation = 'contract' AND ip.status = 'matured'
+        AND se.kind = 'maturity' AND se.status = 'materialised'
+        AND se.linked_expense_id IS NOT NULL AND se.linked_transfer_id IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM investment_schedule_entries later
+           WHERE later.product_id = se.product_id AND later.event_num > se.event_num
+        );`,
+    userId,
+  );
+  let split = 0;
+  for (const r of rows) {
+    try {
+      if (await splitFDPayout(r.id)) split++;
+    } catch (e) {
+      logger.warn(`FD payout repair failed for ${r.id} (non-fatal):`, e);
+    }
+  }
+  return split;
 }
 
 /**
@@ -1873,6 +2087,17 @@ export async function settleMaturedFDs(userId: string): Promise<number> {
         match[0].id,
         e.schedule_id,
       );
+      // Paid in two: the second credit is the interest (the first becomes the transfer on close).
+      if (match.length === 2) {
+        try {
+          await db.runAsync(
+            `UPDATE expenses SET credit_kind = 'interest' WHERE id = ? AND credit_kind IS NULL;`,
+            match[1].id,
+          );
+        } catch (err) {
+          logger.warn("Marking FD interest credit failed (non-fatal):", err);
+        }
+      }
 
       if (match.every((c) => c.status === "approved")) {
         await finaliseScheduleEntry(e.schedule_id);

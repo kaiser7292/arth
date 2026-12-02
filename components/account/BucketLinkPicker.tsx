@@ -7,7 +7,7 @@ import { formatAmount } from "@/utils/format";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getFYStartMonth } from "@/services/settings";
 import { getCurrentFY, getFYLabel } from "@/utils/fiscal-year";
-import { getSelectableInvestmentBuckets, type InvestmentBucket } from "@/services/yearly-plan";
+import { getInvestmentBucketById, getSelectableInvestmentBuckets, type InvestmentBucket } from "@/services/yearly-plan";
 import { logger } from "@/utils/logger";
 
 /**
@@ -18,10 +18,13 @@ import { logger } from "@/utils/logger";
 export function BucketLinkPicker({
   value,
   onChange,
+  keepBucketId = null,
   className = "",
 }: {
   value: string | null;
   onChange: (bucketId: string | null) => void;
+  /** A bucket already linked: listed even when it's from a past year, so the link stays visible and can be removed. */
+  keepBucketId?: string | null;
   /** Applied to the card wrapper. */
   className?: string;
 }) {
@@ -33,7 +36,11 @@ export function BucketLinkPicker({
     const startMonth = getFYStartMonth();
     const currentFY = String(getCurrentFY(startMonth));
     getSelectableInvestmentBuckets(DEFAULT_USER_ID)
-      .then((list) => {
+      .then(async (list) => {
+        if (keepBucketId && !list.some((b) => b.id === keepBucketId)) {
+          const linked = await getInvestmentBucketById(keepBucketId);
+          if (linked) list.unshift(linked);
+        }
         if (cancelled) return;
         list.sort((a, b) => {
           const aCur = a.financial_year === currentFY ? 1 : 0;
@@ -48,7 +55,7 @@ export function BucketLinkPicker({
         if (!cancelled) setBuckets([]);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [keepBucketId]);
 
   if (buckets.length === 0) return null;
   const startMonth = getFYStartMonth();
