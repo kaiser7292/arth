@@ -98,7 +98,7 @@ artha/
 3. **SMS pipeline** — `sms-reader → sms-parser → sms-orchestrator → sms-to-expense`. Reader fetches raw SMS, parser extracts fields, orchestrator deduplicates + routes, sms-to-expense creates pending expenses.
 4. **Review queue** — All auto-detected data goes through approve/edit/reject before appearing in reports.
 5. **Fiscal year** — Indian FY (Apr 1 – Mar 31) default. Drives yearly plans, savings rates, YoY.
-6. **Soft delete everywhere** — `deleted_at` column, 30-day auto-purge, restorable from recycle bin.
+6. **Soft delete everywhere** — `deleted_at` column, restorable from the recycle bin. Nothing purges automatically.
 7. **Single source of truth for transactions** — Migration 005 unified credits + debits + ledger adjustments into the `expenses` table. `nature` column distinguishes them. The legacy `account_credits` table is kept only for backward-compat during restore.
 
 ---

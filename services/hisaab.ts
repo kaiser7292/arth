@@ -189,26 +189,16 @@ export async function restorePerson(id: string): Promise<void> {
 }
 
 /**
- * Restore all inactive persons for a user.
- */
-export async function restoreAllPersons(userId: string): Promise<number> {
-  const db = getDatabase();
-  const now = new Date().toISOString(); // Local time in ISO format
-  const result = await db.runAsync(
-    "UPDATE hisaab_persons SET is_active = 1, updated_at = ? WHERE owner_user_id = ? AND is_active = 0;",
-    now,
-    userId,
-  );
-  if (result.changes > 0) bumpDataVersion();
-  return result.changes;
-}
-
-/**
  * Permanently delete an inactive person and all their entries.
  */
-export async function hardDeletePerson(id: string): Promise<void> {
+export async function hardDeletePerson(id: string): Promise<boolean> {
   const db = getDatabase();
+  let removed = false;
   await db.withTransactionAsync(async () => {
+    // Restored meanwhile: nothing is touched.
+    const gone = await db.getFirstAsync<{ id: string }>("SELECT id FROM hisaab_persons WHERE id = ? AND is_active = 0;", id);
+    if (!gone) return;
+    removed = true;
     // Delete hisaab entries created by multi-splits for this person (before deleting splits)
     await db.runAsync(
       "DELETE FROM hisaab_entries WHERE id IN (SELECT hisaab_entry_id FROM expense_splits WHERE hisaab_person_id = ? AND hisaab_entry_id IS NOT NULL);",
@@ -228,21 +218,7 @@ export async function hardDeletePerson(id: string): Promise<void> {
     await db.runAsync("DELETE FROM hisaab_persons WHERE id = ? AND is_active = 0;", id);
   });
   bumpDataVersion();
-}
-
-/**
- * Permanently delete all inactive persons for a user.
- */
-export async function purgeAllInactivePersons(userId: string): Promise<number> {
-  const db = getDatabase();
-  const rows = await db.getAllAsync<{ id: string }>(
-    "SELECT id FROM hisaab_persons WHERE owner_user_id = ? AND is_active = 0;",
-    userId,
-  );
-  for (const row of rows) {
-    await hardDeletePerson(row.id);
-  }
-  return rows.length;
+  return removed;
 }
 
 /**

@@ -73,7 +73,7 @@ Action: Reclassified by Rule. Scan the list, edit any miscategorized ones. You c
 
 - Not a detailed edit history - Arth doesn't version fields per edit. It just tracks the "current action state" of each record.
 - Not a time-stamped event stream - the "when" is the record's `updated_at`, not when you tapped the button.
-- Not a hard-delete restorer - once a record is past 30 days in the Recycle Bin it's gone from the audit log too.
+- Not a hard-delete restorer - once a record is deleted forever from the Recycle Bin it can't be brought back from here.
 - Not a bulk-action tool - it's read-only. To undo something, open the record and take the opposite action.
 
 ## Tips

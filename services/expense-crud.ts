@@ -611,12 +611,13 @@ export async function permanentlyDeleteExpense(id: string): Promise<void> {
       "SELECT hisaab_entry_id FROM expense_splits WHERE expense_id = ?;",
       id,
     );
+    // The split rows point at the entries, so they go first or the database refuses.
+    await db.runAsync("DELETE FROM expense_splits WHERE expense_id = ?;", id);
     for (const s of multiSplitEntries) {
       if (s.hisaab_entry_id) {
         await db.runAsync("DELETE FROM hisaab_entries WHERE id = ?;", s.hisaab_entry_id);
       }
     }
-    await db.runAsync("DELETE FROM expense_splits WHERE expense_id = ?;", id);
     // Clear FK references that would block DELETE
     await db.runAsync("UPDATE expenses SET refund_of_expense_id = NULL WHERE refund_of_expense_id = ?;", id);
     await db.runAsync("UPDATE expenses SET matched_forecast_id = NULL WHERE matched_forecast_id = ?;", id);
@@ -649,6 +650,8 @@ export async function permanentlyDeleteExpense(id: string): Promise<void> {
     // account_transfers can reference an expense as either the forecast or the realized side (migration 001:516-517)
     await db.runAsync("UPDATE account_transfers SET linked_forecast_id = NULL WHERE linked_forecast_id = ?;", id);
     await db.runAsync("UPDATE account_transfers SET linked_expense_id = NULL WHERE linked_expense_id = ?;", id);
+    // A statement line matched to it: without this one reconciled row can't be deleted.
+    await db.runAsync("UPDATE reconciliation_items SET matched_expense_id = NULL WHERE matched_expense_id = ?;", id);
     // Guardrail (v14.8.0): reminder_fulfillments.expense_id is a plain column
     // with a UNIQUE constraint but NO FK — nothing cascades when the expense
     // is hard-deleted. Clear the fulfillment row explicitly so audit history
@@ -681,60 +684,75 @@ export async function permanentlyDeleteExpense(id: string): Promise<void> {
   bumpDataVersion();
 }
 
-/**
- * Restore a soft-deleted expense.
- */
+/** SQLite takes a limited number of parameters per statement. */
+const ID_CHUNK = 500;
+function idChunks(ids: readonly string[]): string[][] {
+  const out: string[][] = [];
+  for (let i = 0; i < ids.length; i += ID_CHUNK) out.push(ids.slice(i, i + ID_CHUNK));
+  return out;
+}
+
+/** Restore one transaction from the recycle bin. */
 export async function restoreExpense(id: string): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(
-    "UPDATE expenses SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ?;",
-    id,
-  );
-  // v17.0.0 — if restored expense had an active investment link, re-credit bucket.
-  try {
-    const { onExpenseDeletedOrRestored } = await import(
-      "./expense-investment-link"
-    );
-    await onExpenseDeletedOrRestored(id);
-  } catch (e) {
-    logger.warn("expense-investment-link restore failed (non-fatal)", e);
-  }
-  // v17.4.0 — if restored expense is a loan EMI link, re-mark installment paid.
-  try {
-    const { onExpenseDeletedOrRestored: onLoanRestore } = await import(
-      "./expense-loan-link"
-    );
-    await onLoanRestore(id);
-  } catch (e) {
-    logger.warn("expense-loan-link restore failed (non-fatal)", e);
-  }
-  bumpDataVersion();
+  await restoreExpenses([id]);
 }
 
 /**
- * Get all soft-deleted expenses (recycle bin).
- * Excludes credits — those live in a dedicated "Credits" section in the recycle bin
- * and are fetched via getDeletedCredits() in services/account-credit.ts.
+ * Restore transactions from the recycle bin: money in and out alike. Their investment and loan
+ * links count again, however many come back at once. Rows hidden by the start date stay hidden.
  */
+export async function restoreExpenses(ids: readonly string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const db = getDatabase();
+  let changes = 0;
+  for (const chunk of idChunks(ids)) {
+    const result = await db.runAsync(
+      `UPDATE expenses SET deleted_at = NULL, updated_at = datetime('now')
+       WHERE id IN (${chunk.map(() => "?").join(",")}) AND ${IN_RECYCLE_BIN};`,
+      ...chunk,
+    );
+    changes += result.changes;
+  }
+  for (const id of ids) {
+    // v17.0.0 — if restored expense had an active investment link, re-credit bucket.
+    try {
+      const { onExpenseDeletedOrRestored } = await import("./expense-investment-link");
+      await onExpenseDeletedOrRestored(id);
+    } catch (e) {
+      logger.warn("expense-investment-link restore failed (non-fatal)", e);
+    }
+    // v17.4.0 — if restored expense is a loan EMI link, re-mark installment paid.
+    try {
+      const { onExpenseDeletedOrRestored: onLoanRestore } = await import("./expense-loan-link");
+      await onLoanRestore(id);
+    } catch (e) {
+      logger.warn("expense-loan-link restore failed (non-fatal)", e);
+    }
+  }
+  bumpDataVersion();
+  return changes;
+}
+
+/** Every transaction in the recycle bin, money in and out, latest deleted first. */
 export async function getDeletedExpenses(userId: string): Promise<Expense[]> {
   const db = getDatabase();
   return db.getAllAsync<Expense>(
     `SELECT * FROM expenses
-     WHERE user_id = ? AND ${IN_RECYCLE_BIN} AND nature != 'credit'
+     WHERE user_id = ? AND ${IN_RECYCLE_BIN}
      ORDER BY deleted_at DESC;`,
     userId,
   );
 }
 
 /**
- * Get all rejected expenses (not deleted).
- * Excludes credits — rejected credits are surfaced via the credits section.
+ * Every transaction turned down in review, money in and out. Bills aren't here: a paid or dismissed
+ * bill is also marked 'rejected', and approving it would bring it back as still to pay.
  */
 export async function getRejectedExpenses(userId: string): Promise<Expense[]> {
   const db = getDatabase();
   return db.getAllAsync<Expense>(
     `SELECT * FROM expenses
-     WHERE user_id = ? AND status = 'rejected' AND deleted_at IS NULL AND nature != 'credit'
+     WHERE user_id = ? AND status = 'rejected' AND deleted_at IS NULL AND nature != 'forecast'
      ORDER BY updated_at DESC;`,
     userId,
   );
@@ -746,13 +764,29 @@ export async function getRejectedExpenses(userId: string): Promise<Expense[]> {
  * Clears foreign key references before deleting.
  */
 export async function purgeOldDeletedExpenses(userId: string, daysOld = 30): Promise<number> {
-  const db = getDatabase();
   // Build the target condition for soft-deleted expenses
   const condition = daysOld === 0
     ? `user_id = ? AND ${IN_RECYCLE_BIN}`
     : `user_id = ? AND ${IN_RECYCLE_BIN} AND deleted_at < datetime('now', '-' || ? || ' days')`;
   const params = daysOld === 0 ? [userId] : [userId, daysOld];
+  const changes = await purgeWhere(condition, params);
+  if (changes > 0) bumpDataVersion();
+  return changes;
+}
 
+/** Delete these for good. Only ones already in the recycle bin: anything else is left alone. */
+export async function permanentlyDeleteExpenses(ids: readonly string[]): Promise<number> {
+  let changes = 0;
+  for (const chunk of idChunks(ids)) {
+    changes += await purgeWhere(`id IN (${chunk.map(() => "?").join(",")}) AND ${IN_RECYCLE_BIN}`, chunk);
+  }
+  if (changes > 0) bumpDataVersion();
+  return changes;
+}
+
+/** Hard-delete the expenses matching `condition`, clearing everything that points at them first. */
+async function purgeWhere(condition: string, params: (string | number)[]): Promise<number> {
+  const db = getDatabase();
   let changes = 0;
   await db.withTransactionAsync(async () => {
     // Collect split hisaab entry IDs (legacy binary-split via expenses.split_hisaab_entry_id) before clearing FKs
@@ -776,13 +810,14 @@ export async function purgeOldDeletedExpenses(userId: string, daysOld = 30): Pro
     }
 
     // Cascade multi-split child rows + their linked hisaab entries
-    for (const row of multiSplitRows) {
-      await db.runAsync("DELETE FROM hisaab_entries WHERE id = ?;", row.hisaab_entry_id);
-    }
+    // The split rows point at the entries, so they go first or the database refuses.
     await db.runAsync(
       `DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`,
       ...params,
     );
+    for (const row of multiSplitRows) {
+      await db.runAsync("DELETE FROM hisaab_entries WHERE id = ?;", row.hisaab_entry_id);
+    }
 
     // Clear FK references pointing to expenses we're about to delete
     await db.runAsync(`UPDATE expenses SET refund_of_expense_id = NULL WHERE refund_of_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
@@ -806,6 +841,8 @@ export async function purgeOldDeletedExpenses(userId: string, daysOld = 30): Pro
     // already cleared these; bulk path now mirrors that exactly.
     await db.runAsync(`UPDATE account_transfers SET linked_forecast_id = NULL WHERE linked_forecast_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
     await db.runAsync(`UPDATE account_transfers SET linked_expense_id = NULL WHERE linked_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
+    // A statement line matched to one: without this a single reconciled row fails the whole batch.
+    await db.runAsync(`UPDATE reconciliation_items SET matched_expense_id = NULL WHERE matched_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
     await db.runAsync(`DELETE FROM reminder_fulfillments WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
     // expense_edit_history.expense_id has no FK — clear explicitly, mirroring
     // the single-row permanentlyDeleteExpense path.
@@ -829,54 +866,7 @@ export async function purgeOldDeletedExpenses(userId: string, daysOld = 30): Pro
     const result = await db.runAsync(`DELETE FROM expenses WHERE ${condition};`, ...params);
     changes = result.changes;
   });
-
-  if (changes > 0) bumpDataVersion();
   return changes;
-}
-
-/**
- * Restore all soft-deleted expenses for a user.
- */
-export async function restoreAllDeletedExpenses(userId: string): Promise<number> {
-  const db = getDatabase();
-  const result = await db.runAsync(
-    `UPDATE expenses SET deleted_at = NULL, updated_at = datetime('now') WHERE user_id = ? AND ${IN_RECYCLE_BIN};`,
-    userId,
-  );
-  if (result.changes > 0) bumpDataVersion();
-  return result.changes;
-}
-
-/**
- * Bulk-approve all rejected expenses for a user.
- */
-export async function approveAllRejectedExpenses(userId: string): Promise<number> {
-  const db = getDatabase();
-  const result = await db.runAsync(
-    "UPDATE expenses SET status = 'approved', updated_at = datetime('now') WHERE user_id = ? AND status = 'rejected' AND deleted_at IS NULL;",
-    userId,
-  );
-  if (result.changes > 0) bumpDataVersion();
-  return result.changes;
-}
-
-/**
- * Soft-delete all rejected expenses for a user.
- * Clears pending_sms references so rescan can re-detect.
- */
-export async function deleteAllRejectedExpenses(userId: string): Promise<number> {
-  const db = getDatabase();
-  // Clear SMS tracking so rescan re-detects
-  await db.runAsync(
-    "DELETE FROM pending_sms WHERE expense_id IN (SELECT id FROM expenses WHERE user_id = ? AND status = 'rejected' AND deleted_at IS NULL);",
-    userId,
-  );
-  const result = await db.runAsync(
-    "UPDATE expenses SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE user_id = ? AND status = 'rejected' AND deleted_at IS NULL;",
-    userId,
-  );
-  if (result.changes > 0) bumpDataVersion();
-  return result.changes;
 }
 
 /**
@@ -1082,11 +1072,12 @@ export async function rejectExpense(id: string): Promise<void> {
       id,
     );
     const bridgeHisaabIds = bridgeRows.map((r) => r.hisaab_entry_id).filter(Boolean) as string[];
+    // The split rows point at the entries, so they go first or the database refuses.
+    await db.runAsync(`DELETE FROM expense_splits WHERE expense_id = ?;`, id);
     if (bridgeHisaabIds.length > 0) {
       const ph = bridgeHisaabIds.map(() => "?").join(",");
       await db.runAsync(`DELETE FROM hisaab_entries WHERE id IN (${ph});`, ...bridgeHisaabIds);
     }
-    await db.runAsync(`DELETE FROM expense_splits WHERE expense_id = ?;`, id);
 
     await db.runAsync(
       `UPDATE expenses SET amount = COALESCE(split_original_amount, amount),
@@ -1218,11 +1209,12 @@ export async function rejectExpenses(ids: string[]): Promise<void> {
       ...ids,
     );
     const bridgeHisaabIds = bridgeRows.map((r) => r.hisaab_entry_id).filter(Boolean) as string[];
+    // The split rows point at the entries, so they go first or the database refuses.
+    await db.runAsync(`DELETE FROM expense_splits WHERE expense_id IN (${placeholders});`, ...ids);
     if (bridgeHisaabIds.length > 0) {
       const hp = bridgeHisaabIds.map(() => "?").join(",");
       await db.runAsync(`DELETE FROM hisaab_entries WHERE id IN (${hp});`, ...bridgeHisaabIds);
     }
-    await db.runAsync(`DELETE FROM expense_splits WHERE expense_id IN (${placeholders});`, ...ids);
 
     await db.runAsync(
       `UPDATE expenses SET amount = COALESCE(split_original_amount, amount),

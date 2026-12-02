@@ -145,38 +145,6 @@ export async function restorePaymentMode(id: string): Promise<void> {
 }
 
 /**
- * Restore all inactive payment modes for a user.
- */
-export async function restoreAllPaymentModes(userId: string): Promise<number> {
-  const db = getDatabase();
-  const result = await db.runAsync(
-    "UPDATE payment_modes SET is_active = 1 WHERE user_id = ? AND is_active = 0;",
-    userId,
-  );
-  if (result.changes > 0) bumpDataVersion();
-  return result.changes;
-}
-
-/**
- * Hard-delete all inactive payment modes for a user (where no expenses are linked).
- */
-export async function purgeAllInactivePaymentModes(userId: string): Promise<number> {
-  const db = getDatabase();
-  const rows = await db.getAllAsync<{ id: string }>(
-    `SELECT pm.id FROM payment_modes pm
-     WHERE pm.user_id = ? AND pm.is_active = 0
-       AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.payment_mode_id = pm.id AND e.deleted_at IS NULL);`,
-    userId,
-  );
-  let deleted = 0;
-  for (const row of rows) {
-    const ok = await hardDeletePaymentMode(row.id);
-    if (ok) deleted++;
-  }
-  return deleted;
-}
-
-/**
  * Get the count of non-deleted expenses linked to a payment mode.
  */
 export async function getPaymentModeExpenseCount(id: string): Promise<number> {
@@ -201,10 +169,11 @@ export async function hardDeletePaymentMode(id: string): Promise<boolean> {
   const count = await getPaymentModeExpenseCount(id);
   if (count > 0) return false;
 
-  // Delete junction rows linking this payment mode to accounts
-  await db.runAsync("DELETE FROM account_payment_modes WHERE payment_mode_id = ?;", id);
-
-  await db.runAsync("DELETE FROM payment_modes WHERE id = ?;", id);
+  // Together, so a mode that can't go (a deleted transaction still uses it) keeps its accounts.
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("DELETE FROM account_payment_modes WHERE payment_mode_id = ?;", id);
+    await db.runAsync("DELETE FROM payment_modes WHERE id = ?;", id);
+  });
   bumpDataVersion();
   return true;
 }

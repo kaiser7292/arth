@@ -513,31 +513,11 @@ export async function restoreUserTemplate(id: string): Promise<void> {
   await bumpDataVersion();
 }
 
-export async function restoreAllUserTemplates(): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(
-    `UPDATE sms_template_patterns SET deleted_at = NULL, updated_at = datetime('now') WHERE source = 'user' AND user_id = ? AND deleted_at IS NOT NULL;`,
-    DEFAULT_USER_ID,
-  );
-  invalidateTemplateCache();
-  await bumpDataVersion();
-}
-
 export async function hardDeleteUserTemplate(id: string): Promise<void> {
   const db = getDatabase();
   await db.runAsync(
     `DELETE FROM sms_template_patterns WHERE id = ? AND source = 'user';`,
     id,
-  );
-  invalidateTemplateCache();
-  await bumpDataVersion();
-}
-
-export async function purgeDeletedUserTemplates(): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(
-    `DELETE FROM sms_template_patterns WHERE source = 'user' AND user_id = ? AND deleted_at IS NOT NULL;`,
-    DEFAULT_USER_ID,
   );
   invalidateTemplateCache();
   await bumpDataVersion();

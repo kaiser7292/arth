@@ -410,11 +410,28 @@ export async function markSmsFailed(
 }
 
 /**
+ * Erase the transaction a message became: the ordinary delete first (loan EMI, bucket, reminder
+ * and split-payment links are undone), then the permanent one, which clears everything that still
+ * points at it in one database transaction. Stopped in between, it's simply in the recycle bin.
+ */
+async function eraseSmsTransaction(expenseId: string): Promise<void> {
+  // Imported here: expense-crud reads SMS itself.
+  const { deleteExpense, permanentlyDeleteExpense } = await import("@/services/expense-crud");
+  const row = await getDatabase().getFirstAsync<{ deleted_at: string | null }>(
+    "SELECT deleted_at FROM expenses WHERE id = ?;",
+    expenseId,
+  );
+  if (!row) return;
+  if (!row.deleted_at) await deleteExpense(expenseId);
+  await permanentlyDeleteExpense(expenseId);
+}
+
+/**
  * Delete a pending_sms record.
  * Removes the dedup block so a future scan can re-detect the same SMS.
- * If the SMS produced an expense/credit row, that linked row is also hard-deleted
- * (including any inbound FKs from hisaab_entries). Callers should have warned
- * the user about this cascade before invoking.
+ * If the SMS produced an expense/credit row, that row is erased first, so a failure never
+ * leaves a live transaction without its message (the next scan would add it again).
+ * Callers should have warned the user about this cascade before invoking.
  */
 export async function deleteSmsRecord(id: string): Promise<void> {
   const db = getDatabase();
@@ -422,27 +439,8 @@ export async function deleteSmsRecord(id: string): Promise<void> {
     "SELECT expense_id FROM pending_sms WHERE id = ?;",
     id,
   );
-  const linkedExpenseId = row?.expense_id ?? null;
-
-  if (linkedExpenseId) {
-    await db.runAsync(
-      "UPDATE hisaab_entries SET linked_expense_id = NULL WHERE linked_expense_id = ?;",
-      linkedExpenseId,
-    );
-    await db.runAsync(
-      "UPDATE hisaab_entries SET linked_account_credit_id = NULL WHERE linked_account_credit_id = ?;",
-      linkedExpenseId,
-    );
-    await db.runAsync(
-      "UPDATE expenses SET matched_forecast_id = NULL WHERE matched_forecast_id = ?;",
-      linkedExpenseId,
-    );
-  }
+  if (row?.expense_id) await eraseSmsTransaction(row.expense_id);
   await db.runAsync("DELETE FROM pending_sms WHERE id = ?;", id);
-  if (linkedExpenseId) {
-    await db.runAsync("DELETE FROM ai_jobs WHERE kind IN ('category', 'context') AND ref_id = ?;", linkedExpenseId);
-    await db.runAsync("DELETE FROM expenses WHERE id = ?;", linkedExpenseId);
-  }
   await bumpDataVersion();
 }
 
@@ -482,37 +480,26 @@ export async function getSmsLinkedExpenseInfo(smsId: string): Promise<{
 
 /**
  * Delete all pending_sms records for a user.
- * Removes all dedup blocks so a future scan can re-detect SMS. Also hard-deletes
- * any expenses/credits that were created from these SMS (clears their inbound
- * hisaab FKs first). Callers should warn the user about the cascade.
+ * Removes all dedup blocks so a future scan can re-detect SMS. Also erases any
+ * expenses/credits made from these SMS, each with its own record; stopped part-way, what's
+ * left is untouched. Callers should warn the user about the cascade.
  */
 export async function deleteAllSmsRecords(userId: string): Promise<number> {
   const db = getDatabase();
+  const before = await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM pending_sms WHERE user_id = ?;", userId);
   const linkedRows = await db.getAllAsync<{ expense_id: string }>(
-    "SELECT expense_id FROM pending_sms WHERE user_id = ? AND expense_id IS NOT NULL;",
+    "SELECT DISTINCT expense_id FROM pending_sms WHERE user_id = ? AND expense_id IS NOT NULL;",
     userId,
   );
-  for (const { expense_id } of linkedRows) {
-    await db.runAsync(
-      "UPDATE hisaab_entries SET linked_expense_id = NULL WHERE linked_expense_id = ?;",
-      expense_id,
-    );
-    await db.runAsync(
-      "UPDATE hisaab_entries SET linked_account_credit_id = NULL WHERE linked_account_credit_id = ?;",
-      expense_id,
-    );
-    await db.runAsync(
-      "UPDATE expenses SET matched_forecast_id = NULL WHERE matched_forecast_id = ?;",
-      expense_id,
-    );
-  }
-  const result = await db.runAsync("DELETE FROM pending_sms WHERE user_id = ?;", userId);
-  for (const { expense_id } of linkedRows) {
-    await db.runAsync("DELETE FROM ai_jobs WHERE kind IN ('category', 'context') AND ref_id = ?;", expense_id);
-    await db.runAsync("DELETE FROM expenses WHERE id = ?;", expense_id);
-  }
-  if (result.changes > 0) await bumpDataVersion();
-  return result.changes;
+  for (const { expense_id } of linkedRows) await eraseSmsTransaction(expense_id);
+  // A record a scan linked to a new transaction meanwhile stays with it.
+  await db.runAsync(
+    "DELETE FROM pending_sms WHERE user_id = ? AND (expense_id IS NULL OR expense_id NOT IN (SELECT id FROM expenses));",
+    userId,
+  );
+  const total = before?.n ?? 0;
+  if (total > 0) await bumpDataVersion();
+  return total;
 }
 
 /**

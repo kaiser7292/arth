@@ -875,25 +875,17 @@ export async function restoreAccount(accountId: string): Promise<void> {
 }
 
 /**
- * Restore all deactivated accounts for a user.
- */
-export async function restoreAllAccounts(userId: string): Promise<number> {
-  const db = getDatabase();
-  const result = await db.runAsync(
-    "UPDATE financial_accounts SET is_active = 1, updated_at = datetime('now') WHERE user_id = ? AND is_active = 0;",
-    userId,
-  );
-  if (result.changes > 0) await bumpDataVersion();
-  return result.changes;
-}
-
-/**
  * Permanently delete an inactive financial account and all its related data.
  * Only works on deactivated accounts (is_active = 0).
  */
-export async function hardDeleteAccount(accountId: string): Promise<void> {
+export async function hardDeleteAccount(accountId: string): Promise<boolean> {
   const db = getDatabase();
+  let removed = false;
   await db.withTransactionAsync(async () => {
+    // A scan can bring an account back while the question is on screen: then nothing is touched.
+    const gone = await db.getFirstAsync<{ id: string }>("SELECT id FROM financial_accounts WHERE id = ? AND is_active = 0;", accountId);
+    if (!gone) return;
+    removed = true;
     // Delete related data
     await db.runAsync("DELETE FROM account_credits WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM account_month_balances WHERE account_id = ?;", accountId);
@@ -908,21 +900,7 @@ export async function hardDeleteAccount(accountId: string): Promise<void> {
     await db.runAsync("DELETE FROM financial_accounts WHERE id = ? AND is_active = 0;", accountId);
   });
   bumpDataVersion();
-}
-
-/**
- * Permanently delete all inactive accounts for a user.
- */
-export async function purgeAllInactiveAccounts(userId: string): Promise<number> {
-  const db = getDatabase();
-  const rows = await db.getAllAsync<{ id: string }>(
-    "SELECT id FROM financial_accounts WHERE user_id = ? AND is_active = 0;",
-    userId,
-  );
-  for (const row of rows) {
-    await hardDeleteAccount(row.id);
-  }
-  return rows.length;
+  return removed;
 }
 
 /**

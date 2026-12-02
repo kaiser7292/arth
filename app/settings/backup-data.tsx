@@ -88,7 +88,7 @@ export default function BackupDataScreen() {
           <Row
             icon="trash-bin-outline"
             title="Recycle bin"
-            subtitle={binCount > 0 ? `${binCount} deleted item${binCount === 1 ? "" : "s"} · restore within 30 days` : "Nothing deleted recently"}
+            subtitle={binCount > 0 ? `${binCount} deleted transaction${binCount === 1 ? "" : "s"}` : "Nothing deleted"}
             onPress={() => router.push("/settings/recycle-bin")}
             first
           />

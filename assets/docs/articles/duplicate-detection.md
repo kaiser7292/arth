@@ -42,7 +42,7 @@ Refunds (credits pointing at an expense) are excluded too - a ₹500 debit and a
 Open **Review Queue → Duplicates**. Each group shows its members with the oldest-created row at top.
 
 **Per group:**
-- **Keep oldest, reject others** - the first-created row stays; the rest go to the recycle bin (recoverable for 30 days).
+- **Keep oldest, reject others** - the first-created row stays; the rest go to the recycle bin (you can restore them from there).
 - **Keep both** - marks the group as "not a duplicate". It won't be flagged again even if rescanned.
 - Tap any individual row to open it; you can also tap **Reject** on just one.
 

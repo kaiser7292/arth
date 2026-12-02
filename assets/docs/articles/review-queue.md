@@ -52,7 +52,7 @@ You can also approve or reject new transactions straight from a notification. Se
 ### Auto-Detected
 SMS entries Arth parsed into an expense or a credit. They are NOT in your ledger yet.
 - **Green tick** (per row) → approve. The expense enters your budget, category totals, and account balance.
-- **Red cross** (per row) → reject. The row is kept in the recycle bin for 30 days but does not count anywhere.
+- **Red cross** (per row) → reject. The row is kept in the recycle bin, under **Rejected**, but does not count anywhere.
 - **Approve all / Reject all** buttons at the top of this section.
 - Tap a row to edit merchant, amount, category, account, or payment mode **before** approving.
 

@@ -44,7 +44,7 @@ jest.mock("../../database", () => ({
 import { runMigrations } from "../../database/migrations";
 import { getMonthBalanceSummary } from "../../services/account-balance";
 import { getDeletedCredits, restoreAllCredits } from "../../services/account-credit";
-import { getDeletedExpenses, purgeOldDeletedExpenses, restoreAllDeletedExpenses } from "../../services/expense-crud";
+import { getDeletedExpenses, purgeOldDeletedExpenses, restoreExpenses } from "../../services/expense-crud";
 import { getExpenseTotal } from "../../services/expense-queries";
 import { hisaabExcludeDeletedLinkSql } from "../../services/hisaab";
 import { backlogSinceMs } from "../../services/sms/backlog-days";
@@ -150,7 +150,7 @@ describe("ignoring transactions before a date", () => {
     await setStartDate(USER, START);
     expect((await getDeletedExpenses(USER)).map((e) => e.id)).toEqual(["binned"]);
     expect(await getDeletedCredits(USER)).toEqual([]);
-    await restoreAllDeletedExpenses(USER);
+    await restoreExpenses(["old", "oldIn", "binned"]);
     await restoreAllCredits(USER);
     expect(hidden("expenses", "old")).toBe(true);
     expect(hidden("expenses", "oldIn")).toBe(true);

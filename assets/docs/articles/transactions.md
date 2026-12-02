@@ -105,7 +105,7 @@ Tap any row to see its details. From there you can edit it, split it with someon
 
 ## Delete and undo
 
-Delete a transaction from its detail screen or the list. A message appears with **Undo** - tap it to bring the transaction straight back. After that it's still in the [Recycle Bin](recycle-bin) for 30 days.
+Delete a transaction from its detail screen or the list. A message appears with **Undo** - tap it to bring the transaction straight back. After that it's still in the [Recycle Bin](recycle-bin) until you delete it forever.
 
 Split expenses don't offer Undo (restoring one wouldn't bring back its Hisaab entry). You're asked to confirm instead.
 
