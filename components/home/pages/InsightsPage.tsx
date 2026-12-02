@@ -153,6 +153,7 @@ export function InsightsPage() {
           onPress={() => router.push("/insights/compare")}
         />
         <ExploreRow icon="storefront-outline" title="Where it goes" detail="Merchants, regulars and bills" onPress={() => router.push("/insights/where-it-goes")} />
+        <ExploreRow icon="happy-outline" title="Spending personality" detail="Your spender type and what it's based on" onPress={() => router.push("/insights/spending-personality")} />
         <ExploreRow icon="star-outline" title="Year in review" detail="Your financial year as a story" onPress={() => router.push("/insights/year-review")} />
         <ExploreRow icon="sparkles-outline" title="Ask your AI assistant" detail="A file to ask ChatGPT, Gemini or Claude about your money" onPress={() => router.push("/insights/export-for-ai")} last />
       </Card>

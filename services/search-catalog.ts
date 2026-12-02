@@ -259,7 +259,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("year-review", "Year in Review", "ribbon-outline", "/insights/year-review", "wrapped annual"),
   go("r-retire", "Retirement readiness", "umbrella-outline", "/goals/retirement", "pension corpus"),
   go("r-loan", "Loan payoff plan", "trending-down-outline", "/goals/loan-payoff", "emi prepay"),
-  go("r-persona", "Spending personality", "happy-outline", "/insights/year-review", "year in review"),
+  go("r-persona", "Spending personality", "happy-outline", "/insights/spending-personality", "spender type weekend warrior personality"),
   go("r-health", "Financial Health report", "fitness-outline", "/goals/financial-health", "grade"),
   // ── People ──
   go("hisaab", "Hisaab", "people-outline", "/hisaab/persons", "who owes me family ledger"),

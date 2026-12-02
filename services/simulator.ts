@@ -20,10 +20,12 @@
 import { getDatabase } from "@/database";
 import type { FinancialAccount } from "@/services/financial-account";
 import { getActiveAccounts } from "@/services/financial-account";
+import { getClosingBalance } from "@/services/account-balance";
 import { bumpDataVersion } from "@/services/settings";
 import { addDays, addMonthsClamped, todayIso } from "@/utils/date";
-import { addCycle } from "@/utils/recurrence";
+import { addCycle, cycleDay, MONTHS_PER_CYCLE } from "@/utils/recurrence";
 import { generateUUID } from "@/utils/uuid";
+import { EMI_PREFIX, entryOrigin, listEmiPrefill, listSalaryPrefill, SALARY_PREFIX, type PrefillItem } from "@/services/simulator-prefill";
 import type { RecurringFrequency } from "@/services/recurring-detector";
 import {
   hisaabDebitSumExpr,
@@ -345,7 +347,9 @@ async function copyScenarioEntriesAndInclusions(
   const entries = await db.getAllAsync<SimulationEntry>(
     options.includeAll
       ? `SELECT * FROM simulation_entries WHERE scenario_id = ?;`
-      : `SELECT * FROM simulation_entries WHERE scenario_id = ? AND status = 'upcoming';`,
+      : // A series' first entry comes along even when it has passed or is switched off: the rest of
+        // the series hangs off it, and refreshing the copy would otherwise add the series again.
+        `SELECT * FROM simulation_entries WHERE scenario_id = ? AND (status = 'upcoming' OR frequency IS NOT NULL);`,
     sourceId,
   );
   // Pre-generate ids so a recurring template's already-materialised children
@@ -356,16 +360,26 @@ async function copyScenarioEntriesAndInclusions(
   for (const e of entries) idMap.set(e.id, generateUUID());
   for (const e of entries) {
     const eid = idMap.get(e.id)!;
-    const newSeedSourceId = e.seed_source_id && idMap.has(e.seed_source_id)
-      ? idMap.get(e.seed_source_id)!
-      : null;
+    // Where an entry came from travels with it: refreshing the copy must not add it again, and the
+    // 12-month line counts only what was planned by hand. On a copy moved to other dates the key
+    // would block the real item of that month, so only its kind ("salary:") is kept.
+    const newSeedSourceId = !e.seed_source_id
+      ? null
+      : idMap.get(e.seed_source_id)
+        ?? (shift === 0
+          ? e.seed_source_id
+          : [EMI_PREFIX, SALARY_PREFIX].filter((k) => e.seed_source_id!.startsWith(k)).map((k) => `${k}copy:${eid}`)[0] ?? null);
+    // "Full setup" starts everything afresh, except what was filled in and then switched off.
+    const status = (options.includeAll ? e.status === "dismissed" && e.source !== "manual" : e.status !== "upcoming")
+      ? "dismissed"
+      : "upcoming";
     await db.runAsync(
       `INSERT INTO simulation_entries
          (id, scenario_id, direction, amount, date, originally_planned_for,
           account_id, from_account_id, to_account_id, category_id, merchant_name, description,
           source, seed_source_id, status, hisaab_person_id, hisaab_kind,
           frequency, repeat_ordinal, repeat_weekday, repeat_until)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, 'upcoming', ?, ?, ?, ?, ?, ?);`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       eid,
       newId,
       e.direction,
@@ -378,7 +392,9 @@ async function copyScenarioEntriesAndInclusions(
       e.category_id,
       e.merchant_name,
       e.description,
+      e.source,
       newSeedSourceId,
+      status,
       e.hisaab_person_id,
       e.hisaab_kind,
       e.frequency,
@@ -639,15 +655,32 @@ export async function expandRecurringEntries(scenarioId: string): Promise<number
       t.id,
     );
     const existingDates = new Set(existing.map((e) => e.date));
+    const freq = t.frequency as RecurringFrequency;
+    // Month-based series hold one copy per month. Copies stored before cycles were anchored
+    // (a 31 Oct series stepped to 1 Dec, 1 Jan…) would otherwise get a second copy beside them
+    // (31 Dec, 31 Jan…) and the plan would count rent twice.
+    const monthBased = MONTHS_PER_CYCLE[freq] != null;
+    const existingMonths = new Set(existing.map((e) => e.date.slice(0, 7)));
 
-    let cycle = addCycle(t.date, t.frequency as RecurringFrequency, t.repeat_ordinal, t.repeat_weekday);
+    // A reminder's series keeps the reminder's own day: planned from 30 Nov, it goes on to 31 Dec.
+    const rule = t.source === "seeded_reminder" && t.seed_source_id
+      ? await db.getFirstAsync<{ start_date: string; source_date: string | null }>(
+          `SELECT r.start_date, e.date AS source_date
+           FROM recurring_expense_rules r LEFT JOIN expenses e ON e.id = r.source_expense_id
+           WHERE r.id = ?;`,
+          t.seed_source_id,
+        )
+      : null;
+    const day = rule ? cycleDay(rule.start_date, rule.source_date) : cycleDay(t.date);
+
+    let cycle = addCycle(t.date, freq, t.repeat_ordinal, t.repeat_weekday, day);
     let iterations = 0;
     // Safety cap: a malformed frequency (e.g. nth_weekday missing its ordinal/weekday)
     // makes addCycle a no-op, which would otherwise loop forever on the same date.
     while (cycle <= limit && iterations < 1000) {
       iterations++;
-      const next: string = addCycle(cycle, t.frequency as RecurringFrequency, t.repeat_ordinal, t.repeat_weekday);
-      if (!existingDates.has(cycle)) {
+      const next: string = addCycle(cycle, freq, t.repeat_ordinal, t.repeat_weekday, day);
+      if (!existingDates.has(cycle) && !(monthBased && existingMonths.has(cycle.slice(0, 7)))) {
         const cid = generateUUID();
         await db.runAsync(
           `INSERT INTO simulation_entries
@@ -672,6 +705,7 @@ export async function expandRecurringEntries(scenarioId: string): Promise<number
           t.hisaab_kind,
         );
         existingDates.add(cycle);
+        existingMonths.add(cycle.slice(0, 7));
         added++;
       }
       if (next <= cycle) break; // stalled cycle math — bail rather than loop forever
@@ -807,8 +841,9 @@ export async function updateEntry(
   const isOrWasTemplate = existing.frequency != null || patch.frequency != null;
   if (isOrWasTemplate && (frequencyChanged || patch.date !== undefined)) {
     await db.runAsync(
-      `DELETE FROM simulation_entries WHERE seed_source_id = ? AND status != 'fulfilled';`,
+      `DELETE FROM simulation_entries WHERE seed_source_id = ? AND scenario_id = ? AND status != 'fulfilled';`,
       entryId,
+      existing.scenario_id,
     );
     if (patch.frequency !== undefined ? patch.frequency != null : existing.frequency != null) {
       await expandRecurringEntries(existing.scenario_id);
@@ -1142,8 +1177,8 @@ export async function deleteEntry(entryId: string): Promise<void> {
  */
 export async function deleteEntrySeries(entryId: string): Promise<void> {
   const db = getDatabase();
-  const entry = await db.getFirstAsync<{ id: string; seed_source_id: string | null; frequency: string | null }>(
-    `SELECT id, seed_source_id, frequency FROM simulation_entries WHERE id = ?;`,
+  const entry = await db.getFirstAsync<{ id: string; scenario_id: string; seed_source_id: string | null; frequency: string | null }>(
+    `SELECT id, scenario_id, seed_source_id, frequency FROM simulation_entries WHERE id = ?;`,
     entryId,
   );
   if (!entry) return;
@@ -1155,9 +1190,20 @@ export async function deleteEntrySeries(entryId: string): Promise<void> {
     return;
   }
   await db.runAsync(
-    `DELETE FROM simulation_entries WHERE (id = ? OR seed_source_id = ?) AND status != 'fulfilled';`,
+    `DELETE FROM simulation_entries
+     WHERE (id = ? OR seed_source_id = ?) AND status != 'fulfilled'
+       AND scenario_id = ?;`,
     templateId,
     templateId,
+    entry.scenario_id,
+  );
+  // A first entry that already happened stays as history, but no longer repeats: moving the date or
+  // copying the scenario would bring the removed series back.
+  await db.runAsync(
+    `UPDATE simulation_entries SET frequency = NULL, repeat_ordinal = NULL, repeat_weekday = NULL, repeat_until = NULL
+     WHERE id = ? AND scenario_id = ?;`,
+    templateId,
+    entry.scenario_id,
   );
   bumpDataVersion();
 }
@@ -1167,8 +1213,30 @@ export async function deleteEntrySeries(entryId: string): Promise<void> {
 // ═══════════════════════════════════════════════════════════════════════
 
 /**
+ * First cycle date of a reminder on or after `today`, stepping from its due date. Returns the
+ * due date itself when it is not past yet, or null when the cycle math stalls.
+ */
+function firstCycleOnOrAfter(
+  due: string,
+  today: string,
+  frequency: RecurringFrequency,
+  ordinal: number | null,
+  weekday: number | null,
+  day: number,
+): string | null {
+  let d = due;
+  for (let i = 1; d < today; i++) {
+    const next = addCycle(d, frequency, ordinal, weekday, day);
+    if (next <= d || i > 1000) return null;
+    d = next;
+  }
+  return d;
+}
+
+/**
  * Populate a scenario with active reminders + open CC repayment forecasts
- * whose target date falls within [today, horizon]. Idempotent — entries
+ * whose target date falls within [today, horizon]. An overdue reminder is
+ * planned at its next cycle on or after today; ₹0 rows are skipped. Idempotent — entries
  * with the same (scenario_id, seed_source_id) are skipped.
  * Returns the count of newly-added entries.
  */
@@ -1176,11 +1244,36 @@ export async function seedScenarioFromReminders(
   scenarioId: string,
   userId: string,
 ): Promise<number> {
+  return (await seedScenario(scenarioId, userId)).total;
+}
+
+export interface SeedResult {
+  reminders: number;
+  cardBills: number;
+  emis: number;
+  salary: number;
+  total: number;
+}
+
+/**
+ * Fills a scenario from everything the app already knows is coming: reminders (every cycle up to
+ * the end date), open card bills, loan EMIs and the expected salary. Rows with no account of their
+ * own go to the main bank account (the savings account holding the most), because the engine
+ * ignores an entry with no account: it would sit in the list without moving the balance.
+ */
+export async function seedScenario(scenarioId: string, userId: string): Promise<SeedResult> {
+  const result: SeedResult = { reminders: 0, cardBills: 0, emis: 0, salary: 0, total: 0 };
   const db = getDatabase();
   const scenario = await getScenario(scenarioId);
-  if (!scenario) return 0;
+  if (!scenario) return result;
   const today = todayIso();
   let added = 0;
+  const before = new Set((await getEntriesForScenario(scenarioId)).map((e) => e.id));
+  let mainAccount: string | null | undefined;
+  const fallbackAccount = async (): Promise<string | null> => {
+    if (mainAccount === undefined) mainAccount = await getMainAccountId(userId);
+    return mainAccount;
+  };
 
   // 1. Active recurring reminders
   const reminders = await db.getAllAsync<{
@@ -1194,31 +1287,46 @@ export async function seedScenarioFromReminders(
     repeat_ordinal: number | null;
     repeat_weekday: number | null;
     end_date: string | null;
+    start_date: string;
+    source_date: string;
+    nature: string | null;
   }>(
     `SELECT r.id as rule_id,
             r.next_due_date as due_date,
-            e.amount as amount,
+            COALESCE(r.amount, e.amount) as amount,
+            e.nature as nature,
             e.merchant_name as merchant,
             e.account_id as account_id,
             e.category_id as category_id,
             r.frequency as frequency,
             r.repeat_ordinal as repeat_ordinal,
             r.repeat_weekday as repeat_weekday,
-            r.end_date as end_date
+            r.end_date as end_date,
+            r.start_date as start_date,
+            e.date as source_date
      FROM recurring_expense_rules r
      INNER JOIN expenses e ON e.id = r.source_expense_id
      WHERE r.user_id = ?
        AND r.is_active = 1
        AND r.next_due_date IS NOT NULL
-       AND r.next_due_date >= ?
        AND r.next_due_date <= ?
        AND e.deleted_at IS NULL;`,
     userId,
-    today,
     scenario.horizon_date,
   );
 
   for (const r of reminders) {
+    // A ₹0 reminder has nothing to plan, and createEntry refuses it. Before this guard one
+    // such row threw out of the whole seed: Re-seed did nothing and creating a scenario failed.
+    if (!(Number.isFinite(r.amount) && r.amount > 0)) continue;
+    if (r.frequency === "nth_weekday" && (r.repeat_ordinal == null || r.repeat_weekday == null)) continue;
+    // An overdue reminder (due date passed, not ticked off) still repeats: plan its next cycle
+    // from today on, rather than dropping it from the plan altogether.
+    const date = firstCycleOnOrAfter(
+      r.due_date, today, r.frequency, r.repeat_ordinal, r.repeat_weekday, cycleDay(r.start_date, r.source_date),
+    );
+    if (!date || date > scenario.horizon_date) continue;
+    if (r.end_date && date > r.end_date) continue;
     const existing = await db.getFirstAsync<{ id: string }>(
       `SELECT id FROM simulation_entries
        WHERE scenario_id = ? AND seed_source_id = ? AND source = 'seeded_reminder';`,
@@ -1232,10 +1340,10 @@ export async function seedScenarioFromReminders(
     // the next one — a "4th Monday" rent reminder should show up every
     // applicable month within the simulation, not just once.
     await createEntry(scenarioId, {
-      direction: "out",
+      direction: r.nature === "credit" ? "in" : "out",
       amount: r.amount,
-      date: r.due_date,
-      account_id: r.account_id,
+      date,
+      account_id: r.account_id ?? (await fallbackAccount()),
       category_id: r.category_id,
       merchant_name: r.merchant,
       description: r.merchant ? `${r.merchant} · planned from reminder` : "Planned from reminder",
@@ -1252,16 +1360,19 @@ export async function seedScenarioFromReminders(
   // Materialise every remaining cycle (for the reminders just seeded above,
   // and for any manually-created recurring template already in the scenario).
   added += await expandRecurringEntries(scenarioId);
+  result.reminders = added;
 
   // 2. Open CC repayment forecasts within horizon
   const forecasts = await db.getAllAsync<{
     id: string;
     amount: number;
     due_date: string;
+    since: string;
+    description: string | null;
     account_id: string | null;
     merchant: string | null;
   }>(
-    `SELECT id, amount, due_date, account_id, merchant_name as merchant
+    `SELECT id, amount, due_date, MIN(date, date(created_at)) as since, description, account_id, merchant_name as merchant
      FROM expenses
      WHERE user_id = ?
        AND nature = 'forecast'
@@ -1276,7 +1387,16 @@ export async function seedScenarioFromReminders(
     scenario.horizon_date,
   );
 
+  // A bill's account is the card. What is owed on it is already off the starting balance, so paying
+  // it moves money from the bank to the card: the bank dips and the total stays. Planned as
+  // spending on the card, the same debt was counted twice.
+  const cardIds = new Set(
+    (await getActiveAccounts(userId)).filter((a) => a.account_type === "credit_card").map((a) => a.id),
+  );
   for (const f of forecasts) {
+    if (!(Number.isFinite(f.amount) && f.amount > 0)) continue; // a ₹0 bill (card fully paid)
+    const card = f.account_id && cardIds.has(f.account_id) ? f.account_id : null;
+    const payFrom = await fallbackAccount();
     const existing = await db.getFirstAsync<{ id: string }>(
       `SELECT id FROM simulation_entries
        WHERE scenario_id = ? AND seed_source_id = ? AND source = 'seeded_forecast';`,
@@ -1284,19 +1404,250 @@ export async function seedScenarioFromReminders(
       f.id,
     );
     if (existing) continue;
+    // No bank account to pay it from: nothing to plan, the debt is already in the total.
+    if (card && !payFrom) continue;
+    // Already paid, though the bill is still marked open (a payment rounded up doesn't match it).
+    if (card && (await leftOnBill({ ...f, account_id: card })) === 0) continue;
     await createEntry(scenarioId, {
       direction: "out",
       amount: f.amount,
       date: f.due_date,
-      account_id: f.account_id,
+      account_id: card ? payFrom : f.account_id ?? payFrom,
+      from_account_id: card ? payFrom : null,
+      to_account_id: card,
       description: f.merchant ? `CC bill · ${f.merchant}` : "CC bill payment",
       source: "seeded_forecast",
       seed_source_id: f.id,
     });
     added++;
+    result.cardBills++;
+  }
+  await switchOffReminderTwins(scenarioId, before);
+
+  // 3. Loan EMIs and expected salary. One failing source must not stop the others.
+  const sources: [keyof SeedResult, () => Promise<PrefillItem[]>][] = [
+    ["emis", () => listEmiPrefill(userId, today, scenario.horizon_date)],
+    ["salary", () => listSalaryPrefill(userId, today, scenario.horizon_date)],
+  ];
+  for (const [kind, list] of sources) {
+    let items: PrefillItem[] = [];
+    try {
+      items = await list();
+    } catch (e) {
+      console.warn(`[simulator] could not read ${kind} to fill in`, e);
+      continue;
+    }
+    for (const item of items) {
+      if (!(item.amount > 0)) continue;
+      const existing = await db.getFirstAsync<{ id: string }>(
+        `SELECT id FROM simulation_entries WHERE scenario_id = ? AND seed_source_id = ?;`,
+        scenarioId,
+        item.key,
+      );
+      if (existing) continue;
+      if (kind === "emis") {
+        // Many people keep a reminder on their EMI debit too. Same amount within 3 days = the
+        // same payment, already planned from the reminder.
+        const twin = await db.getFirstAsync<{ id: string }>(
+          `SELECT id FROM simulation_entries
+           WHERE scenario_id = ? AND source = 'seeded_reminder' AND direction = 'out'
+             AND ABS(amount - ?) <= ? AND date >= ? AND date <= ?;`,
+          scenarioId,
+          item.amount,
+          Math.max(1, item.amount * 0.01),
+          addDays(item.date, -3),
+          addDays(item.date, 3),
+        );
+        if (twin) continue;
+      }
+      await createEntry(scenarioId, {
+        direction: item.direction,
+        amount: item.amount,
+        date: item.date,
+        account_id: item.accountId ?? (await fallbackAccount()),
+        description: item.description,
+        source: "seeded_forecast",
+        seed_source_id: item.key,
+      });
+      result[kind]++;
+      added++;
+    }
   }
 
-  return added;
+  result.total = added;
+  return result;
+}
+
+/**
+ * Card bills filled in before they were planned as a payment from the bank: they sat on the card as
+ * new spending, so the same debt counted twice. Runs when a scenario is read, so old ones are right
+ * without a refresh. An entry the owner turned into money in, or moved to another account, is left.
+ */
+async function correctCardBills(scenarioIds: string[], userId: string): Promise<void> {
+  const db = getDatabase();
+  const marks = scenarioIds.map(() => "?").join(",");
+  const where = `scenario_id IN (${marks}) AND source = 'seeded_forecast' AND direction = 'out'
+       AND COALESCE(seed_source_id, '') NOT LIKE '${EMI_PREFIX}%' AND COALESCE(seed_source_id, '') NOT LIKE '${SALARY_PREFIX}%'
+       AND to_account_id IS NULL AND status IN ('upcoming', 'stale', 'dismissed')
+       AND account_id IN (SELECT id FROM financial_accounts WHERE user_id = ? AND account_type = 'credit_card')`;
+  const any = await db.getFirstAsync<{ id: string }>(
+    `SELECT id FROM simulation_entries WHERE ${where} LIMIT 1;`,
+    ...scenarioIds,
+    userId,
+  );
+  if (!any) return;
+  const payFrom = await getMainAccountId(userId);
+  if (!payFrom) return;
+  // SQLite reads the old account_id on the right-hand side, so the card moves to to_account_id.
+  await db.runAsync(
+    `UPDATE simulation_entries
+     SET to_account_id = account_id, from_account_id = ?, account_id = ?, updated_at = datetime('now')
+     WHERE ${where};`,
+    payFrom,
+    payFrom,
+    ...scenarioIds,
+    userId,
+  );
+}
+
+/**
+ * Keeps planned card bills in step with the real ones. Paid before its due date, a bill would still
+ * be planned and the bank would drop twice: it is switched off. Part-paid, it drops to what is left.
+ */
+async function followPaidBills(scenarioIds: string[]): Promise<void> {
+  const db = getDatabase();
+  const rows = await db.getAllAsync<{
+    id: string;
+    planned: number;
+    amount: number;
+    status: string;
+    account_id: string;
+    since: string;
+    description: string | null;
+  }>(
+    `SELECT se.id, se.amount AS planned, e.amount, e.status, se.to_account_id AS account_id,
+            MIN(e.date, date(e.created_at)) AS since, e.description
+     FROM simulation_entries se
+     INNER JOIN expenses e ON e.id = se.seed_source_id AND e.nature = 'forecast' AND e.forecast_type = 'repayment'
+     WHERE se.scenario_id IN (${scenarioIds.map(() => "?").join(",")})
+       AND se.source = 'seeded_forecast' AND se.status = 'upcoming' AND se.to_account_id IS NOT NULL;`,
+    ...scenarioIds,
+  );
+  for (const r of rows) {
+    const left = r.status === "rejected" ? 0 : await leftOnBill(r);
+    if (left === 0) {
+      await db.runAsync(
+        `UPDATE simulation_entries SET status = 'dismissed', updated_at = datetime('now') WHERE id = ?;`,
+        r.id,
+      );
+    } else if (/still due$/.test(r.description ?? "") && r.planned > left) {
+      await db.runAsync(
+        `UPDATE simulation_entries SET amount = ?, updated_at = datetime('now') WHERE id = ?;`,
+        left,
+        r.id,
+      );
+    }
+  }
+}
+
+/**
+ * A reminder for the same card payment (same amount, within 3 days of the bill) would take it off
+ * twice. It is switched off, not removed, so it shows in the list and can be ticked back on: a pair
+ * is only looked at when one of the two is new (not in `before`), so that choice sticks.
+ */
+async function switchOffReminderTwins(scenarioId: string, before: ReadonlySet<string>): Promise<void> {
+  const rows = (await getEntriesForScenario(scenarioId)).filter((e) => e.status === "upcoming" && e.direction === "out");
+  const bills = rows.filter((e) => entryOrigin(e) === "card_bill" && e.to_account_id);
+  for (const r of rows.filter((e) => e.source === "seeded_reminder")) {
+    const twin = bills.some(
+      (b) =>
+        !(before.has(b.id) && before.has(r.id))
+        && Math.abs(b.amount - r.amount) <= Math.max(1, b.amount * 0.01)
+        && r.date >= addDays(b.date, -3)
+        && r.date <= addDays(b.date, 3),
+    );
+    if (twin) {
+      await getDatabase().runAsync(
+        `UPDATE simulation_entries SET status = 'dismissed', updated_at = datetime('now') WHERE id = ?;`,
+        r.id,
+      );
+    }
+  }
+}
+
+/**
+ * What is left to pay on an open card bill. A part payment found in a message already cut the bill
+ * ("₹8,000 still due", applyPartPaymentToRepaymentForecast), so its amount stands. Otherwise what was
+ * paid into the card since the bill arrived comes off: a payment rounded up leaves its bill open.
+ */
+async function leftOnBill(bill: { account_id: string; amount: number; since: string; description: string | null }): Promise<number> {
+  if (/still due$/.test(bill.description ?? "")) return bill.amount;
+  const left = bill.amount - (await paidToCardSince(bill.account_id, bill.since));
+  return left <= Math.max(1, bill.amount * 0.005) ? 0 : left;
+}
+
+/** Spending on a card after `day`, up to today. Counted as the card's own balance counts it. */
+async function spentOnCardAfter(cardId: string, day: string): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ spent: number }>(
+    `SELECT COALESCE(SUM(COALESCE(split_original_amount, amount)), 0) AS spent FROM expenses
+     WHERE account_id = ? AND deleted_at IS NULL AND nature = 'realized' AND status = 'approved'
+       AND COALESCE(reclassified_as_transfer, 0) = 0 AND date > ? AND date <= ?;`,
+    cardId,
+    day,
+    todayIso(),
+  );
+  return row?.spent ?? 0;
+}
+
+/** What has been paid into a card from `since` to today: credits on it and transfers to it. */
+async function paidToCardSince(cardId: string, since: string): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ paid: number }>(
+    `SELECT COALESCE((SELECT SUM(amount) FROM expenses
+        WHERE account_id = ? AND nature = 'credit' AND status = 'approved' AND deleted_at IS NULL
+          AND COALESCE(reclassified_as_transfer, 0) = 0 AND date >= ? AND date <= ?), 0)
+      + COALESCE((SELECT SUM(amount) FROM account_transfers
+        WHERE to_account_id = ? AND deleted_at IS NULL AND date >= ? AND date <= ?), 0) AS paid;`,
+    cardId,
+    since,
+    todayIso(),
+    cardId,
+    since,
+    todayIso(),
+  );
+  return row?.paid ?? 0;
+}
+
+/** What the engine needs to know about a planned entry. The list and the open scenario share it. */
+function toEngineEntry(e: SimulationEntry): EngineEntry {
+  return {
+    id: e.id,
+    direction: e.direction,
+    amount: e.amount,
+    date: e.date,
+    accountId: e.account_id ?? undefined,
+    fromAccountId: e.from_account_id ?? undefined,
+    toAccountId: e.to_account_id ?? undefined,
+  };
+}
+
+/** The savings account holding the most money today, or null when there is none. */
+export async function getMainAccountId(userId: string): Promise<string | null> {
+  const baseline = await computeBaselineBalances(userId);
+  const main = baseline.filter((a) => a.type === "savings").sort((a, b) => b.balance - a.balance)[0];
+  return main?.id ?? null;
+}
+
+/** Ticks an entry back on after it was switched off (dismissed). A past date comes back as stale. */
+export async function restoreEntry(entryId: string): Promise<void> {
+  const db = getDatabase();
+  await db.runAsync(
+    `UPDATE simulation_entries
+     SET status = CASE WHEN date < ? THEN 'stale' ELSE 'upcoming' END, updated_at = datetime('now')
+     WHERE id = ? AND status = 'dismissed';`,
+    todayIso(),
+    entryId,
+  );
+  bumpDataVersion();
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -1402,16 +1753,20 @@ export async function reconcileStaleEntries(
   let stale = 0;
   for (const entry of upcoming) {
     const eligible = candidates.filter((c) => !claimedRealIds.has(c.id));
-    const match = findFulfillmentCandidate(
-      {
-        id: entry.id,
-        direction: entry.direction,
-        amount: entry.amount,
-        date: entry.date,
-        accountId: entry.account_id ?? undefined,
-      },
-      eligible,
-    );
+    const matchOn = (accountId: string | null) =>
+      findFulfillmentCandidate(
+        {
+          id: entry.id,
+          direction: entry.direction,
+          amount: entry.amount,
+          date: entry.date,
+          accountId: accountId ?? undefined,
+        },
+        eligible,
+      );
+    // A transfer can show up on its receiving side only: a card bill paid from another account is
+    // a credit on the card.
+    const match = matchOn(entry.account_id) ?? (entry.to_account_id ? matchOn(entry.to_account_id) : null);
     if (match) {
       claimedRealIds.add(match.id);
       await fulfillEntry(entry.id, match.id);
@@ -1525,13 +1880,15 @@ export async function computeBaselineBalances(
   // starting balance even though it hasn't actually happened. Stop at
   // today so the starting balance matches what the Home tab shows.
   const balanceMap = await getComputedBalancesAsOfToday(ids);
+  const cardIds = includedAccounts.filter((a) => a.account_type === "credit_card").map((a) => a.id);
+  const owedOn = await openCardDebt(userId, cardIds, balanceMap);
 
   const baseline: BaselineAccount[] = [];
 
   for (const a of includedAccounts) {
     const label = a.account_label ?? `${a.bank_name} ••${a.account_identifier}`;
     const extra = extraFields(a);
-    const bal = balanceMap[a.id];
+    const bal = owedOn[a.id] ?? balanceMap[a.id];
     if (bal == null) continue; // unseeded (no month_balance yet)
     baseline.push({
       id: a.id,
@@ -1543,6 +1900,78 @@ export async function computeBaselineBalances(
   }
 
   return baseline;
+}
+
+/**
+ * What is really owed on each card. A card's month opens at 0 until its ledger is opened (see
+ * autoSeedCreditCards), so last month's spending, the very thing the next bill asks for, can be
+ * missing from its balance. This carries last month's closing forward the way the ledger does
+ * (getOrCreateMonthBalance), without writing anything, and never goes below the card's unpaid bill
+ * plus what was spent since it arrived: both are money owed. Cards with neither keep their plain balance.
+ */
+async function openCardDebt(
+  userId: string,
+  cardIds: string[],
+  balances: Record<string, number | null>,
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  if (cardIds.length === 0) return out;
+  const db = getDatabase();
+  const today = todayIso();
+  const month = today.slice(0, 7);
+  const prevMonth = addMonthsClamped(`${month}-01`, -1).slice(0, 7);
+  const marks = cardIds.map(() => "?").join(",");
+  const rows = await db.getAllAsync<{
+    account_id: string;
+    opening_balance: number;
+    is_manual_override: number;
+    prev_opening: number | null;
+    prev_manual: number | null;
+  }>(
+    `SELECT m.account_id, m.opening_balance, m.is_manual_override,
+            p.opening_balance AS prev_opening, p.is_manual_override AS prev_manual
+     FROM account_month_balances m
+     LEFT JOIN account_month_balances p ON p.account_id = m.account_id AND p.month = ?
+     WHERE m.month = ? AND m.account_id IN (${marks});`,
+    prevMonth,
+    month,
+    ...cardIds,
+  );
+  const bills = await db.getAllAsync<{ account_id: string; amount: number; since: string; description: string | null }>(
+    `SELECT account_id, amount, description, MIN(date, date(created_at)) AS since FROM expenses
+     WHERE user_id = ? AND account_id IN (${marks})
+       AND nature = 'forecast' AND forecast_type = 'repayment'
+       AND status != 'rejected' AND deleted_at IS NULL AND due_date >= ?;`,
+    userId,
+    ...cardIds,
+    today,
+  );
+  const opening = new Map(rows.map((r) => [r.account_id, r]));
+  const bill = new Map<string, number>();
+  for (const b of bills) {
+    const left = await leftOnBill(b);
+    // What was spent on the card after the bill arrived is owed on top of it.
+    if (left > 0) bill.set(b.account_id, Math.max(bill.get(b.account_id) ?? 0, left + (await spentOnCardAfter(b.account_id, b.since))));
+  }
+  for (const id of cardIds) {
+    let owed = balances[id] ?? null;
+    const row = opening.get(id);
+    if (row && owed != null && row.is_manual_override === 0) {
+      const carried = await getClosingBalance(id, prevMonth);
+      if (carried != null) owed += carried - row.opening_balance;
+      // Where the chain starts at a 0 the app put there, not a balance the owner gave, paying a bill
+      // makes the card look overpaid. That is the missing opening, not money to spend.
+      const startsAtAppZero =
+        carried != null
+          ? row.prev_manual === 0 && Math.abs(row.prev_opening ?? 0) < 0.01
+          : Math.abs(row.opening_balance) < 0.01;
+      if (startsAtAppZero) owed = Math.max(0, owed);
+    }
+    const due = bill.get(id) ?? 0;
+    if (due > 0) owed = Math.max(owed ?? 0, due);
+    if (owed != null) out[id] = Math.round(owed * 100) / 100;
+  }
+  return out;
 }
 
 /**
@@ -1701,6 +2130,9 @@ export async function getScenarioOverviewsBatch(
   const map = new Map<string, ScenarioOverview>();
   if (scenarioIds.length === 0) return map;
 
+  await correctCardBills(scenarioIds, userId);
+  await followPaidBills(scenarioIds);
+
   // Reconcile per-scenario first (unchanged behavior when skipReconcile=false)
   if (!options.skipReconcile) {
     await Promise.all(
@@ -1732,13 +2164,7 @@ export async function getScenarioOverviewsBatch(
       }
       const simulation = runSimulation({
         startBalances: baseline,
-        entries: upcoming.map<EngineEntry>((e) => ({
-          id: e.id,
-          direction: e.direction,
-          amount: e.amount,
-          date: e.date,
-          accountId: e.account_id ?? undefined,
-        })),
+        entries: upcoming.map(toEngineEntry),
         horizonDate: scenario.horizon_date,
         todayDate: todayIso(),
       });
@@ -1761,6 +2187,9 @@ export async function getScenarioOverview(
 ): Promise<ScenarioOverview | null> {
   const scenario = await getScenario(scenarioId);
   if (!scenario) return null;
+
+  await correctCardBills([scenarioId], userId);
+  await followPaidBills([scenarioId]);
 
   // v16.0.1 — reconciliation is the expensive part (2 SQL scans over
   // expenses + account_transfers in a ~6-day window). The scenario LIST
@@ -1789,15 +2218,7 @@ export async function getScenarioOverview(
 
   const engineInput = {
     startBalances: baseline,
-    entries: upcoming.map<EngineEntry>((e) => ({
-      id: e.id,
-      direction: e.direction,
-      amount: e.amount,
-      date: e.date,
-      accountId: e.account_id ?? undefined,
-      fromAccountId: e.from_account_id ?? undefined,
-      toAccountId: e.to_account_id ?? undefined,
-    })),
+    entries: upcoming.map(toEngineEntry),
     horizonDate: scenario.horizon_date,
     todayDate: todayIso(),
   };

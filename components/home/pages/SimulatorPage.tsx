@@ -3,6 +3,7 @@ import { View, Pressable, ScrollView, ActivityIndicator, TextInput } from "react
 import { useRouter, useFocusEffect } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Card, LoadingState, Sheet, Text, Chip } from "@/components/ui";
+import { endOfMonthIso, HorizonChips, nameForHorizon } from "@/components/simulator/HorizonChips";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useAlert } from "@/hooks/use-alert";
 import { DEFAULT_USER_ID } from "@/constants/app";
@@ -28,7 +29,6 @@ import {
 } from "@/services/simulator";
 import type { SimulationScenario, ScenarioOverview } from "@/services/simulator";
 import { useTheme } from "@/hooks/use-theme";
-import { isoDate } from "@/utils/local-date";
 import { LoadFailed } from "@/components/ui/ListToolbar";
 import { tint } from "@/constants/brand";
 
@@ -36,11 +36,6 @@ import { tint } from "@/constants/brand";
  * Scenario list — entry point from the Home card.
  * Lazy-initialises the default scenario on first mount.
  */
-
-function endOfMonthIso(): string {
-  const d = new Date();
-  return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-}
 
 function prettyDate(ymd: string): string {
   if (!ymd) return "";
@@ -158,9 +153,23 @@ export function SimulatorPage() {
           router.push(`/simulator/${id}`);
         } else {
           const id = await createScenario(DEFAULT_USER_ID, { name: trimmed, horizon_date: horizon });
-          await seedScenarioFromReminders(id, DEFAULT_USER_ID);
+          // The scenario exists now. A failed pre-fill must not report "Couldn't create": the
+          // owner retried and got a second copy. Open it; Re-seed can be tried from its menu.
+          let prefillFailed = false;
+          try {
+            await seedScenarioFromReminders(id, DEFAULT_USER_ID);
+          } catch (e) {
+            console.warn("[simulator] pre-fill from reminders failed", e);
+            prefillFailed = true;
+          }
           setCreateSheetVisible(false);
           router.push(`/simulator/${id}`);
+          if (prefillFailed) {
+            alert(
+              "Some planned entries are missing",
+              "Couldn't fill in everything from your reminders and bills. Try Refresh from reminders in the ⋯ menu.",
+            );
+          }
         }
       } catch (e) {
         alert("Couldn't create scenario", e instanceof Error ? e.message : String(e));
@@ -630,7 +639,7 @@ function NewScenarioSheet({
 }: {
   visible: boolean;
   existingScenarios: SimulationScenario[];
-  onCreate: (name: string, horizon: string, copyFromScenarioId: string | null, dateMode: "keep" | "shift") => void;
+  onCreate: (name: string, horizon: string, copyFromScenarioId: string | null, dateMode: "keep" | "shift") => Promise<void>;
   onClose: () => void;
 }) {
   const { colors, colorScheme } = useColorScheme();
@@ -640,11 +649,18 @@ function NewScenarioSheet({
   const [picker, setPicker] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const [dateMode, setDateMode] = useState<"keep" | "shift">("keep");
+  // The name follows the date ("Dec 2026 End") until the owner types their own.
+  const [nameTouched, setNameTouched] = useState(false);
+  // A second tap while the first create is still running made a second scenario.
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (visible) {
-      setName("");
-      setHorizon(endOfMonthIso());
+      setSaving(false);
+      const end = endOfMonthIso();
+      setName(nameForHorizon(end));
+      setNameTouched(false);
+      setHorizon(end);
       setCopyFrom(null);
       setDateMode("keep");
     }
@@ -652,7 +668,11 @@ function NewScenarioSheet({
 
   if (!visible) return null;
 
-  const canSave = name.trim().length > 0;
+  const canSave = name.trim().length > 0 && !saving;
+  const pickHorizon = (d: string) => {
+    setHorizon(d);
+    if (!nameTouched) setName(nameForHorizon(d));
+  };
   const copyFromScenario = copyFrom
     ? existingScenarios.find((s) => s.id === copyFrom) ?? null
     : null;
@@ -666,7 +686,7 @@ function NewScenarioSheet({
         <Text className="text-meta mt-0.5" style={{ color: theme.mutedForeground }}>
           {copyFromScenario
             ? `Will be a copy of "${copyFromScenario.name}"`
-            : "Starts fresh, seeded with your active reminders + open CC bills."}
+            : "Filled in from your reminders, card bills, EMIs and salary. Untick anything you don't expect."}
         </Text>
       </View>
       <ScrollView
@@ -679,35 +699,32 @@ function NewScenarioSheet({
           className="text-label font-semibold uppercase tracking-wider mb-2"
           style={{ color: theme.mutedForeground }}
         >
-          Name
+          See your balance on
         </Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="e.g. With Goa trip"
-          placeholderTextColor={theme.mutedForeground}
-          className="border border-border rounded-control px-3 py-3 text-meta"
-          style={{ color: theme.foreground }}
-        />
+        <HorizonChips value={horizon} onChange={pickHorizon} onPick={() => setPicker(true)} />
+        <Text className="text-meta mt-2" style={{ color: theme.foreground }}>
+          {prettyDate(horizon)}
+        </Text>
       </View>
       <View className="px-5 pb-3">
         <Text
           className="text-label font-semibold uppercase tracking-wider mb-2"
           style={{ color: theme.mutedForeground }}
         >
-          Horizon
+          Name
         </Text>
-        <Pressable
-          onPress={() => setPicker(true)}
-          className="flex-row items-center justify-between border border-border rounded-control px-3 py-3"
-        >
-          <Text className="text-meta" style={{ color: theme.foreground }}>
-            {prettyDate(horizon)}
-          </Text>
-          <Ionicons name="calendar-outline" size={18} color={theme.mutedForeground} />
-        </Pressable>
+        <TextInput
+          value={name}
+          onChangeText={(t) => {
+            setName(t);
+            setNameTouched(true);
+          }}
+          placeholder="e.g. With Goa trip"
+          placeholderTextColor={theme.mutedForeground}
+          className="border border-border rounded-control px-3 py-3 text-meta"
+          style={{ color: theme.foreground }}
+        />
       </View>
-
       {/* v16.0.1 — copy entries from an existing scenario */}
       {existingScenarios.length > 0 && (
         <View className="px-5 pb-3">
@@ -814,7 +831,15 @@ function NewScenarioSheet({
           </Text>
         </Pressable>
         <Pressable
-          onPress={() => onCreate(name, horizon, copyFrom, dateMode)}
+          onPress={async () => {
+            if (!canSave) return;
+            setSaving(true);
+            try {
+              await onCreate(name, horizon, copyFrom, dateMode);
+            } finally {
+              setSaving(false);
+            }
+          }}
           disabled={!canSave}
           className="flex-1 py-3 rounded-card items-center"
           style={{ backgroundColor: theme.primary, opacity: canSave ? 1 : 0.5 }}
@@ -828,7 +853,7 @@ function NewScenarioSheet({
         onClose={() => setPicker(false)}
         value={horizon}
         onChange={(d) => {
-          setHorizon(d);
+          pickHorizon(d);
           setPicker(false);
         }}
         minimumDate={new Date()}

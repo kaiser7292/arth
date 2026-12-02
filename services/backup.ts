@@ -1,5 +1,6 @@
 import { clearHealthSnapshot } from "@/services/reports/health-snapshot";
 import { backfillCreditKinds, reconcileSettlementKinds } from "@/database/credit-kind-backfill";
+import { repairSlidReminderDates } from "@/database/reminder-date-repair";
 import { exportSettings, importSettings, type SettingValue } from "@/services/backup-settings";
 import { getDatabase } from "@/database";
 import { TABLE_SCHEMAS } from "@/database/TABLE_SCHEMAS";
@@ -709,6 +710,13 @@ export async function restoreFromData(
       // Post-restore: credits from older backups get the type they show (migration 091).
       await backfillCreditKinds(db);
       await reconcileSettlementKinds(db);
+
+      // Post-restore: month-end reminders that slid to the 1st in an older backup (migration 100).
+      try {
+        await repairSlidReminderDates(db);
+      } catch (e) {
+        console.warn("[backup] restore: couldn't check reminder dates", e);
+      }
 
       // Post-restore: sub-categories (migration 095). A backup from before 095 has no parent_id,
       // so every category comes back top-level, which is right. One from after it is kept as is,

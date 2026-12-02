@@ -8,9 +8,14 @@ import { isAmountsHidden, toggleAmountsHidden } from "@/services/privacy-mode";
 /**
  * Search and Hide amounts, on the right of every inner screen's header, as on Home.
  * Mic and Scan stay on Home and inside Search ("Search or do something"), so titles keep their room.
- * `leading` puts a screen's own buttons before them (the yearly plan's Year over year).
+ * `leading` puts a screen's own buttons before them (the yearly plan's Year over year);
+ * `trailing` after them (a screen's ⋯ menu, which sits rightmost).
  */
-export function HeaderGlobalActions({ color, leading }: { color?: string; leading?: ReactNode } = {}) {
+export function HeaderGlobalActions({
+  color,
+  leading,
+  trailing,
+}: { color?: string; leading?: ReactNode; trailing?: ReactNode } = {}) {
   const router = useRouter();
   const { colors } = useColorScheme();
   const tint = color ?? colors.tint;
@@ -40,6 +45,7 @@ export function HeaderGlobalActions({ color, leading }: { color?: string; leadin
       >
         <Ionicons name={hidden ? "eye-off-outline" : "eye-outline"} size={20} color={tint} />
       </Pressable>
+      {trailing}
     </View>
   );
 }

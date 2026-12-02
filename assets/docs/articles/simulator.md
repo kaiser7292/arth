@@ -1,7 +1,7 @@
 ﻿---
 title: Cash-flow Simulator - plan your cash flow
 slug: simulator
-summary: Layer planned outgoings and incomings onto today's balances to see where you'll land on any future date. Multiple scenarios, auto-seeded from reminders, hisaab-aware, never touches your real data.
+summary: Layer planned outgoings and incomings onto today's balances to see where you'll land on any future date. Multiple scenarios, filled in from your reminders, card bills, EMIs and salary, hisaab-aware, never touches your real data.
 tags: [simulator, what-if, cash-flow, plan, projection, forecast, scenarios, horizon, trajectory, planning, hisaab]
 contextKeys: [simulator-home, simulator-detail, home-explore-tools]
 phrasings:
@@ -52,14 +52,14 @@ Each scenario has its own horizon date and its own list of planned entries. They
 ### Create a scenario
 
 1. Simulator home → tap **+ New scenario** (the primary button on empty state; on a populated home, tap the **New scenario** action at the top of the list).
-2. Enter a name and pick a horizon date.
+2. Pick the date you want to see your balance on: **End of month**, **End of FY** or **Pick date**. The name is filled in from the date, and you can change it.
 3. Optionally copy entries from an existing scenario:
    - **Upcoming only** - copies only future entries; dates stay as they are.
    - **Full setup** - copies all entries and resets them to upcoming.
    - Choose **Copy with updated dates** to shift every date forward to fit the new scenario's horizon (a recurring entry's end date moves too), or **Keep dates as-is**.
 4. Tap **Create**.
 
-The new scenario opens immediately, pre-seeded (on fresh creates) with active reminders and open CC forecasts that fall inside the horizon.
+The new scenario opens immediately. Unless you copied another one, it's already filled in with the reminders, card bills, loan EMIs and salary due before that date.
 
 ### Active vs done vs deleted
 
@@ -70,69 +70,58 @@ The new scenario opens immediately, pre-seeded (on fresh creates) with active re
 
 ## Planned entries
 
-Every planned entry has a **kind**. There are four:
-
-- **Outgoing** (money out) - a planned expense: rent, bill, subscription, one-off purchase.
-- **Incoming** (money in) - expected income: salary, bonus, a refund coming your way.
-- **Collect from hisaab** (money in) - someone who owes you via hisaab is paying you back. Tagged with the person.
-- **Pay back to hisaab** (money out) - you're settling money you owe a hisaab person. Tagged with the person.
-
-Fields:
-
-- **Amount** *(required)* - must be positive.
-- **Date** *(required)* - any date up to the horizon.
-- **Account** *(optional)* - if set, that account is the one affected. If absent, the entry is unattributed (counts toward net worth but not per-account impact).
-- **Category** *(outgoings only, not for hisaab)*.
-- **Merchant / description** *(optional)*.
-- **Hisaab person** *(required for collect / payback only)*.
-- **Repeat this entry** *(optional)* - Doesn't repeat, Weekly, Monthly, Quarterly, Yearly, Last day of month, or a custom weekday (e.g. the 2nd Friday). Arth adds a copy on every cycle up to the horizon, or an end date you set.
-
 ### Add an entry
 
-1. Open a scenario.
-2. Tap the floating **+** button.
-3. Pick a kind (Outgoing / Incoming / Collect / Pay back).
-4. Amount, date, account. If hisaab, pick the person.
-5. **Save**.
+1. Open a scenario and tap **+ Entry**.
+2. Type the amount and pick **Money out** or **Money in**.
+3. Say what it's for and pick a date: **Today**, **Tomorrow**, **1st of next month**, **Salary day** or **Pick date**.
+4. Tap **Save**, or **Save & add another** to enter several in a row.
 
-Tap a row to edit. Trash icon on each row for one-tap delete. Long-press for Duplicate + Remove. For a repeating entry, you choose **Remove this occurrence** or **Remove entire series**.
+The account starts as the bank account holding the most money. Change it if this one is for another account.
 
-Editing a repeating entry's date or frequency regenerates its future copies (ones already matched to a real transaction are kept). Extending a scenario's horizon extends repeating entries too.
+**More options** holds the rest:
 
-### How entries are grouped
+- **Other kinds** - **Collect from hisaab** (someone pays you back), **Pay back to hisaab** (you settle up) and **Transfer** between your own accounts.
+- **Repeat** - weekly, monthly, quarterly, yearly, last day of month, or a custom weekday (e.g. the 2nd Friday). Arth adds one on every cycle up to the scenario's date, or an end date you set.
+- **Category** and **Description**.
 
-The planned list segregates by direction:
+### The planned list
 
-- **Outgoing** (red arrow, total shown as −₹X) - with sub-groups Today / Tomorrow / This week / Later.
-- **Incoming** (green arrow, total shown as +₹X) - same sub-groups.
+Everything planned is in one list, by date. Each row shows where it came from (Reminder, Card bill, EMI or Salary), the amount, and your projected balance after it.
 
-Hisaab entries appear under their direction (Collect → Incoming; Pay back → Outgoing) with a sublabel like "Collect from Jane Doe".
+- **Untick** a row to see the number without it. It stays in the list, so you can tick it back on.
+- **Tap** a row to edit it.
+- **Hold** a row to duplicate or remove it. For a repeating entry, you choose **Remove this occurrence** or **Remove entire series**.
 
-### Auto-seeded entries
+Editing a repeating entry's date or frequency makes its future copies again (ones already matched to a real transaction are kept). Moving the scenario's date later extends repeating entries too.
 
-When you create or open a scenario, Arth pre-fills with:
+### What's filled in for you
 
-- Every **active recurring reminder** due before the horizon - on its own schedule, so a monthly reminder shows up every month within the horizon.
-- Every **open credit-card repayment forecast** due before the horizon.
+- **Reminders** - on their own schedule, so a monthly reminder shows up every month. An overdue one is planned from its next date.
+- **Card bills** - every open bill, as a payment from your main bank account to the card. What you owe on the card is already in the starting balance, so paying it lowers your bank balance but not your total.
+- **Loan EMIs** - from each active loan's schedule. If you also have a reminder for the same EMI, it's planned once.
+- **Salary** - what your Income Calculator expects, on your salary day.
 
-Tap **Menu → Re-seed from reminders** any time to re-pull. Already-added entries aren't duplicated.
+If a reminder covers the same card payment as a bill, the reminder is unticked so it doesn't count twice.
+
+Tap **⋯ → Refresh from reminders** any time to add anything new. Nothing is added twice.
 
 ## The overview
 
-Top of the scenario detail screen:
+At the top of a scenario:
 
-- **Projected balance at horizon** - big number on top. Below it, delta pill showing net change.
-- **Starting balance drawer** (collapsed by default) - expands into two clearly-labelled sections:
-  - **Money available** - savings + wallets + any overpaid credit cards (bank owes you) + positive-balance hisaab inclusions (people who owe you).
-  - **Money owed** - credit-card utilized + negative-balance hisaab inclusions (people you owe).
-  - **Include hisaab balances** launcher - tap to pick which hisaab people to add in, with % or ₹ control per person.
-  - **Net starting balance** row at the bottom reconciles the two sides.
-- **By Account** (post-projection breakdown) - current → projected for every account the simulation actually touches, grouped the same way (Money available / Money owed).
-- **Warnings strip** - sibling card below the hero, only when issues exist. Sentence-form messages:
-  - "Savings drops below minimum on 22 May"
-  - "HDFC CC crosses credit limit on 18 May"
-  - "Wallet goes overdrawn on 5 June"
-- **Key moments** - for each affected account, the most important date in the horizon: the day it hits its lowest (non-CC) or highest utilized (CC). Hidden when no material movement.
+- **On this date you'll have** - the projected balance, and the change from today. Tap the date to change it.
+- **The line below it** - your balance from today to that date, with a step at each planned entry.
+- **Lowest** - the lowest point any bank or wallet account reaches, when, and which one. Red if it goes below zero.
+- **Warnings** - when an account would go below zero or under its minimum balance, or a card over its limit.
+- **Starting balance** - opens into **Money available** (savings, wallets, overpaid cards, people who owe you) and **Money owed** (cards, people you owe). **Include hisaab balances** is here too.
+- **Remaining balance** - the same list on the scenario's date.
+
+The **⋯** menu, top right, has Change date, Rename, Refresh from reminders, Mark done and Delete.
+
+### The 12-month Projections line
+
+Projections draws your bank and wallet money over the next 12 months from your last three months. Switching a scenario on there adds only the entries you planned yourself. Your salary, EMIs and bills are already in those three months.
 
 ## Hisaab in the simulator
 
@@ -183,7 +172,7 @@ These show up inside the Incoming / Outgoing lists with the sublabel "Collect fr
 
 **I planned rent on the 1st but I'm paying late on the 10th.** The planned entry shows as stale on the 2nd. Tap it → **Reschedule** → pick the 10th.
 
-**I planned Netflix but I'll skip this month.** Stale → **Remove**.
+**I planned Netflix but I'll skip this month.** Untick it.
 
 **An SMS landed that matches my planned rent but the simulator still shows it as upcoming.** Check account + date + amount. The match window is ±3 days; amount must match exactly to the paise. A ₹1,000 planned entry won't match a ₹997 real expense. Tap **It happened · Link** to match manually if the amounts don't line up.
 
@@ -198,7 +187,7 @@ These show up inside the Incoming / Outgoing lists with the sublabel "Collect fr
 - **Multi-currency.** Uses your device's single display currency. True FX conversion is a future item.
 - **Market movement.** Demat portfolio holds constant at today's snapshot. Stock / MF price movement is out of scope.
 - **Budget changes.** You can see the simulated spend vs budget, but you can't edit budgets from the simulator.
-- **Salary auto-detection.** The simulator doesn't scan your SMS history for recurring credits. Add them manually, or set them up as reminders so they auto-seed.
+- **Salary guessed from messages.** Salary comes from your Income Calculator. Without one, add it as an entry.
 - **Fuzzy amount matching.** The amount must match exactly to the paise. A different amount means a different transaction.
 - **Cross-device sync.** Like everything in Arth - local-first, no cloud.
 
@@ -208,6 +197,6 @@ Scenarios, entries, and hisaab inclusions are all included in the encrypted back
 
 ## Related
 
-- [Reminders for recurring payments](reminders) - reminders auto-seed the simulator.
+- [Reminders for recurring payments](reminders) - reminders are filled into every new scenario.
 - [Hisaab - track money with people](hisaab) - the source of hisaab inclusions + Collect / Pay-back entries.
 - [Privacy and offline-first](privacy-offline) - why the simulator is fully local.

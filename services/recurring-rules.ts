@@ -30,7 +30,8 @@ import { getDatabase } from "@/database";
 import { generateUUID } from "@/utils/uuid";
 import { bumpDataVersion } from "@/services/settings";
 import { todayIso } from "@/utils/date";
-import { addCycle, firstNextDue } from "@/utils/recurrence";
+import { unslidDueDate } from "@/database/reminder-date-repair";
+import { addCycle, cycleDay, firstNextDue } from "@/utils/recurrence";
 import { splitExistingExpense } from "./expense-splits";
 import { applyMultiSplit } from "./expense-multi-split";
 import type { Expense, SplitConfig, SplitMode } from "./expense-types";
@@ -124,6 +125,7 @@ export async function createRule(
   // split_original_amount is the full amount before split; amount is the
   // user's reduced share. We always want to match on the full SMS amount.
   const sourceExpense = await db.getFirstAsync<{
+    date: string;
     amount: number;
     split_original_amount: number | null;
     category_id: string | null;
@@ -134,7 +136,7 @@ export async function createRule(
     split_mode: string | null;
     split_exact_amount: number | null;
   }>(
-    `SELECT amount, split_original_amount, category_id, description,
+    `SELECT date, amount, split_original_amount, category_id, description,
             split_person_id, split_pct, split_hisaab_entry_id,
             split_mode, split_exact_amount
      FROM expenses WHERE id = ? AND deleted_at IS NULL;`,
@@ -144,7 +146,13 @@ export async function createRule(
     ? (sourceExpense.split_original_amount ?? sourceExpense.amount)
     : null;
 
-  const nextDue = firstNextDue(input.start_date, input.frequency, input.repeat_ordinal, input.repeat_weekday);
+  const nextDue = firstNextDue(
+    input.start_date,
+    input.frequency,
+    input.repeat_ordinal,
+    input.repeat_weekday,
+    cycleDay(input.start_date, sourceExpense?.date),
+  );
 
   if (existing) {
     if (existing.is_active === 1) {
@@ -209,6 +217,15 @@ export async function stopRule(ruleId: string): Promise<void> {
   bumpDataVersion();
 }
 
+/** The cycle after `due` for this rule, kept on the rule's own day of the month (see cycleDay). */
+async function cycleAfter(rule: RecurringRule, due: string): Promise<string> {
+  const source = await getDatabase().getFirstAsync<{ date: string }>(
+    "SELECT date FROM expenses WHERE id = ?;",
+    rule.source_expense_id,
+  );
+  return addCycle(due, rule.frequency, rule.repeat_ordinal, rule.repeat_weekday, cycleDay(rule.start_date, source?.date));
+}
+
 export async function updateRule(
   ruleId: string,
   patch: {
@@ -237,6 +254,21 @@ export async function updateRule(
     if (patch.next_due_date) assertISODate(patch.next_due_date, "next_due_date");
     sets.push("next_due_date = ?");
     values.push(patch.next_due_date ?? null);
+    // A due date moved by hand near a month's end becomes the new start, because the start date is
+    // what later cycles take their day from (cycleDay). Without this, a reminder from the 5th moved
+    // to the 31st fell to the 28th after February and stayed there. The form sends the due date on
+    // every save, so only a real change counts.
+    if (patch.next_due_date) {
+      const rule = await db.getFirstAsync<{ start_date: string; next_due_date: string | null }>(
+        "SELECT start_date, next_due_date FROM recurring_expense_rules WHERE id = ?;",
+        ruleId,
+      );
+      const nearMonthEnd = Number(patch.next_due_date.slice(8)) >= 28 || Number(rule?.start_date.slice(8)) >= 29;
+      if (rule && rule.next_due_date !== patch.next_due_date && nearMonthEnd) {
+        sets.push("start_date = ?");
+        values.push(patch.next_due_date);
+      }
+    }
   }
   if (patch.amount !== undefined) {
     sets.push("amount = ?");
@@ -588,7 +620,7 @@ export async function fulfillReminder(
       ...vals,
     );
 
-    const nextCycle = addCycle(cycleDue, rule.frequency, rule.repeat_ordinal, rule.repeat_weekday);
+    const nextCycle = await cycleAfter(rule, cycleDue);
     if (rule.end_date && nextCycle > rule.end_date) {
       // Rule run finished.
       await db.runAsync(
@@ -702,7 +734,10 @@ export async function unfulfillReminder(expenseId: string): Promise<void> {
       expenseId,
     );
     if (rule) {
-      const rewoundDue = fulfillment.cycle_due_date;
+      // A payment recorded before Dec 2026 can hold a date that slid to the 1st. Going back to it
+      // would bring the slide back for good, so go back to the right month-end date.
+      const rewoundDue =
+        unslidDueDate(rule.start_date, fulfillment.cycle_due_date, rule.frequency) ?? fulfillment.cycle_due_date;
       const current = rule.next_due_date;
       const needsRewind = !current || current > rewoundDue;
       const newActive = rule.is_active === 1 ? 1 : 1; // always re-activate
@@ -738,7 +773,7 @@ export async function skipReminderCycle(ruleId: string): Promise<void> {
     ruleId,
   );
   if (!rule || !rule.next_due_date) return;
-  const nextCycle = addCycle(rule.next_due_date, rule.frequency, rule.repeat_ordinal, rule.repeat_weekday);
+  const nextCycle = await cycleAfter(rule, rule.next_due_date);
   if (rule.end_date && nextCycle > rule.end_date) {
     await db.runAsync(
       `UPDATE recurring_expense_rules SET is_active = 0, next_due_date = NULL,

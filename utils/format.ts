@@ -130,9 +130,14 @@ export function formatReportShort(n: number): string {
   if (isAmountsHidden()) return symbol + AMOUNT_MASK;
   const abs = Math.abs(n);
   let body = String(Math.round(abs));
-  for (const step of SHORT_STEPS[getShortAmountStyle()]) {
-    if (abs >= step.at) {
-      body = (abs / step.at).toFixed(2).replace(/.?0+$/, "") + step.suffix;
+  const steps = SHORT_STEPS[getShortAmountStyle()];
+  for (const [i, step] of steps.entries()) {
+    // A figure that rounds up to the next unit takes that unit: 99,99,999 is "₹1Cr", not "₹100L".
+    // The smallest unit keeps its plain cut-off, so ₹999 stays ₹999.
+    if (abs >= step.at || (i < steps.length - 1 && Math.round((abs / step.at) * 100) >= 100)) {
+      // Trailing zeros only after the point: 1.10 → 1.1, 3.00 → 3. The old /.?0+$/ also ate the
+      // digit before a zero, so 1.10 printed as "1." ("₹1.L" on Financial Health).
+      body = (abs / step.at).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1") + step.suffix;
       break;
     }
   }

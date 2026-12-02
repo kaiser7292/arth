@@ -21,6 +21,7 @@ export default function InsightsStackLayout() {
       <Stack.Screen name="compare" options={{ title: "Compare Periods" }} />
       <Stack.Screen name="filtered" options={{ title: "Transactions" }} />
       <Stack.Screen name="cash-flow" options={{ title: "Money in and out" }} />
+      <Stack.Screen name="spending-personality" options={{ title: "Spending personality" }} />
       <Stack.Screen name="export-for-ai" options={{ title: "Export for AI Insights" }} />
       <Stack.Screen name="month-story" options={{ title: "Your month", headerShown: false, animation: "fade_from_bottom" }} />
       <Stack.Screen name="year-review" options={{ title: "Year in Review", headerShown: false, animation: "fade_from_bottom" }} />

@@ -61,6 +61,8 @@ export interface BalanceSnapshot {
   date: string;
   netWorth: number;
   byAccount: Record<string, number>;
+  /** The planned entry this step applied; absent on the today and horizon points. */
+  entryId?: string;
 }
 
 export type WarningKind = "min_balance_breach" | "cc_over_limit" | "negative_balance";
@@ -125,25 +127,18 @@ function applyEntry(state: Map<string, BaselineAccount>, entry: EngineEntry): vo
   // v16.0.9 — handle transfer entries
   if (entry.fromAccountId && entry.toAccountId) {
     const amt = Math.abs(entry.amount);
+    // Either side can be outside the simulation (an investment, a closed card): the side that is
+    // in it still moves.
     const fromAcct = state.get(entry.fromAccountId);
+    if (fromAcct) {
+      fromAcct.balance += fromAcct.type === "credit_card" ? amt : -amt;
+      fromAcct.balance = Math.round(fromAcct.balance * 100) / 100;
+    }
     const toAcct = state.get(entry.toAccountId);
-    if (!fromAcct || !toAcct) return;
-
-    // Debit from_account
-    if (fromAcct.type === "credit_card") {
-      fromAcct.balance += amt;
-    } else {
-      fromAcct.balance -= amt;
+    if (toAcct) {
+      toAcct.balance += toAcct.type === "credit_card" ? -amt : amt;
+      toAcct.balance = Math.round(toAcct.balance * 100) / 100;
     }
-    fromAcct.balance = Math.round(fromAcct.balance * 100) / 100;
-
-    // Credit to_account
-    if (toAcct.type === "credit_card") {
-      toAcct.balance -= amt;
-    } else {
-      toAcct.balance += amt;
-    }
-    toAcct.balance = Math.round(toAcct.balance * 100) / 100;
     return;
   }
 
@@ -284,6 +279,7 @@ export function runSimulation(input: SimulationInput): SimulationOutput {
       date: entry.date,
       netWorth: netWorthOf(state),
       byAccount: snapshotByAccount(state),
+      entryId: entry.id,
     });
   }
 

@@ -1,8 +1,13 @@
 import { Chevron } from "@/components/motion/Chevron";
+import { BalanceStepChart } from "@/components/simulator/BalanceStepChart";
 import { HisaabInclusionSheet } from "@/components/simulator/HisaabInclusionSheet";
+import { HorizonChips } from "@/components/simulator/HorizonChips";
+import { PlannedTimeline } from "@/components/simulator/PlannedTimeline";
+import { entryOrigin } from "@/services/simulator-prefill";
 import { StaleEntryResolveSheet } from "@/components/simulator/StaleEntryResolveSheet";
-import { Badge, Card, FAB, ScreenContainer, Sheet, Text } from "@/components/ui";
+import { Card, FAB, ScreenContainer, Sheet, Text } from "@/components/ui";
 import { CalendarModal } from "@/components/ui/CalendarModal";
+import { HeaderGlobalActions } from "@/components/ui/HeaderGlobalActions";
 import { DEFAULT_USER_ID } from "@/constants/app";
 
 import { getDatabase } from "@/database";
@@ -36,7 +41,9 @@ import {
     getFulfilledSummary,
     getScenarioOverview,
     rescheduleEntry,
-    seedScenarioFromReminders,
+    seedScenario,
+    dismissEntry as switchOffEntry,
+    restoreEntry,
     updateEntry,
     updateScenario
 } from "@/services/simulator";
@@ -59,37 +66,6 @@ function prettyDate(ymd: string): string {
   const [y, m, d] = parts;
   const dt = new Date(y, m - 1, d);
   return dt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-}
-
-function groupEntriesByDate(entries: SimulationEntry[]): {
-  today: SimulationEntry[];
-  tomorrow: SimulationEntry[];
-  thisWeek: SimulationEntry[];
-  later: SimulationEntry[];
-} {
-  const today = todayIso();
-  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-  const fmt = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const tomorrowDate = new Date();
-  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-  const tomorrow = fmt(tomorrowDate);
-  const weekDate = new Date();
-  weekDate.setDate(weekDate.getDate() + 7);
-  const weekEnd = fmt(weekDate);
-
-  const out: {
-    today: SimulationEntry[];
-    tomorrow: SimulationEntry[];
-    thisWeek: SimulationEntry[];
-    later: SimulationEntry[];
-  } = { today: [], tomorrow: [], thisWeek: [], later: [] };
-  for (const e of entries) {
-    if (e.date === today) out.today.push(e);
-    else if (e.date === tomorrow) out.tomorrow.push(e);
-    else if (e.date <= weekEnd) out.thisWeek.push(e);
-    else out.later.push(e);
-  }
-  return out;
 }
 
 export default function ScenarioDetailScreen() {
@@ -119,9 +95,6 @@ export default function ScenarioDetailScreen() {
   const [expandFulfilled, setExpandFulfilled] = useState(false);
   const [expandedFulfilledId, setExpandedFulfilledId] = useState<string | null>(null);
   const [fulfillmentDetails, setFulfillmentDetails] = useState<Record<string, EntryFulfillment[]>>({});
-  // v16.0.8 — incoming/outgoing entry sections collapsible.
-  const [expandOutgoing, setExpandOutgoing] = useState(false);
-  const [expandIncoming, setExpandIncoming] = useState(false);
   // v16.0.5 — hisaab inclusion sheet + cached person-name map for the
   // drawer rows.
   const [hisaabSheetVisible, setHisaabSheetVisible] = useState(false);
@@ -204,6 +177,28 @@ export default function ScenarioDetailScreen() {
     if (scenarioName) navigation.setOptions({ title: scenarioName });
   }, [scenarioName, navigation]);
 
+  // ⋯ sits in the header, right of Search and Hide amounts (owner, Dec 2026). It used to sit
+  // alone on a row under the header, with Change date as a separate button on the card.
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <HeaderGlobalActions
+          trailing={
+            <Pressable
+              onPress={() => setMenuVisible(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Scenario menu"
+              style={{ padding: 4 }}
+            >
+              <Ionicons name="ellipsis-horizontal" size={20} color={theme.primary} />
+            </Pressable>
+          }
+        />
+      ),
+    });
+  }, [navigation, theme.primary]);
+
   const handleCreateEntry = useCallback(
     async (input: CreateEntryInput) => {
       if (!id) return;
@@ -221,14 +216,6 @@ export default function ScenarioDetailScreen() {
     [load],
   );
 
-  const handleDuplicateEntry = useCallback(
-    async (entryId: string) => {
-      await duplicateEntry(entryId);
-      await load(true);
-    },
-    [load],
-  );
-
   // v16.0.1 — long-press handler offers Duplicate + Remove so the
   // duplicate action is reachable alongside delete.
   //
@@ -239,7 +226,9 @@ export default function ScenarioDetailScreen() {
   // uses deleteEntrySeries so cancelling the plan actually stops it.
   const handleEntryLongPress = useCallback(
     (entry: SimulationEntry) => {
-      const isRecurring = entry.frequency != null || entry.seed_source_id != null;
+      const origin = entryOrigin(entry);
+      // Card bills, EMIs and salary are one row each: no series to remove.
+      const isRecurring = entry.frequency != null || (entry.seed_source_id != null && (origin === "reminder" || origin === "you"));
       const title = entry.description || entry.merchant_name || (entry.category_id && categoryNameMap[entry.category_id]) || "Planned entry";
       alert(
         title,
@@ -375,15 +364,51 @@ export default function ScenarioDetailScreen() {
   const handleReseed = useCallback(async () => {
     if (!id) return;
     setMenuVisible(false);
-    const added = await seedScenarioFromReminders(id, DEFAULT_USER_ID);
-    alert(
-      "Re-seeded",
-      added === 0
-        ? "No new reminders or CC forecasts to add. Your list already reflects them."
-        : `${added} entr${added === 1 ? "y" : "ies"} added from reminders + CC forecasts.`,
-    );
+    // Errors used to escape this handler unseen, so the button looked dead.
+    try {
+      const r = await seedScenario(id, DEFAULT_USER_ID);
+      const parts = ([
+        [r.reminders, "reminder", "reminders"],
+        [r.cardBills, "card bill", "card bills"],
+        [r.emis, "EMI", "EMIs"],
+        [r.salary, "salary", "salaries"],
+      ] as [number, string, string][])
+        .filter(([n]) => n > 0)
+        .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+      alert(
+        r.total === 0 ? "Nothing new to add" : `Added ${r.total}`,
+        r.total === 0
+          ? `No reminders, card bills, EMIs or salary fall due before ${prettyDate(overview?.scenario.horizon_date ?? "")} that aren't here already.`
+          : `${parts.join(", ")}. Untick any you don't expect.`,
+      );
+    } catch (e) {
+      alert("Couldn't add from reminders", e instanceof Error ? e.message : String(e));
+    }
     await load(true);
-  }, [id, alert, load]);
+  }, [id, alert, load, overview?.scenario.horizon_date]);
+
+  // The tick on each row: switching off keeps the row (greyed) but leaves it out of the balance.
+  const handleToggleEntry = useCallback(
+    async (entry: SimulationEntry) => {
+      try {
+        if (entry.status === "dismissed") await restoreEntry(entry.id);
+        else await switchOffEntry(entry.id);
+      } catch (e) {
+        alert("Couldn't change that entry", e instanceof Error ? e.message : String(e));
+      }
+      await load(true);
+    },
+    [alert, load],
+  );
+
+  const changeHorizon = useCallback(
+    async (d: string) => {
+      if (!overview || d === overview.scenario.horizon_date) return;
+      await updateScenario(overview.scenario.id, { horizon_date: d });
+      await load(true);
+    },
+    [overview, load],
+  );
 
   const handleArchive = useCallback(() => {
     if (!overview) return;
@@ -432,10 +457,20 @@ export default function ScenarioDetailScreen() {
   // v16.0.5 — segregate by direction, then by date window inside each.
   // "Incoming" and "Outgoing" are different mental buckets; users asked
   // to see them grouped rather than interleaved.
-  const outgoingEntries = entries.upcoming.filter((e) => e.direction === "out");
-  const incomingEntries = entries.upcoming.filter((e) => e.direction === "in");
-  const outgoingGrouped = groupEntriesByDate(outgoingEntries);
-  const incomingGrouped = groupEntriesByDate(incomingEntries);
+  // The engine stops at the end date; so do the list, the tiles and the count. Otherwise picking
+  // an earlier date left later EMIs in the totals while the balance ignored them.
+  const planned = entries.upcoming.filter((e) => e.date <= scenario.horizon_date);
+  // Money between two accounts in this total (transfers, card bills) is neither in nor out. A
+  // transfer with one side outside it (an investment, say) counts by which side that is.
+  const inTotal = new Set(baseline.map((a) => a.id));
+  const side = (e: SimulationEntry): "in" | "out" | null => {
+    if (!e.from_account_id || !e.to_account_id) return e.direction;
+    const from = inTotal.has(e.from_account_id);
+    const to = inTotal.has(e.to_account_id);
+    return from === to ? null : to ? "in" : "out";
+  };
+  const outgoingEntries = planned.filter((e) => side(e) === "out");
+  const incomingEntries = planned.filter((e) => side(e) === "in");
   const outgoingTotal = outgoingEntries.reduce((s, e) => s + e.amount, 0);
   const incomingTotal = incomingEntries.reduce((s, e) => s + e.amount, 0);
 
@@ -460,8 +495,31 @@ export default function ScenarioDetailScreen() {
   const touchedAccountIds = new Set<string>();
   for (const e of entries.upcoming) {
     if (e.account_id) touchedAccountIds.add(e.account_id);
+    if (e.to_account_id) touchedAccountIds.add(e.to_account_id);
   }
   const affectedAccounts = baseline.filter((a) => touchedAccountIds.has(a.id));
+
+  // Timeline: upcoming plus switched-off rows still ahead of us.
+  const today = todayIso();
+  const timelineEntries = [
+    ...planned,
+    ...entries.dismissed.filter((e) => e.date >= today && e.date <= scenario.horizon_date),
+  ];
+  const balanceAfter: Record<string, number> = {};
+  for (const t of simulation.trajectory) {
+    if (t.entryId) balanceAfter[t.entryId] = t.netWorth + hisaabNet;
+  }
+  // The lowest moment of any bank or wallet account the plan moves, below today's balance.
+  let lowest: { value: number; date: string; account: string | null } | null = null;
+  for (const a of affectedAccounts) {
+    if (a.type === "credit_card") continue;
+    const start = simulation.trajectory[0]?.byAccount[a.id] ?? a.balance;
+    for (const t of simulation.trajectory) {
+      const v = t.byAccount[a.id];
+      if (v == null || v >= start - 0.5) continue;
+      if (!lowest || v < lowest.value) lowest = { value: v, date: t.date, account: a.label };
+    }
+  }
 
   return (
     <ScreenContainer padTop={false}>
@@ -469,18 +527,6 @@ export default function ScenarioDetailScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 96 }}
       >
-        {/* Header actions — horizon + menu */}
-        <View className="mx-4 mt-1 flex-row items-center justify-end">
-          <Pressable
-            onPress={() => setMenuVisible(true)}
-            hitSlop={8}
-            className="p-2"
-            accessibilityLabel="Scenario menu"
-          >
-            <Ionicons name="ellipsis-horizontal" size={20} color={theme.mutedForeground} />
-          </Pressable>
-        </View>
-
         {/* Hero / overview — v16.0.5 redesign. Hierarchy:
               1. Projected balance hero (hero size, dominant)
               2. Supporting line — today → horizon + delta pill
@@ -489,18 +535,10 @@ export default function ScenarioDetailScreen() {
             Warnings live in their own tinted strip BELOW the card (see below). */}
         <Card className="mx-4 mt-3">
           <View className="flex-row items-center justify-between">
-            <Text className="text-meta text-muted-foreground">Balance on {prettyDate(scenario.horizon_date)}</Text>
-            {!recomputing && (
-              <Pressable
-                onPress={() => setHorizonPickerVisible(true)}
-                className="rounded-pill border border-border px-3 justify-center"
-                style={{ height: 32 }}
-                accessibilityRole="button"
-                accessibilityLabel="Change the end date"
-              >
-                <Text className="text-meta font-semibold text-foreground">Change date</Text>
-              </Pressable>
-            )}
+            <Pressable onPress={() => setHorizonPickerVisible(true)} accessibilityRole="button" accessibilityLabel="Change the end date" className="flex-row items-center">
+              <Text className="text-meta text-muted-foreground">On {prettyDate(scenario.horizon_date)} {"you'll have"}</Text>
+              <Ionicons name="chevron-down" size={14} color={theme.mutedForeground} style={{ marginLeft: 4 }} />
+            </Pressable>
             {recomputing && (
               <View
                 className="flex-row items-center px-2 py-0.5 rounded-full"
@@ -531,10 +569,43 @@ export default function ScenarioDetailScreen() {
             </View>
           </View>
           <Text className="text-label mt-1" style={{ color: theme.mutedForeground }}>
-            {entries.upcoming.length === 0
-              ? "No planned entries yet - same as starting balance."
-              : `Starts at ${formatAmount(adjustedNetStart)} today, after ${entries.upcoming.length} planned ${entries.upcoming.length === 1 ? "entry" : "entries"}.`}
+            {planned.length === 0
+              ? `Nothing planned yet, so the same as today (${formatAmount(adjustedNetStart)}).`
+              : `${formatAmount(adjustedNetStart)} today, after ${planned.length} planned ${planned.length === 1 ? "entry" : "entries"}.`}
           </Text>
+
+          {/* The path there: dips show up before the end number does. */}
+          {planned.length > 0 && (
+            <View className="mt-3">
+              <BalanceStepChart trajectory={simulation.trajectory} offset={hisaabNet} />
+            </View>
+          )}
+          {lowest && (
+            <View className="flex-row items-center mt-2">
+              <Ionicons name="trending-down-outline" size={14} color={lowest.value < 0 ? theme.danger : theme.warning} />
+              <Text className="text-label ml-1.5 flex-1" style={{ color: lowest.value < 0 ? theme.danger : theme.foreground }}>
+                Lowest: {formatAmount(lowest.value)} on {prettyDate(lowest.date)}
+                {lowest.account ? ` (${lowest.account})` : ""}
+              </Text>
+            </View>
+          )}
+          {simulation.warnings.map((w) => (
+            <View key={`${w.accountId}-${w.kind}`} className="flex-row items-start mt-1.5">
+              <Ionicons name="alert-circle" size={14} color={theme.danger} />
+              <Text className="text-label ml-1.5 flex-1" style={{ color: theme.danger }}>
+                {w.accountLabel}{" "}
+                {w.kind === "negative_balance"
+                  ? `goes below zero (${formatAmount(w.amount)}) on ${prettyDate(w.firstTriggerDate)}`
+                  : w.kind === "min_balance_breach"
+                    ? `drops under its minimum balance on ${prettyDate(w.firstTriggerDate)}`
+                    : `goes over its limit by ${formatAmount(w.amount)} on ${prettyDate(w.firstTriggerDate)}`}
+              </Text>
+            </View>
+          ))}
+
+          <View className="mt-3">
+            <HorizonChips value={scenario.horizon_date} onChange={changeHorizon} onPick={() => setHorizonPickerVisible(true)} />
+          </View>
 
           {/* Available now, money in, money out (board "Scenario"), short so they never get cut */}
           <View className="flex-row mt-3" style={{ gap: 8 }}>
@@ -551,49 +622,6 @@ export default function ScenarioDetailScreen() {
               </View>
             ))}
           </View>
-
-          {/* Warnings strip — overdraft, min balance breach, CC over limit */}
-          {simulation.warnings.length > 0 && (
-            <View className="mt-3 pt-3 border-t border-border">
-              <Text className="text-label font-semibold uppercase tracking-wider mb-2" style={{ color: theme.danger }}>
-                Warnings
-              </Text>
-              {simulation.warnings.map((warning) => {
-                const isOverdraft = warning.kind === "negative_balance";
-                const isMinBreach = warning.kind === "min_balance_breach";
-                const isCCOverLimit = warning.kind === "cc_over_limit";
-                
-                // Find savings accounts for transfer recommendation
-                const savingsAccounts = baseline.filter(
-                  (a) => a.type === "savings" && a.id !== warning.accountId && (simulation.endBalances[a.id] ?? a.balance) > 0
-                );
-                const topSavingsAccount = savingsAccounts.length > 0 ? savingsAccounts[0] : null;
-                
-                return (
-                  <View key={`${warning.accountId}-${warning.kind}`} className="mb-2 p-3 rounded-control" style={{ backgroundColor: tint(theme.danger, 0.06) }}>
-                    <View className="flex-row items-start mb-1">
-                      <Ionicons name="alert-circle" size={14} color={theme.danger} />
-                      <Text className="ml-2 text-label font-semibold flex-1" style={{ color: theme.danger }}>
-                        {warning.accountLabel}
-                      </Text>
-                    </View>
-                    <Text className="text-label mb-1" style={{ color: theme.mutedForeground }}>
-                      {isOverdraft && `Account overdrawn by ${formatAmount(Math.abs(warning.amount))} on ${prettyDate(warning.firstTriggerDate)}`}
-                      {isMinBreach && `Below minimum balance by ${formatAmount(Math.abs(warning.amount))} on ${prettyDate(warning.firstTriggerDate)}`}
-                      {isCCOverLimit && `Credit card over limit by ${formatAmount(warning.amount)} on ${prettyDate(warning.firstTriggerDate)}`}
-                    </Text>
-                    {isOverdraft && topSavingsAccount && (
-                      <View className="mt-1 pt-1 border-t border-border">
-                        <Text className="text-label" style={{ color: theme.mutedForeground }}>
-                          Recommendation: Transfer from <Text className="font-semibold" style={{ color: theme.foreground }}>{topSavingsAccount.label}</Text>
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-          )}
 
           {/* STARTING BALANCE — collapsible drawer. Closed by default. */}
           <Pressable
@@ -968,220 +996,57 @@ export default function ScenarioDetailScreen() {
           </Card>
         )}
 
-        {/* v16.0.4 — replaced the unreadable sparkline trajectory with a
-            "Key moments" timeline. For each affected savings/wallet
-            account, show the day it hits its LOWEST point and by how
-            much. For each affected CC, show when it hits its HIGHEST
-            utilized. These are the moments the user actually cares
-            about: "when am I tightest?" and "when is my CC fullest?" */}
-        {affectedAccounts.length > 0 && simulation.trajectory.length > 1 && (() => {
-          const moments: Array<{
-            accountId: string;
-            label: string;
-            kind: "lowest" | "highest_utilized";
-            date: string;
-            amount: number;
-            todayAmount: number;
-          }> = [];
-          for (const a of affectedAccounts) {
-            const todayVal = simulation.trajectory[0]?.byAccount[a.id] ?? a.balance;
-            let extremeVal = todayVal;
-            let extremeDate = simulation.trajectory[0]?.date ?? todayIso();
-            for (const snap of simulation.trajectory) {
-              const v = snap.byAccount[a.id];
-              if (v == null) continue;
-              if (a.type === "credit_card") {
-                if (v > extremeVal) {
-                  extremeVal = v;
-                  extremeDate = snap.date;
-                }
-              } else {
-                if (v < extremeVal) {
-                  extremeVal = v;
-                  extremeDate = snap.date;
-                }
-              }
-            }
-            // Only show when the extreme is materially different from
-            // today (avoid "lowest: today, same amount" noise).
-            const moved = Math.abs(extremeVal - todayVal) > 0.5;
-            if (!moved) continue;
-            moments.push({
-              accountId: a.id,
-              label: a.label,
-              kind: a.type === "credit_card" ? "highest_utilized" : "lowest",
-              date: extremeDate,
-              amount: extremeVal,
-              todayAmount: todayVal,
-            });
-          }
-          if (moments.length === 0) return null;
-          return (
-            <View className="mt-5">
-              <Text
-                className="mx-4 text-label font-bold uppercase tracking-wider mb-2"
-                style={{ color: theme.mutedForeground }}
-              >
-                Key moments
-              </Text>
-              <Card className="mx-4">
-                {moments.map((m, i) => (
-                  <View
-                    key={m.accountId}
-                    className="flex-row items-center py-2.5"
-                    style={i > 0 ? { borderTopWidth: 1, borderTopColor: theme.border } : undefined}
-                  >
-                    <View
-                      className="w-7 h-7 rounded-full items-center justify-center mr-2.5"
-                      style={{
-                        backgroundColor: m.kind === "highest_utilized" ? tint(theme.danger, 0.08) : tint(theme.warning, 0.08),
-                      }}
-                    >
-                      <Ionicons
-                        name={m.kind === "highest_utilized" ? "trending-up-outline" : "trending-down-outline"}
-                        size={14}
-                        color={m.kind === "highest_utilized" ? theme.danger : theme.warning}
-                      />
-                    </View>
-                    <View className="flex-1 mr-2">
-                      <Text className="text-body font-semibold" style={{ color: theme.foreground }} numberOfLines={1}>
-                        {m.label}
-                      </Text>
-                      <View
-                        className="mt-1 px-1.5 py-0.5 rounded self-start"
-                        style={{ backgroundColor: theme.border }}
-                      >
-                        <Text className="text-label font-semibold" style={{ color: theme.mutedForeground }}>
-                          {m.kind === "highest_utilized" ? "Fullest" : "Lowest"} · {prettyDate(m.date)}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text
-                      className="text-title font-bold"
-                      style={{ color: m.kind === "highest_utilized" ? theme.danger : theme.foreground }}
-                    >
-                      {m.kind === "highest_utilized" ? "−" : ""}
-                      {formatAmount(m.amount)}
-                    </Text>
-                  </View>
-                ))}
-              </Card>
+        {/* Planned entries: one list by date (Dec 2026 redesign). Unticked rows stay, greyed. */}
+        <View className="mx-4 mt-5 mb-2 flex-row items-center justify-between">
+          <Text className="text-label font-semibold uppercase tracking-wider" style={{ color: theme.mutedForeground }}>
+            Planned{timelineEntries.length > 0 ? ` · ${timelineEntries.length}` : ""}
+          </Text>
+          {planned.length > 0 && (
+            <Text className="text-label font-semibold" style={{ color: theme.mutedForeground, fontVariant: ["tabular-nums"] }}>
+              <Text className="text-label font-semibold" style={{ color: theme.success }}>+{formatShortAmount(incomingTotal)}</Text>
+              {"  "}−{formatShortAmount(outgoingTotal)}
+            </Text>
+          )}
+        </View>
+        {timelineEntries.length === 0 ? (
+          <Card className="mx-4 items-center py-6">
+            <View
+              className="w-12 h-12 rounded-full items-center justify-center mb-3"
+              style={{ backgroundColor: theme.alpha("primary", 0.1) }}
+            >
+              <Ionicons name="calendar-outline" size={22} color={theme.primary} />
             </View>
-          );
-        })()}
-
-        {/* v16.0.5 — planned entries segregated by direction, each with
-            internal date grouping. Outgoing + Incoming are separate
-            mental buckets; showing them grouped keeps the "what's going
-            out" / "what's coming in" story clear. */}
-        {entries.upcoming.length === 0 ? (
-          <>
-            <View className="mx-4 mt-5 mb-1 flex-row items-center">
-              <Text
-                className="text-label font-bold uppercase tracking-wider"
-                style={{ color: theme.mutedForeground }}
-              >
-                Planned entries
-              </Text>
-            </View>
-            <View className="items-center justify-center px-6 mt-4 mb-3">
-              <View
-                className="w-14 h-14 rounded-full items-center justify-center mb-3"
-                style={{ backgroundColor: theme.alpha("primary", 0.1) }}
-              >
-                <Ionicons name="calendar-outline" size={26} color={theme.primary} />
-              </View>
-              <Text className="text-body font-semibold text-center" style={{ color: theme.foreground }}>
-                Nothing planned yet
-              </Text>
-              <Text className="text-label text-center mt-1.5 leading-4" style={{ color: theme.mutedForeground }}>
-                Tap the + button to add outgoings or incomings you expect before
-                {" "}
-                {prettyDate(scenario.horizon_date)}.
-              </Text>
-            </View>
-          </>
+            <Text className="text-body font-semibold text-center" style={{ color: theme.foreground }}>
+              Nothing planned yet
+            </Text>
+            <Text className="text-label text-center mt-1.5 px-4" style={{ color: theme.mutedForeground }}>
+              Add money you expect to come in or go out before {prettyDate(scenario.horizon_date)}, or fill in your reminders, card bills, EMIs and salary.
+            </Text>
+            <Pressable
+              onPress={handleReseed}
+              className="mt-4 rounded-pill border border-border px-4 justify-center"
+              style={{ height: 36 }}
+              accessibilityRole="button"
+            >
+              <Text className="text-meta font-semibold" style={{ color: theme.primary }}>Fill in from reminders</Text>
+            </Pressable>
+          </Card>
         ) : (
-          <>
-            {outgoingEntries.length > 0 && (
-              <View className="mt-5">
-                {/* Section header — direction + count + total. v16.0.8 — collapsible. */}
-                <Pressable
-                  onPress={() => setExpandOutgoing((v) => !v)}
-                  className="mx-4 mb-2 flex-row items-center justify-between"
-                  accessibilityRole="button"
-                  accessibilityLabel={expandOutgoing ? "Hide outgoing entries" : "Show outgoing entries"}
-                >
-                  <View className="flex-row items-center">
-                    <Ionicons name={expandOutgoing ? "chevron-down" : "chevron-forward"} size={14} color={theme.mutedForeground} />
-                    <View
-                      className="w-6 h-6 rounded-full items-center justify-center ml-2"
-                      style={{ backgroundColor: tint(theme.danger, 0.08) }}
-                    >
-                      <Ionicons name="arrow-up" size={12} color={theme.danger} />
-                    </View>
-                    <Text
-                      className="ml-2 text-label font-bold uppercase tracking-wider"
-                      style={{ color: theme.mutedForeground }}
-                    >
-                      Outgoing
-                    </Text>
-                    <Badge label={outgoingEntries.length} color={theme.mutedForeground} className="ml-2" />
-                  </View>
-                  <Text className="text-label font-bold" style={{ color: theme.danger }}>
-                    −{formatAmount(outgoingTotal)}
-                  </Text>
-                </Pressable>
-                {expandOutgoing && (
-                  <>
-                    <EntryGroup label="Today" items={outgoingGrouped.today} accounts={accounts} onTap={(e) => { router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } }); }} onLongPress={handleEntryLongPress} onDuplicate={handleDuplicateEntry} personMap={hisaabPersonMap} categoryNames={categoryNameMap} direction="out" />
-                    <EntryGroup label="Tomorrow" items={outgoingGrouped.tomorrow} accounts={accounts} onTap={(e) => { router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } }); }} onLongPress={handleEntryLongPress} onDuplicate={handleDuplicateEntry} personMap={hisaabPersonMap} categoryNames={categoryNameMap} direction="out" />
-                    <EntryGroup label="This week" items={outgoingGrouped.thisWeek} accounts={accounts} onTap={(e) => { router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } }); }} onLongPress={handleEntryLongPress} onDuplicate={handleDuplicateEntry} personMap={hisaabPersonMap} categoryNames={categoryNameMap} direction="out" />
-                    <EntryGroup label="Later" items={outgoingGrouped.later} accounts={accounts} onTap={(e) => { router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } }); }} onLongPress={handleEntryLongPress} onDuplicate={handleDuplicateEntry} personMap={hisaabPersonMap} categoryNames={categoryNameMap} direction="out" />
-                  </>
-                )}
-              </View>
-            )}
-            {incomingEntries.length > 0 && (
-              <View className="mt-5">
-                {/* Section header — direction + count + total. v16.0.8 — collapsible. */}
-                <Pressable
-                  onPress={() => setExpandIncoming((v) => !v)}
-                  className="mx-4 mb-2 flex-row items-center justify-between"
-                  accessibilityRole="button"
-                  accessibilityLabel={expandIncoming ? "Hide incoming entries" : "Show incoming entries"}
-                >
-                  <View className="flex-row items-center">
-                    <Ionicons name={expandIncoming ? "chevron-down" : "chevron-forward"} size={14} color={theme.mutedForeground} />
-                    <View
-                      className="w-6 h-6 rounded-full items-center justify-center ml-2"
-                      style={{ backgroundColor: tint(theme.success, 0.08) }}
-                    >
-                      <Ionicons name="arrow-down" size={12} color={theme.success} />
-                    </View>
-                    <Text
-                      className="ml-2 text-label font-bold uppercase tracking-wider"
-                      style={{ color: theme.mutedForeground }}
-                    >
-                      Incoming
-                    </Text>
-                    <Badge label={incomingEntries.length} color={theme.mutedForeground} className="ml-2" />
-                  </View>
-                  <Text className="text-label font-bold" style={{ color: theme.success }}>
-                    +{formatAmount(incomingTotal)}
-                  </Text>
-                </Pressable>
-                {expandIncoming && (
-                  <>
-                    <EntryGroup label="Today" items={incomingGrouped.today} accounts={accounts} onTap={(e) => { router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } }); }} onLongPress={handleEntryLongPress} onDuplicate={handleDuplicateEntry} personMap={hisaabPersonMap} categoryNames={categoryNameMap} direction="in" />
-                    <EntryGroup label="Tomorrow" items={incomingGrouped.tomorrow} accounts={accounts} onTap={(e) => { router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } }); }} onLongPress={handleEntryLongPress} onDuplicate={handleDuplicateEntry} personMap={hisaabPersonMap} categoryNames={categoryNameMap} direction="in" />
-                    <EntryGroup label="This week" items={incomingGrouped.thisWeek} accounts={accounts} onTap={(e) => { router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } }); }} onLongPress={handleEntryLongPress} onDuplicate={handleDuplicateEntry} personMap={hisaabPersonMap} categoryNames={categoryNameMap} direction="in" />
-                    <EntryGroup label="Later" items={incomingGrouped.later} accounts={accounts} onTap={(e) => { router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } }); }} onLongPress={handleEntryLongPress} onDuplicate={handleDuplicateEntry} personMap={hisaabPersonMap} categoryNames={categoryNameMap} direction="in" />
-                  </>
-                )}
-              </View>
-            )}
-          </>
+          <Card className="mx-4 py-1">
+            <PlannedTimeline
+              entries={timelineEntries}
+              balanceAfter={balanceAfter}
+              accounts={accounts}
+              personMap={hisaabPersonMap}
+              categoryNames={categoryNameMap}
+              onTap={(e) => router.push({ pathname: "/simulator/[id]/entry", params: { id, entryId: e.id } })}
+              onLongPress={handleEntryLongPress}
+              onToggle={handleToggleEntry}
+            />
+            <Text className="text-label py-2" style={{ color: theme.mutedForeground }}>
+              Untick to leave one out. Hold for duplicate or delete.
+            </Text>
+          </Card>
         )}
 
         {/* Already happened: closed by default, so linked entries don't lengthen the page. */}
@@ -1407,8 +1272,9 @@ export default function ScenarioDetailScreen() {
       {/* Menu */}
       <Sheet visible={menuVisible} onClose={() => setMenuVisible(false)}>
         <View className="pb-2">
+            <MenuItem icon="calendar-outline" label="Change date" onPress={() => { setMenuVisible(false); setHorizonPickerVisible(true); }} />
             <MenuItem icon="pencil-outline" label="Rename" onPress={() => { setMenuVisible(false); setRenameVisible(true); }} />
-            <MenuItem icon="refresh-outline" label="Re-seed from reminders" onPress={handleReseed} />
+            <MenuItem icon="refresh-outline" label="Refresh from reminders" onPress={handleReseed} />
             {/* v16.0.5 — isDefault guard dropped. The v16.0.0 auto-created
                 default scenario is now removable; there's no auto-seed
                 to re-create it. */}
@@ -1447,153 +1313,6 @@ function MenuItem({
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-function EntryGroup({
-  label,
-  items,
-  accounts,
-  onTap,
-  onLongPress,
-  onDuplicate,
-  personMap,
-  categoryNames,
-  total,
-  direction,
-}: {
-  label: string;
-  items: SimulationEntry[];
-  accounts: FinancialAccount[];
-  onTap: (e: SimulationEntry) => void;
-  onLongPress: (e: SimulationEntry) => void;
-  onDuplicate: (id: string) => void;
-  personMap: Record<string, HisaabPerson>;
-  categoryNames?: Record<string, string>;
-  total?: number;
-  direction?: "out" | "in";
-}) {
-  const { colors, colorScheme } = useColorScheme();
-  const theme = useTheme();
-  if (items.length === 0) return null;
-  const groupTotal = total ?? items.reduce((s, e) => s + e.amount, 0);
-  const totalColor = direction === "out" ? theme.danger : direction === "in" ? theme.success : theme.foreground;
-  const totalPrefix = direction === "out" ? "−" : direction === "in" ? "+" : "";
-  return (
-    <View className="mt-3">
-      {/* v16.0.5 — stronger header: label size bold + count chip. v16.0.8 — added total. */}
-      <View className="mx-4 mb-1.5 flex-row items-center justify-between">
-        <View className="flex-row items-center" style={{ flexShrink: 0 }}>
-          <Text
-            className="text-label font-bold uppercase tracking-wider"
-            style={{ color: theme.mutedForeground }}
-            numberOfLines={1}
-          >
-            {label}
-          </Text>
-          <Badge label={items.length} color={theme.mutedForeground} className="ml-2" />
-        </View>
-        {direction && (
-          <Text
-            className="text-label font-bold ml-2"
-            style={{ color: totalColor, flexShrink: 1 }}
-            numberOfLines={1}
-          >
-            {totalPrefix}{formatAmount(groupTotal)}
-          </Text>
-        )}
-      </View>
-      {items.map((e) => {
-        const acct = accounts.find((a) => a.id === e.account_id);
-        const acctLabel = acct
-          ? acct.account_label ?? `${acct.bank_name} ••${acct.account_identifier}`
-          : null;
-        // v16.0.5 — hisaab planned entries get a "from/to <person>" sublabel.
-        const hisaabPerson = e.hisaab_person_id ? personMap[e.hisaab_person_id] : undefined;
-        const hisaabLabel =
-          e.hisaab_kind === "collect" && hisaabPerson
-            ? `Collect from ${hisaabPerson.name}`
-            : e.hisaab_kind === "payback" && hisaabPerson
-              ? `Pay back to ${hisaabPerson.name}`
-              : null;
-        const titleOverride = hisaabLabel && !e.merchant_name && !e.description ? hisaabLabel : null;
-        // v16.0.5 — source as a colored dot, not a text tag. Rarely
-        // matters enough to spend a line on.
-        // v16.0.7 — dot is ONLY shown for auto-seeded entries (reminders
-        // or CC forecasts). Manual entries don't need a colored marker;
-        // the grey dot above the direction icon was noise for the most
-        // common case. Null = no dot, skipped below.
-        const sourceColor =
-          e.source === "seeded_reminder"
-            ? theme.primary
-            : e.source === "seeded_forecast"
-              ? theme.warning
-              : null;
-        return (
-          <Pressable
-            key={e.id}
-            onPress={() => onTap(e)}
-            onLongPress={() => onLongPress(e)}
-            className="flex-row items-center mx-4 py-2.5 px-3 rounded-card mb-1"
-            style={{
-              backgroundColor: theme.card,
-              borderWidth: 1,
-              borderColor: theme.border,
-            }}
-          >
-            {/* Direction arrow (+ optional auto-seed source dot above). */}
-            <View className="mr-3 items-center">
-              {sourceColor && (
-                <View
-                  className="w-1.5 h-1.5 rounded-full mb-0.5"
-                  style={{ backgroundColor: sourceColor }}
-                />
-              )}
-              <View
-                className="w-7 h-7 rounded-full items-center justify-center"
-                style={{
-                  backgroundColor:
-                    e.direction === "out" ? tint(theme.danger, 0.08) : tint(theme.success, 0.08),
-                }}
-              >
-                <Ionicons
-                  name={e.direction === "out" ? "arrow-up" : "arrow-down"}
-                  size={12}
-                  color={e.direction === "out" ? theme.danger : theme.success}
-                />
-              </View>
-            </View>
-            <View className="flex-1">
-              <Text className="text-body font-semibold" style={{ color: theme.foreground }} numberOfLines={1}>
-                {titleOverride ?? e.description ?? e.merchant_name ?? (e.category_id && categoryNames?.[e.category_id]) ?? (e.direction === "out" ? "Outgoing" : "Incoming")}
-              </Text>
-              {/* Sublabel priority: hisaab → account + date. */}
-              <View className="flex-row items-center mt-0.5 flex-wrap">
-                {hisaabLabel && titleOverride == null ? (
-                  <Text className="text-label" style={{ color: theme.primary }} numberOfLines={1}>
-                    {hisaabLabel}
-                  </Text>
-                ) : acctLabel ? (
-                  <Text className="text-label" style={{ color: theme.mutedForeground }} numberOfLines={1}>
-                    {acctLabel}
-                  </Text>
-                ) : null}
-                <Text className="text-label" style={{ color: theme.mutedForeground }}>
-                  {(hisaabLabel || acctLabel) ? "  ·  " : ""}{prettyDate(e.date)}
-                </Text>
-              </View>
-            </View>
-            <Text
-              className="text-body font-semibold ml-2"
-              style={{ color: e.direction === "out" ? theme.danger : theme.success }}
-            >
-              {e.direction === "out" ? "−" : "+"}
-              {formatAmount(e.amount)}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
