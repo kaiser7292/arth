@@ -38,8 +38,13 @@ export function BucketLinkPicker({
     getSelectableInvestmentBuckets(DEFAULT_USER_ID)
       .then(async (list) => {
         if (keepBucketId && !list.some((b) => b.id === keepBucketId)) {
-          const linked = await getInvestmentBucketById(keepBucketId);
-          if (linked) list.unshift(linked);
+          // Only the past-year link is lost if this fails, never the whole list.
+          try {
+            const linked = await getInvestmentBucketById(keepBucketId);
+            if (linked) list.unshift(linked);
+          } catch (e) {
+            logger.warn("Load linked investment bucket failed:", e);
+          }
         }
         if (cancelled) return;
         list.sort((a, b) => {

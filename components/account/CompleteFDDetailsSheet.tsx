@@ -5,7 +5,7 @@ import { FDFields, emptyFDValues, validateFDValues, type FDFieldValues } from "@
 import { useAlert } from "@/hooks/use-alert";
 import {
   completeFDDetails,
-  defaultFDName,
+  isDefaultFDName,
   getFDDeposit,
   getFDRenewedOn,
   isGeneratedFDIdentifier,
@@ -57,7 +57,7 @@ export function CompleteFDDetailsSheet({ visible, product, account, editable, on
   const [saving, setSaving] = useState(false);
   const onChange = useCallback((patch: Partial<FDFieldValues>) => setValues((v) => ({ ...v, ...patch })), []);
 
-  const nameShown = account.account_label && account.account_label !== defaultFDName(account.bank_name) ? account.account_label : "";
+  const nameShown = isDefaultFDName(account.account_label, account.bank_name) ? "" : (account.account_label ?? "");
   const receiptShown = isGeneratedFDIdentifier(account.account_identifier) ? "" : account.account_identifier;
 
   useEffect(() => {

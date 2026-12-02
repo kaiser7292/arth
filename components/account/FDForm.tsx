@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAlert } from "@/hooks/use-alert";
 import { Button, Text } from "@/components/ui";
 import { FDFields, emptyFDValues, fdMaturityOverride, validateFDValues, type FDFieldValues } from "@/components/account/FDFields";
@@ -38,7 +38,12 @@ export function FDForm({ onSaved, initialBankName, duplicateOf }: FDFormProps) {
   );
   const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const onChange = useCallback((patch: Partial<FDFieldValues>) => setValues((v) => ({ ...v, ...patch })), []);
+  /** The user has changed something: a copy that loads late mustn't overwrite it. */
+  const touched = useRef(false);
+  const onChange = useCallback((patch: Partial<FDFieldValues>) => {
+    touched.current = true;
+    setValues((v) => ({ ...v, ...patch }));
+  }, []);
 
   useEffect(() => {
     if (!duplicateOf) return;
@@ -50,7 +55,12 @@ export function FDForm({ onSaved, initialBankName, duplicateOf }: FDFormProps) {
           getAccountById(duplicateOf),
           getFDDeposit(duplicateOf),
         ]);
-        if (cancelled || !product || !account) return;
+        if (cancelled) return;
+        if (!product || !account) {
+          alert("Couldn't copy", "That fixed deposit couldn't be found. Fill in the new one here.");
+          return;
+        }
+        if (touched.current) return;
         const start = todayIso();
         // Same term as the original, from today.
         const maturity =
@@ -74,11 +84,14 @@ export function FDForm({ onSaved, initialBankName, duplicateOf }: FDFormProps) {
         setCopiedFrom(`${account.account_label ?? account.bank_name}${receipt}`);
       } catch (e) {
         logger.error("Load FD to duplicate failed:", e);
+        if (!cancelled) alert("Couldn't copy", formatError("Load the fixed deposit to copy", e));
       }
     })();
     return () => {
       cancelled = true;
     };
+    // Load the copy once per FD; alert comes from context and mustn't re-run it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [duplicateOf]);
 
   const handleSave = useCallback(async () => {

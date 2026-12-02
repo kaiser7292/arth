@@ -205,7 +205,7 @@ export function FDFields({ values: v, onChange, locks = {}, rateOptional, keepBu
           label="Name (optional)"
           value={v.name}
           onChangeText={(name) => onChange({ name })}
-          placeholder={defaultFDName(v.bankName.trim() || "Bank")}
+          placeholder={defaultFDName(v.bankName.trim() || "Bank", v.maturityDate)}
           maxLength={50}
         />
         <Input

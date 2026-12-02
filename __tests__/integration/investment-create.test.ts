@@ -171,7 +171,7 @@ describe("FD name and receipt number are optional", () => {
     seed();
     const id = await createFDAccount({ ...base, account_identifier: "  " });
     const a = account(id);
-    expect(a.account_label).toBe("HDFC FD");
+    expect(a.account_label).toBe("HDFC FD · Jan 2027");
     expect(isGeneratedFDIdentifier(a.account_identifier)).toBe(true);
     expect(a.account_identifier).not.toMatch(/\d/);
   });
@@ -193,7 +193,7 @@ describe("FD name and receipt number are optional", () => {
     seed();
     const id = await createFDAccount({ ...base, account_label: "Tax saver" });
     await updateFDIdentity(id, { bankName: "HDFC", name: "", receipt: "7788" });
-    expect(account(id)).toMatchObject({ account_label: "HDFC FD", account_identifier: "7788" });
+    expect(account(id)).toMatchObject({ account_label: "HDFC FD · Jan 2027", account_identifier: "7788" });
   });
 
   it("edit: a blank receipt number keeps the made-up one", async () => {
@@ -209,5 +209,15 @@ describe("FD name and receipt number are optional", () => {
     await createFDAccount({ ...base, account_identifier: "9911" });
     const id = await createFDAccount({ ...base });
     await expect(updateFDIdentity(id, { bankName: "HDFC", name: "", receipt: "9911" })).rejects.toThrow(/already has receipt number/);
+  });
+});
+
+describe("account numbers in lists", () => {
+  const { accountNumberTail } = jest.requireActual("../../utils/account-number");
+  it("shows a real number and hides a made-up one", () => {
+    expect(accountNumberTail("1234")).toBe("••••1234");
+    expect(accountNumberTail("FD-QWERTY")).toBe("");
+    expect(accountNumberTail(null)).toBe("");
+    expect(accountNumberTail("1234", "****")).toBe("****1234");
   });
 });

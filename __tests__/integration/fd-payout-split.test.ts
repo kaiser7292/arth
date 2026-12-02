@@ -211,3 +211,18 @@ describe("repairFDPayoutSplits (FDs that matured before the fix)", () => {
     expect(row("payout").amount).toBe(7000);
   });
 });
+
+describe("splitFDPayout runs once", () => {
+  it("two runs on the same FD make one transfer", async () => {
+    seed(100000, 7000);
+    credit("payout", 107000);
+    mockSqlite.exec(`
+      UPDATE investment_schedule_entries SET status = 'materialised', linked_expense_id = 'payout';
+      UPDATE investment_products SET status = 'matured';
+    `);
+    const [a, b] = await Promise.all([repairFDPayoutSplits("u1"), repairFDPayoutSplits("u1")]);
+    expect(a + b).toBe(1);
+    expect(transfers()).toHaveLength(1);
+    expect(row("payout").amount).toBe(7000);
+  });
+});

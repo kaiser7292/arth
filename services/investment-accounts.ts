@@ -39,6 +39,7 @@ import { createInvestmentContribution, deleteInvestmentContribution } from "@/se
 import { logger } from "@/utils/logger";
 import { generateUUID } from "@/utils/uuid";
 import { todayIso } from "@/utils/date";
+import { isGeneratedFDIdentifier } from "@/utils/account-number";
 
 // ─── Types ────────────────────────────────────────────────
 
@@ -125,17 +126,12 @@ export interface CreateFDInput {
  * letters only, so matching a closure SMS by deposit number (pickFdForClosure compares digits)
  * can never hit it; that FD is matched by amount instead.
  */
-const GENERATED_FD_ID = /^FD-[A-Z]{6}$/;
+export { isGeneratedFDIdentifier };
 
 export function newFDIdentifier(): string {
   let s = "FD-";
   for (let i = 0; i < 6; i++) s += String.fromCharCode(65 + Math.floor(Math.random() * 26));
   return s;
-}
-
-/** True for an identifier Arth made up because no receipt number was given. */
-export function isGeneratedFDIdentifier(identifier: string | null | undefined): boolean {
-  return GENERATED_FD_ID.test(identifier ?? "");
 }
 
 /** The receipt number to store: what the user typed (spaces removed), or a made-up one. */
@@ -144,9 +140,23 @@ export function fdIdentifierOrNew(receipt: string | null | undefined): string {
   return typed || newFDIdentifier();
 }
 
-/** The name an FD gets when none is typed. */
-export function defaultFDName(bankName: string): string {
-  return `${bankName.trim()} FD`;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * The name an FD gets when none is typed: "HDFC FD", plus the month it matures when known
+ * ("HDFC FD · Mar 2028"), so two FDs at one bank (a Duplicate) can be told apart in lists.
+ */
+export function defaultFDName(bankName: string, maturityDate?: string | null): string {
+  const base = `${bankName.trim()} FD`;
+  const m = /^(\d{4})-(\d{2})/.exec(maturityDate ?? "");
+  const month = m ? MONTHS[parseInt(m[2], 10) - 1] : undefined;
+  return month ? `${base} · ${month} ${m![1]}` : base;
+}
+
+/** True when an FD's name is one Arth gave it (defaultFDName), not one the user typed. */
+export function isDefaultFDName(name: string | null | undefined, bankName: string): boolean {
+  const base = `${bankName.trim()} FD`;
+  return !name || name === base || name.startsWith(`${base} · `);
 }
 
 /**
@@ -159,8 +169,10 @@ export async function updateFDIdentity(
   input: { bankName: string; name: string; receipt: string },
 ): Promise<void> {
   const db = getDatabase();
-  const account = await db.getFirstAsync<{ user_id: string; account_identifier: string; account_type: string }>(
-    "SELECT user_id, account_identifier, account_type FROM financial_accounts WHERE id = ?;",
+  const account = await db.getFirstAsync<{ user_id: string; account_identifier: string; account_type: string; maturity_date: string | null }>(
+    `SELECT fa.user_id, fa.account_identifier, fa.account_type, ip.maturity_date
+       FROM financial_accounts fa LEFT JOIN investment_products ip ON ip.financial_account_id = fa.id
+      WHERE fa.id = ?;`,
     financialAccountId,
   );
   if (!account) throw new Error("Fixed deposit not found");
@@ -170,18 +182,19 @@ export async function updateFDIdentity(
   const identifier = typed || (isGeneratedFDIdentifier(account.account_identifier) ? account.account_identifier : newFDIdentifier());
   const clash = await db.getFirstAsync<{ id: string }>(
     `SELECT id FROM financial_accounts
-      WHERE user_id = ? AND account_identifier = ? AND bank_name = ? AND account_type = ? AND id != ? AND is_active = 1;`,
+      WHERE user_id = ? AND account_identifier = ? AND bank_name = ? AND account_type = ? AND id != ?;`,
     account.user_id,
     identifier,
     bankName,
     account.account_type,
     financialAccountId,
   );
-  if (clash) throw new Error(`Another ${bankName} account already has receipt number ${identifier}.`);
+  // Removed accounts count too: they keep their number until purged, and the unique index covers them.
+  if (clash) throw new Error(`Another ${bankName} account (maybe a removed one) already has receipt number ${identifier}.`);
   await db.runAsync(
     `UPDATE financial_accounts SET bank_name = ?, account_label = ?, account_identifier = ?, updated_at = datetime('now') WHERE id = ?;`,
     bankName,
-    input.name.trim() || defaultFDName(bankName),
+    input.name.trim() || defaultFDName(bankName, account.maturity_date),
     identifier,
     financialAccountId,
   );
@@ -291,7 +304,7 @@ export async function createFDAccount(input: CreateFDInput): Promise<string> {
     bankName: input.bank_name,
     accountType: "investment",
     accountIdentifier: fdIdentifierOrNew(input.account_identifier),
-    accountLabel: input.account_label?.trim() || defaultFDName(input.bank_name),
+    accountLabel: input.account_label?.trim() || defaultFDName(input.bank_name, input.maturity_date),
     initialBalance: input.principal,
   });
 
@@ -379,7 +392,7 @@ export async function createFDAccountShell(input: CreateFDShellInput): Promise<s
     bankName: input.bank_name,
     accountType: "investment",
     accountIdentifier: fdIdentifierOrNew(input.account_identifier),
-    accountLabel: input.account_label?.trim() || defaultFDName(input.bank_name),
+    accountLabel: input.account_label?.trim() || defaultFDName(input.bank_name, input.maturity_date),
     initialBalance: input.principal,
   });
 
@@ -1740,36 +1753,55 @@ export async function splitFDPayout(scheduleId: string): Promise<string | null> 
   const wholeCredit = interest < MIN_FD_INTEREST;
   const moved = wholeCredit ? credit.amount : principal;
   const name = entry.account_label ?? `${entry.bank_name} FD`;
+  const transferId = generateUUID();
+  let claimed = false;
 
-  const transferId = await createTransfer({
-    userId: credit.user_id || DEFAULT_USER_ID,
-    fromAccountId: entry.financial_account_id,
-    toAccountId: credit.account_id,
-    amount: round2(moved),
-    description: `${name} matured`,
-    date: credit.date,
-    linkedExpenseId: wholeCredit ? credit.id : undefined,
-    source: "manual",
+  // All or nothing, and only once: claim the entry first (an approval and the start-up repair
+  // can reach the same FD together), then write the transfer and lower the credit. A crash
+  // part-way leaves nothing behind, so the next start doesn't make a second transfer.
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE investment_schedule_entries SET linked_transfer_id = ? WHERE id = ? AND linked_transfer_id IS NULL;`,
+      transferId,
+      scheduleId,
+    );
+    const owner = await db.getFirstAsync<{ linked_transfer_id: string | null }>(
+      "SELECT linked_transfer_id FROM investment_schedule_entries WHERE id = ?;",
+      scheduleId,
+    );
+    if (owner?.linked_transfer_id !== transferId) return; // another run got there first
+    claimed = true;
+    await createTransfer({
+      id: transferId,
+      userId: credit.user_id || DEFAULT_USER_ID,
+      fromAccountId: entry.financial_account_id,
+      toAccountId: credit.account_id!,
+      amount: round2(moved),
+      description: `${name} matured`,
+      date: credit.date,
+      linkedExpenseId: wholeCredit ? credit.id : undefined,
+      source: "manual",
+    });
+    if (wholeCredit) {
+      await db.runAsync(
+        `UPDATE expenses SET reclassified_as_transfer = 1, linked_transfer_id = ?, money_event = NULL, updated_at = datetime('now')
+          WHERE id = ?;`,
+        transferId,
+        credit.id,
+      );
+    } else {
+      await db.runAsync(
+        `UPDATE expenses
+            SET amount = ?, credit_kind = 'interest', linked_transfer_id = ?, reclassified_as_transfer = 0,
+                money_event = NULL, updated_at = datetime('now')
+          WHERE id = ?;`,
+        interest,
+        transferId,
+        credit.id,
+      );
+    }
   });
-  if (wholeCredit) {
-    await db.runAsync(
-      `UPDATE expenses SET reclassified_as_transfer = 1, linked_transfer_id = ?, money_event = NULL, updated_at = datetime('now')
-        WHERE id = ?;`,
-      transferId,
-      credit.id,
-    );
-  } else {
-    await db.runAsync(
-      `UPDATE expenses
-          SET amount = ?, credit_kind = 'interest', linked_transfer_id = ?, reclassified_as_transfer = 0,
-              money_event = NULL, updated_at = datetime('now')
-        WHERE id = ?;`,
-      interest,
-      transferId,
-      credit.id,
-    );
-  }
-  await db.runAsync(`UPDATE investment_schedule_entries SET linked_transfer_id = ? WHERE id = ?;`, transferId, scheduleId);
+  if (!claimed) return null;
   bumpDataVersion();
   return transferId;
 }

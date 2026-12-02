@@ -29,6 +29,7 @@ import { getErrorMessage } from "@/utils/error-message";
 import { isValidTotpSecret } from "@/utils/totp";
 import { useTheme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
+import { accountNumberTail } from "@/utils/account-number";
 
 const ALL_CATEGORIES = VAULT_CATEGORY_GROUPS.flatMap((g) => g.categories);
 
@@ -478,7 +479,7 @@ export default function VaultAddScreen() {
                         </Text>
                         {acc.account_identifier || accountBalances[acc.id] != null ? (
                           <Text className="text-label text-muted-foreground">
-                            {withPickerBalance(acc.account_identifier ? `****${acc.account_identifier}` : "", accountBalances[acc.id])}
+                            {withPickerBalance(accountNumberTail(acc.account_identifier, "****"), accountBalances[acc.id])}
                           </Text>
                         ) : null}
                       </View>

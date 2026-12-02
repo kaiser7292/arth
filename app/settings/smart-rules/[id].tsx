@@ -54,6 +54,7 @@ import { CREDIT_KIND_LABELS, PICKABLE_CREDIT_KINDS, creditLook } from "@/service
 import { Rows } from "@/components/ui/Rows";
 import { isoDate } from "@/utils/local-date";
 import { tint } from "@/constants/brand";
+import { accountNumberTail } from "@/utils/account-number";
 
 /**
  * Smart-rule detail / create form. Route: /settings/smart-rules/[id]
@@ -831,7 +832,7 @@ export default function SmartRuleDetailScreen() {
                                               {a.account_label || a.bank_name}
                                             </Text>
                                             <Text className="text-label text-faint-foreground mt-0.5">
-                                              {withPickerBalance(`${accountTypeLabel(resolvedAccountType(a, investmentProducts))} · ••••${a.account_identifier}`, accountBalances[a.id])}
+                                              {withPickerBalance([accountTypeLabel(resolvedAccountType(a, investmentProducts)), accountNumberTail(a.account_identifier)].filter(Boolean).join(" · "), accountBalances[a.id])}
                                             </Text>
                                           </View>
                                           {isSel && <Ionicons name="checkmark" size={16} color={accentColor} />}
@@ -1557,7 +1558,7 @@ export default function SmartRuleDetailScreen() {
                           {a.account_label || a.bank_name}
                         </Text>
                         <Text className="text-label text-faint-foreground mt-0.5">
-                          {withPickerBalance(`${accountTypeLabel(resolvedAccountType(a, investmentProducts))} · ••••${a.account_identifier}`, accountBalances[a.id])}
+                          {withPickerBalance([accountTypeLabel(resolvedAccountType(a, investmentProducts)), accountNumberTail(a.account_identifier)].filter(Boolean).join(" · "), accountBalances[a.id])}
                         </Text>
                       </View>
                       <Ionicons name={isSel ? "checkbox" : "square-outline"} size={20} color={isSel ? accentColor : theme.mutedForeground} />

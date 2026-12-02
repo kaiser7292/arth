@@ -18,6 +18,7 @@ const mockAdapter = {
     mockSqlite.prepare(sql).all(...(params as never[])) as never[],
   getFirstAsync: async (sql: string, ...params: unknown[]) =>
     (mockSqlite.prepare(sql).get(...(params as never[])) ?? null) as never,
+  withTransactionAsync: async (fn: () => Promise<void>) => fn(),
 };
 
 jest.mock("../../database", () => ({ getDatabase: () => mockAdapter }));
