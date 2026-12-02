@@ -212,39 +212,6 @@ export async function restoreCategory(id: string): Promise<void> {
 }
 
 /**
- * Restore all inactive categories for a user.
- */
-export async function restoreAllCategories(userId: string): Promise<number> {
-  const db = getDatabase();
-  const result = await db.runAsync(
-    "UPDATE categories SET is_active = 1 WHERE user_id = ? AND is_active = 0;",
-    userId,
-  );
-  if (result.changes > 0) bumpDataVersion();
-  return result.changes;
-}
-
-/**
- * Hard-delete all inactive categories for a user (where no expenses are linked).
- */
-export async function purgeAllInactiveCategories(userId: string): Promise<number> {
-  const db = getDatabase();
-  // Get inactive categories with no linked expenses
-  const rows = await db.getAllAsync<{ id: string }>(
-    `SELECT c.id FROM categories c
-     WHERE c.user_id = ? AND c.is_active = 0
-       AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.category_id = c.id AND e.deleted_at IS NULL);`,
-    userId,
-  );
-  let deleted = 0;
-  for (const row of rows) {
-    const ok = await hardDeleteCategory(row.id);
-    if (ok) deleted++;
-  }
-  return deleted;
-}
-
-/**
  * Hard-delete a category permanently.
  * Only allowed when no expenses are linked. Returns true if deleted.
  *

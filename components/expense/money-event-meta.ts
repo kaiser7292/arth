@@ -51,7 +51,7 @@ export const MONEY_EVENT_META: Record<
     tag: "Money back from an investment",
     icon: "trending-down-outline",
     tone: "primary",
-    primaryAction: "Choose the investment",
+    primaryAction: "Choose investment",
     dismissAction: "It's regular income",
   },
 };

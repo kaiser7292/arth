@@ -894,7 +894,7 @@ export async function restoreAllRules(): Promise<void> {
 
 export async function hardDeleteRule(id: string): Promise<void> {
   const db = getDatabase();
-  await db.runAsync(`DELETE FROM smart_rules WHERE id = ?;`, id);
+  await db.runAsync(`DELETE FROM smart_rules WHERE id = ? AND deleted_at IS NOT NULL;`, id);
   await bumpDataVersion();
 }
 

@@ -30,7 +30,7 @@ Arth (user-facing name; project/repo/package id remain "Artha" — see CLAUDE.md
 | **Reconciliation** | Account ledger (bank/CC/wallet/demat/loan), balance source tracking (SMS vs manual), credit card pool management, duplicate detection |
 | **Smart Automation** | Smart Rules (auto-categorize by merchant/amount/account), Smart SMS Templates (user-authored regex parsers), Merchant Aliases, Recurring Reminders |
 | **Security** | Biometric app lock (fingerprint/face + device passcode fallback), configurable timeout |
-| **Data Management** | Encrypted backup/restore, Excel import, data cleanup, recycle bin (soft delete + 30-day auto-purge), audit log |
+| **Data Management** | Encrypted backup/restore, Excel import, data cleanup, recycle bin (soft delete, no automatic purge), audit log |
 | **Help Center** | 28 in-app help articles, semantic search with synonyms, context-aware article suggestions |
 | **Notifications** | Daily expense reminders, monthly summary, overdue/upcoming reminder alerts, min-balance breach alerts |
 | **Personalization** | 5 accent color themes, currency/number format/date format preferences, configurable home cards, saved filter views |

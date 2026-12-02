@@ -292,21 +292,9 @@ export async function restoreVaultEntry(id: string): Promise<void> {
   bumpDataVersion();
 }
 
-export async function restoreAllVaultEntries(): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(`UPDATE vault_entries SET deleted_at = NULL WHERE deleted_at IS NOT NULL`);
-  bumpDataVersion();
-}
-
 export async function hardDeleteVaultEntry(id: string): Promise<void> {
   const db = getDatabase();
-  await db.runAsync(`DELETE FROM vault_entries WHERE id = ?`, [id]);
-  bumpDataVersion();
-}
-
-export async function purgeAllDeletedVaultEntries(): Promise<void> {
-  const db = getDatabase();
-  await db.runAsync(`DELETE FROM vault_entries WHERE deleted_at IS NOT NULL`);
+  await db.runAsync(`DELETE FROM vault_entries WHERE id = ? AND deleted_at IS NOT NULL`, [id]);
   bumpDataVersion();
 }
 

@@ -1,7 +1,7 @@
 ﻿---
 title: The Recycle Bin - restore or permanently delete
 slug: recycle-bin
-summary: Soft-deleted expenses, credits, transfers, and hisaab people live here for 30 days. Restore, permanently delete, or let them auto-purge.
+summary: Deleted and rejected transactions, and deleted categories, accounts, people, rules, templates and vault entries, wait here until you restore them or delete them forever.
 tags: [recycle-bin, trash, deleted, restore, undelete, purge, soft-delete, rejected, undo]
 contextKeys: [settings-recycle-bin, settings-backup]
 phrasings:
@@ -12,84 +12,63 @@ phrasings:
   - Permanently delete expenses
   - Empty the recycle bin
   - How long before deleted items are gone?
-  - 30 days auto-purge
   - Restore a rejected SMS
   - Bring back a deactivated person
   - Is delete undo-able?
-  - UI recycle bin
   - Recycle bin filters
-  - Recurring filter recycle bin
+  - Restore several transactions at once
   - Where can I find previous deletes?
 ---
 
-Deleting in Arth is a **two-stage** process. A first delete moves the item to the Recycle Bin (soft delete). Everything in the Recycle Bin can be restored. After 30 days, items are auto-purged (permanent deletion). You can also purge manually earlier.
+Deleting in Arth happens in **two steps**. The first delete moves the item to the Recycle Bin, where it no longer counts anywhere. It stays there until you restore it or delete it forever. Nothing is cleared out automatically.
 
 ## Where to find it
 
 **Settings tab → Backup and Data → Recycle bin.**
 
-## What shows up here
+## The three tabs
 
-- **Expenses** - anything you deleted from the Transactions tab or expense detail.
-- **Credits** - deleted incoming-money rows (salary, refunds, settlements).
-- **Transfers** - deleted inter-account transfers.
-- **Hisaab people** - deactivated persons (soft-delete). Their entries stay linked until the person is purged.
-- **Rejected review-queue items** - auto-detected SMS expenses you rejected. These count as "deleted" for the queue but live in Recycle Bin → **Rejected** tab.
-- **Recurring** - deleted auto-detected recurring patterns (not reminder rules - those are different). Useful for cleanup after wrong auto-detection.
+- **Deleted** - transactions you deleted, money out and money in together.
+- **Rejected** - transactions you turned down in Catch Up or review. They don't count anywhere. Paid bills aren't listed here.
+- **Other** - deleted categories, payment modes, accounts, Hisaab people, vault entries, smart rules and message templates, recurring patterns you dismissed, and the record of messages Arth has scanned.
 
-## Filter tabs
+Deleted and Rejected look like the Transactions tab: month headings with money in and out, by the month you deleted or rejected them. Tap a heading to open or close it.
 
-Top of the screen has filter chips:
+## Search, filter, sort and group
 
-- **All** - everything in the bin.
-- **Expenses / Credits / Transfers / People** - by type.
-- **Rejected** - items rejected from the review queue.
-- **Recurring** - deleted auto-detected recurring patterns.
+The search box takes a name or an amount such as `>5000`. The button beside it filters by debits or credits, category, merchant, account and payment mode, and sets the sort and grouping. On **Other** it filters by type.
 
-## Actions per item
+## One item
 
-Tap any row in the list to see its actions. There are two per item:
+Tap it:
 
-- **Restore** - puts the item back where it came from. All linked relationships are rebuilt:
-  - Restoring a **split expense** restores all its legs together (split-tender).
-  - Restoring a **hisaab person** re-activates their ledger; past entries re-link correctly.
-  - Restoring a **transfer that had demat side-effects** (categorised as fund or portfolio) restores those side-effects too - bucket totals, contribution rows, milestones.
-  - Restoring an **expense that fulfilled a reminder** re-links the fulfillment; the reminder's next-due advances back.
-- **Permanently Delete** - removes the row and all its inbound references (hisaab entries pointing at the credit, reminder fulfillments, purchase-group stamps, etc.). **Irreversible.**
+- **Restore** (or **Approve** on Rejected) - puts it back and it counts again. Links to an investment bucket or a loan EMI count again too.
+- **View details** - opens the transaction.
+- **Delete forever** - removes it and everything pointing at it. This can't be undone. On Rejected, **Delete** moves it to Deleted instead.
 
-## Bulk actions
+## Several at once
 
-Top-right menu on the screen:
+Hold a transaction, then tap the others. The bar at the bottom restores or deletes the ones you picked.
 
-- **Restore all** (on each filter tab) - restores everything currently visible on that tab.
-- **Empty All** - permanently deletes everything in the bin. Asks for a confirm, then wipes.
+The **⋮** menu at the top acts on the whole tab, or only on what's shown if you've searched or filtered. It always says how many, and asks first.
 
-## Auto-purge
+## Good to know
 
-Anything older than **30 days** is auto-purged on app launch. You don't have to do anything - it's housekeeping. The 30 days are counted from the `deleted_at` timestamp, not the original transaction date.
-
-If you want to purge sooner, use **Empty All** or individual Permanently Delete.
-
-## What's NOT in the recycle bin
-
-Some things are deleted hard, without a recycle-bin stop:
-
-- **Budgets** - deleted budgets are permanent. Be careful.
-- **Accounts** - deleted accounts are permanent. Their linked expenses survive but lose the account link. Prefer **Deactivate** over Delete.
-- **Smart rules** - deleted smart rules are permanent. Their stamped `applied_rule_id` on past expenses remains (for audit) but the rule itself is gone.
-- **Reminder rules** - stopping a reminder doesn't soft-delete it (it becomes inactive). Restarting is a matter of re-tapping **Set reminder** on the source expense.
+- **Split expenses** - split with several people, the Hisaab entries come back when you restore it. Split with one person, the entry may not come back: check Hisaab, and split it again if it's missing.
+- **Reminders** - deleting the transaction a reminder was made from stops the reminder. Restoring doesn't start it again: set it from the transaction.
+- **Transfers** - deleted transfers aren't kept here. Add the transfer again.
+- **Categories and payment modes** still used by transactions can't be deleted forever. Change those transactions first.
+- **Accounts** - deleting one forever removes its balances. Its transactions stay, without an account.
+- **Scanned messages** - deleting a record also deletes the transaction made from it, so **Restore all** and **Delete all** leave these alone. They have their own line in the menu.
+- **Budgets** are deleted at once, without a stop here.
 
 ## Common situations
 
-**I accidentally deleted my rent expense.** Recycle Bin → Expenses → find it → **Restore**. Its fulfillment link to the Reminder (if any) comes back automatically.
+**I accidentally deleted my rent expense.** Recycle Bin → **Deleted** → tap it → **Restore**.
 
-**I rejected an SMS in Review Queue but actually wanted to keep it.** Recycle Bin → Rejected → find it → **Approve** (same as tapping Approve in the Review Queue).
+**I rejected a transaction but wanted to keep it.** Recycle Bin → **Rejected** → tap it → **Approve**.
 
-**I deleted a hisaab person by mistake. Are their entries gone?** The person record is soft-deleted; their entries live on but are orphaned from the UI. Restore the person from Recycle Bin → People and all the entries re-appear in their ledger.
-
-**Empty All permanently deleted everything and now my reminders are broken.** Deleting an expense that was the **source** of a reminder auto-stops the reminder (the reminder is attached to the source expense). If you want the reminders back, restore the source expense from Recycle Bin BEFORE emptying. Once it's hard-deleted, the chain is gone.
-
-**I can't restore something - the Restore button is greyed out.** Usually means a required parent was permanently deleted. Example: restoring an account-transfer after the source account was hard-deleted. Fix: restore the account first, then the transfer.
+**I deleted a Hisaab person by mistake.** Recycle Bin → **Other** → tap them → **Restore**. Their entries come back with them.
 
 ## Related
 

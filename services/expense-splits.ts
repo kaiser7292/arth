@@ -63,12 +63,13 @@ export async function deleteSplitExpense(expenseId: string): Promise<void> {
       "SELECT hisaab_entry_id FROM expense_splits WHERE expense_id = ?;",
       expenseId,
     );
+    // The split rows point at the entries, so they go first or the database refuses.
+    await db.runAsync("DELETE FROM expense_splits WHERE expense_id = ?;", expenseId);
     for (const s of multiSplitEntries) {
       if (s.hisaab_entry_id) {
         await db.runAsync("DELETE FROM hisaab_entries WHERE id = ?;", s.hisaab_entry_id);
       }
     }
-    await db.runAsync("DELETE FROM expense_splits WHERE expense_id = ?;", expenseId);
 
     // Soft-delete the expense
     await db.runAsync(

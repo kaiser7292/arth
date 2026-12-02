@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ActivityIndicator, Platform, View } from "react-native";
+import { Pressable, ActivityIndicator, View } from "react-native";
 import Animated from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/hooks/use-theme";
@@ -102,14 +102,12 @@ export function Button({
         />
       ) : (
         <Text
-          className={`text-body ${variant === "ghost" ? "font-medium" : "font-semibold"}`}
+          className={`text-body text-center ${variant === "ghost" ? "font-medium" : "font-semibold"}`}
           style={label}
-          // A button label is one line; long ones shrink a little rather than wrap. Android only:
-          // on iPhone (iOS 26) the shrink ignored minimumFontScale and drew short labels like
-          // "Approve" at a few points even on a full-width button, so iOS truncates instead.
-          numberOfLines={1}
-          adjustsFontSizeToFit={Platform.OS === "android"}
-          minimumFontScale={0.85}
+          // Never shrunk to fit: the new architecture ignores minimumFontScale on Android (it goes
+          // down to 4dp) and iOS 26 does much the same, so a long label came out unreadable. Keep
+          // labels short; one that still doesn't fit wraps.
+          numberOfLines={2}
         >
           {title}
         </Text>

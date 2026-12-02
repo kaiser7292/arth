@@ -143,7 +143,7 @@
 
 ## 12. Settings
 
-**What it does:** Catch-all for configuration: account management, categories/tags/payment modes, Smart Rules, SMS templates, security (biometric lock), notifications, region/currency/date format, recurring reminders, recycle bin (soft-deleted items, 30-day auto-purge), audit log, Kite Connect (Zerodha) integration, Excel import.
+**What it does:** Catch-all for configuration: account management, categories/tags/payment modes, Smart Rules, SMS templates, security (biometric lock), notifications, region/currency/date format, recurring reminders, recycle bin (`app/settings/recycle-bin.tsx`, `components/recycle-bin/`, `services/recycle-bin.ts` for its Other tab; nothing purges automatically), audit log, Kite Connect (Zerodha) integration, Excel import.
 
 **Where:** everything under `app/settings/`
 

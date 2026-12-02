@@ -136,5 +136,5 @@ useDataRefresh hook (all screens re-render with fresh data)
 3. **Barrel exports** — services have index files for clean imports
 4. **File-based routing** — screen paths match URL structure exactly
 5. **Bottom-sheet pattern** — complex inputs use slide-up sheets (not new screens)
-6. **Soft delete** — `deleted_at` column pattern; recycle bin with 30-day auto-purge
+6. **Soft delete** — `deleted_at` column pattern; recycle bin (nothing is purged automatically)
 7. **Backup round-trip** — every table in BACKUP_TABLES must survive export→import cycle

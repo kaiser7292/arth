@@ -1892,7 +1892,7 @@ export default function ExpenseDetailScreen() {
       icon: "copy-outline",
       items: [
         ...(canDuplicate && !inRow.has("duplicate") ? [{ key: "duplicate", label: "Duplicate", hint: expense.nature === "credit" ? "Start a new credit filled in from this one" : "Start a new expense filled in from this one", icon: "copy-outline" as const, onPress: duplicate }] : []),
-        ...(!inRow.has("delete") ? [{ key: "delete", label: "Delete", hint: "Moves it to the recycle bin for 30 days", icon: "trash-outline" as const, onPress: handleDelete, danger: true }] : []),
+        ...(!inRow.has("delete") ? [{ key: "delete", label: "Delete", hint: "Moves it to the recycle bin", icon: "trash-outline" as const, onPress: handleDelete, danger: true }] : []),
       ],
     },
   ];

@@ -1707,6 +1707,19 @@ const MIN_FD_INTEREST = 1;
  * Returns the transfer id, or null when there was nothing to split.
  */
 export async function splitFDPayout(scheduleId: string): Promise<string | null> {
+  // An approval and the start-up repair can reach the same FD together: the second leaves it be.
+  if (splittingFDs.has(scheduleId)) return null;
+  splittingFDs.add(scheduleId);
+  try {
+    return await splitFDPayoutOnce(scheduleId);
+  } finally {
+    splittingFDs.delete(scheduleId);
+  }
+}
+
+const splittingFDs = new Set<string>();
+
+async function splitFDPayoutOnce(scheduleId: string): Promise<string | null> {
   const db = getDatabase();
   const entry = await db.getFirstAsync<{
     kind: string;
@@ -1754,23 +1767,10 @@ export async function splitFDPayout(scheduleId: string): Promise<string | null> 
   const moved = wholeCredit ? credit.amount : principal;
   const name = entry.account_label ?? `${entry.bank_name} FD`;
   const transferId = generateUUID();
-  let claimed = false;
 
-  // All or nothing, and only once: claim the entry first (an approval and the start-up repair
-  // can reach the same FD together), then write the transfer and lower the credit. A crash
-  // part-way leaves nothing behind, so the next start doesn't make a second transfer.
+  // All or nothing: a crash part-way leaves nothing behind, so the next start doesn't make a
+  // second transfer. The transfer comes first: the schedule entry's link is a foreign key.
   await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      `UPDATE investment_schedule_entries SET linked_transfer_id = ? WHERE id = ? AND linked_transfer_id IS NULL;`,
-      transferId,
-      scheduleId,
-    );
-    const owner = await db.getFirstAsync<{ linked_transfer_id: string | null }>(
-      "SELECT linked_transfer_id FROM investment_schedule_entries WHERE id = ?;",
-      scheduleId,
-    );
-    if (owner?.linked_transfer_id !== transferId) return; // another run got there first
-    claimed = true;
     await createTransfer({
       id: transferId,
       userId: credit.user_id || DEFAULT_USER_ID,
@@ -1800,8 +1800,8 @@ export async function splitFDPayout(scheduleId: string): Promise<string | null> 
         credit.id,
       );
     }
+    await db.runAsync(`UPDATE investment_schedule_entries SET linked_transfer_id = ? WHERE id = ?;`, transferId, scheduleId);
   });
-  if (!claimed) return null;
   bumpDataVersion();
   return transferId;
 }

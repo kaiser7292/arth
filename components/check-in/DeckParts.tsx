@@ -118,7 +118,8 @@ export function DeckFooter({
         <View className="flex-1">
           <Button title="Skip" variant="secondary" onPress={onSkip} disabled={disabled} />
         </View>
-        <View className="flex-1">
+        {/* Twice Skip's width: its label says what happens ("Choose investment", "Link to bucket"). */}
+        <View style={{ flex: 2 }}>
           <Button title={primaryLabel} onPress={onPrimary} disabled={disabled} />
         </View>
       </View>

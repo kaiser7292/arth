@@ -295,19 +295,6 @@ export async function restoreRecurring(id: string): Promise<void> {
 }
 
 /**
- * Restore all dismissed recurring transactions for a user.
- */
-export async function restoreAllRecurring(userId: string): Promise<number> {
-  const db = getDatabase();
-  const result = await db.runAsync(
-    "UPDATE recurring_transactions SET is_active = 1, updated_at = datetime('now') WHERE user_id = ? AND is_active = 0;",
-    userId,
-  );
-  if (result.changes > 0) await bumpDataVersion();
-  return result.changes;
-}
-
-/**
  * Permanently delete a dismissed recurring transaction.
  */
 export async function hardDeleteRecurring(id: string): Promise<void> {
@@ -315,17 +302,3 @@ export async function hardDeleteRecurring(id: string): Promise<void> {
   await db.runAsync("DELETE FROM recurring_transactions WHERE id = ? AND is_active = 0;", id);
   await bumpDataVersion();
 }
-
-/**
- * Permanently delete all dismissed recurring transactions for a user.
- */
-export async function purgeAllDismissedRecurring(userId: string): Promise<number> {
-  const db = getDatabase();
-  const result = await db.runAsync(
-    "DELETE FROM recurring_transactions WHERE user_id = ? AND is_active = 0;",
-    userId,
-  );
-  if (result.changes > 0) await bumpDataVersion();
-  return result.changes;
-}
-

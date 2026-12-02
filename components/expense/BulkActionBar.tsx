@@ -27,17 +27,32 @@ export function BulkActionBar({
   onChangeDate,
   onCancel,
 }: BulkActionBarProps) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-
-  const actions = [
+  const actions: BulkAction[] = [
     ...(onChangeCategory ? [{ label: "Category", icon: "grid-outline" as const, onPress: onChangeCategory }] : []),
     ...(onChangeType ? [{ label: "Type", icon: "pricetag-outline" as const, onPress: onChangeType }] : []),
     { label: "Mode", icon: "card-outline" as const, onPress: onChangePaymentMode },
     { label: "Account", icon: "wallet-outline" as const, onPress: onChangeAccount },
     { label: "Merchant", icon: "storefront-outline" as const, onPress: onChangeMerchant },
     { label: "Date", icon: "calendar-outline" as const, onPress: onChangeDate },
-  ];
+  ].map((a) => ({ ...a, accessibilityLabel: `Change ${a.label.toLowerCase()}` }));
+
+  return <BulkBar selectedCount={selectedCount} actions={actions} onCancel={onCancel} />;
+}
+
+export interface BulkAction {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+  /** Read out instead of the label. */
+  accessibilityLabel?: string;
+}
+
+/** The bar itself, for any list where rows can be picked: how many, Cancel, and what to do with them. */
+export function BulkBar({ selectedCount, actions, onCancel }: { selectedCount: number; actions: BulkAction[]; onCancel: () => void }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <View
@@ -61,11 +76,13 @@ export function BulkActionBar({
             key={action.label}
             onPress={action.onPress}
             className="items-center px-2 py-1.5"
-            style={{ minHeight: 48 }}
+            disabled={action.disabled}
+            style={{ minHeight: 48, opacity: action.disabled ? 0.5 : 1 }}
             accessibilityRole="button"
-            accessibilityLabel={`Change ${action.label.toLowerCase()}`}
+            accessibilityState={{ disabled: !!action.disabled }}
+            accessibilityLabel={action.accessibilityLabel ?? action.label}
           >
-            <Ionicons name={action.icon} size={20} color={theme.primary} />
+            <Ionicons name={action.icon} size={20} color={action.danger ? theme.danger : theme.primary} />
             <Text className="text-label font-semibold mt-1 text-foreground">
               {action.label}
             </Text>
