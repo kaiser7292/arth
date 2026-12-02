@@ -15,7 +15,9 @@ import { todayIso } from "@/utils/date";
  *
  * What-ifs are the simulator's scenarios: each one's planned entries (a car in March, a bonus in
  * June) move the line from the month they land in. They can be switched on and off, so "what if
- * both?" is two taps.
+ * both?" is two taps. Only entries you planned yourself count there: what a scenario fills in on its
+ * own (reminders, card bills, EMIs, salary) is already in the three-month average, and adding it
+ * again would count your salary and EMIs twice.
  */
 
 export const PROJECTION_MONTHS = 12;
@@ -92,7 +94,7 @@ export async function getProjection(userId: string, activeScenarioIds: ReadonlyS
   const byScenario = await Promise.all(
     scenarios.map(async (scenario) => {
       const entries = (await getEntriesForScenario(scenario.id)).filter(
-        (e) => e.status === "upcoming" && e.date >= today && e.date.slice(0, 7) <= lastMonth,
+        (e) => e.source === "manual" && e.status === "upcoming" && e.date >= today && e.date.slice(0, 7) <= lastMonth,
       );
       return { scenario, entries };
     }),

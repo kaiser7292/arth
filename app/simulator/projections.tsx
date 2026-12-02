@@ -114,7 +114,7 @@ export default function ProjectionsScreen() {
                       <Text className="text-body font-medium text-foreground" numberOfLines={1}>{s.scenario.name}</Text>
                       <Text className="text-label text-muted-foreground mt-0.5">
                         {s.count === 0
-                          ? `Nothing planned in the next ${PROJECTION_MONTHS} months`
+                          ? `Nothing of your own planned in the next ${PROJECTION_MONTHS} months`
                           : `${s.count} planned · ${s.plannedIn > 0 ? `+${formatAmount(s.plannedIn)} ` : ""}${s.plannedOut > 0 ? `−${formatAmount(s.plannedOut)}` : ""}`}
                       </Text>
                     </View>
