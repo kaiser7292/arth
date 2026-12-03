@@ -68,9 +68,13 @@ export interface MonthStory {
   biggestDay: { date: string; amount: number; count: number } | null;
   /** The biggest single payment. */
   biggestPayment: { name: string | null; amount: number; date: string } | null;
+  /** Named payments of a quarter or more of the month that last month didn't have too, biggest first. */
+  standouts: { name: string; amount: number; categoryId: string | null }[];
   topCategory: { categoryId: string; name: string; amount: number; share: number } | null;
   rise: CategoryChange | null;
   drop: CategoryChange | null;
+  /** The category that moved most the same way as the month did, new ones included; null when unclear. */
+  cause: { categoryId: string; name: string; now: number; before: number } | null;
   budgetsOver: number;
   persona: Persona;
 }
@@ -84,10 +88,15 @@ interface Row {
   raw_merchant_name: string | null;
 }
 
+/** One payment is worth a headline from this share of the month's spending. */
+const STANDOUT_SHARE = 0.25;
+const UNCATEGORISED = "Uncategorised";
+
 /** A category change counts only when it moves at least this many rupees (and 20%). */
 const MIN_CHANGE = 500;
 
 const dayOf = (date: string) => Number(date.slice(8, 10));
+const placeOf = (r: Row) => (r.merchant_name ?? r.raw_merchant_name ?? "").trim();
 
 function cumulate(rows: Row[], days: number): number[] {
   const perDay = new Array<number>(days).fill(0);
@@ -136,6 +145,32 @@ export function pickPersona(s: Omit<MonthStory, "persona">): Persona {
   return { label: "A steady month", icon: "pulse-outline" };
 }
 
+/**
+ * The category behind the month's difference: the one that moved most in the same direction, by at
+ * least half of it. Unlike rise and drop it counts categories that are new this month, and spending
+ * with no category: when that's the biggest mover nothing is named, rather than the runner-up.
+ */
+function findCause(rows: Row[], prevRows: Row[], diff: number, names: Map<string, string>, isCurrent: boolean): MonthStory["cause"] {
+  const moved = new Map<string, { now: number; before: number }>();
+  const add = (r: Row, side: "now" | "before") => {
+    const id = r.category_id ?? "";
+    const c = moved.get(id) ?? { now: 0, before: 0 };
+    c[side] += r.amount;
+    moved.set(id, c);
+  };
+  rows.forEach((r) => add(r, "now"));
+  prevRows.forEach((r) => add(r, "before"));
+  const way = diff < 0 ? -1 : 1;
+  const top = [...moved].sort(([, a], [, b]) => way * (b.now - b.before - (a.now - a.before)))[0];
+  if (!top) return null;
+  const [categoryId, c] = top;
+  const name = names.get(categoryId);
+  if (!name || way * (c.now - c.before) < Math.max(MIN_CHANGE, Math.abs(diff) / 2)) return null;
+  // Nothing yet this month where last month was mostly one payment: likely a bill still to come, not a saving.
+  if (isCurrent && c.now <= 0 && prevRows.some((r) => r.category_id === categoryId && r.amount >= c.before / 2)) return null;
+  return { categoryId, name, ...c };
+}
+
 /** Everything in the story, from the rows. Pure: exported for tests. */
 export function buildMonthStory(
   month: string,
@@ -164,7 +199,7 @@ export function buildMonthStory(
   // Places, by number of payments; the amount breaks ties.
   const places = new Map<string, { name: string; count: number; amount: number }>();
   for (const r of counted) {
-    const name = (r.merchant_name ?? r.raw_merchant_name ?? "").trim();
+    const name = placeOf(r);
     if (!name) continue;
     const p = places.get(name.toLowerCase()) ?? { name, count: 0, amount: 0 };
     p.count += 1;
@@ -183,7 +218,20 @@ export function buildMonthStory(
   }
   const biggestDay = [...days.values()].sort((a, b) => b.amount - a.amount)[0] ?? null;
   const big = [...counted].sort((a, b) => b.amount - a.amount)[0];
-  const biggestPayment = big ? { name: (big.merchant_name ?? big.raw_merchant_name ?? "").trim() || null, amount: big.amount, date: big.date.slice(0, 10) } : null;
+  const biggestPayment = big ? { name: placeOf(big) || null, amount: big.amount, date: big.date.slice(0, 10) } : null;
+  // Rent or an EMI is big every month, so it's no news: same place (or the same category when a
+  // side has no name), within 10% of the amount.
+  const comesMonthly = (p: Row) =>
+    prevRows.some((r) => {
+      const a = placeOf(p).toLowerCase();
+      const b = placeOf(r).toLowerCase();
+      const same = a && b ? a === b : !!p.category_id && r.category_id === p.category_id;
+      return same && Math.abs(r.amount - p.amount) <= p.amount * 0.1;
+    });
+  const standouts = counted
+    .filter((r) => r.amount > 0 && r.amount >= spent * STANDOUT_SHARE && placeOf(r) && !comesMonthly(r))
+    .sort((a, b) => b.amount - a.amount)
+    .map((r) => ({ name: placeOf(r), amount: r.amount, categoryId: r.category_id }));
 
   const nowCats = byCategory(counted, day);
   const prevCats = byCategory(prevRows, sameDay);
@@ -195,13 +243,16 @@ export function buildMonthStory(
     if (before <= 0 || Math.abs(now - before) < MIN_CHANGE) continue;
     const pct = Math.round(((now - before) / before) * 100);
     if (Math.abs(pct) < 20) continue;
-    changes.push({ categoryId: id, name: names.get(id) ?? "Uncategorised", now, before, pct });
+    changes.push({ categoryId: id, name: names.get(id) ?? UNCATEGORISED, now, before, pct });
   }
   const rise = changes.filter((c) => c.pct > 0).sort((a, b) => b.now - b.before - (a.now - a.before))[0] ?? null;
   const drop = changes.filter((c) => c.pct < 0).sort((a, b) => a.now - a.before - (b.now - b.before))[0] ?? null;
 
+  const prevSameDay = prevCumulative[sameDay - 1] ?? 0;
+  const cause = findCause(counted, prevRows.filter((r) => dayOf(r.date) <= sameDay), spent - prevSameDay, names, isCurrent);
+
   const top = [...nowCats.entries()].sort((a, b) => b[1] - a[1])[0];
-  const topCategory = top && spent > 0 ? { categoryId: top[0], name: names.get(top[0]) ?? "Uncategorised", amount: top[1], share: top[1] / spent } : null;
+  const topCategory = top && spent > 0 ? { categoryId: top[0], name: names.get(top[0]) ?? UNCATEGORISED, amount: top[1], share: top[1] / spent } : null;
 
   const base = {
     month,
@@ -211,7 +262,7 @@ export function buildMonthStory(
     daysInMonth,
     spent,
     payments: counted.length,
-    prevSameDay: prevCumulative[sameDay - 1] ?? 0,
+    prevSameDay,
     prevTotal: prevCumulative[prevDays - 1] ?? 0,
     cumulative,
     prevCumulative,
@@ -219,9 +270,11 @@ export function buildMonthStory(
     topPlace: topPlace && topPlace.count >= 2 ? topPlace : null,
     biggestDay,
     biggestPayment,
+    standouts,
     topCategory,
     rise,
     drop,
+    cause,
     budgetsOver,
   };
   return { ...base, persona: pickPersona(base) };
@@ -258,43 +311,54 @@ async function topCategories(): Promise<Map<string, string>> {
 
 const amt = (n: number) => formatShortAmount(Math.round(n));
 
+/** Too close to the month before to call it more or less. */
+const samePace = (s: MonthStory) => Math.abs(s.spent - s.prevSameDay) < Math.max(500, s.prevSameDay * 0.03);
+
 /** The headline when there's no AI one: the pace, said plainly. Pure. */
 export function plainHeadline(s: MonthStory): string {
   const prev = monthLong(s.prevMonth);
   if (s.payments === 0) return s.isCurrent ? `A clean slate: nothing spent in ${monthLong(s.month)} yet.` : `Nothing spent in ${monthLong(s.month)}.`;
   if (s.prevSameDay <= 0) return `${amt(s.spent)} across ${s.payments} payment${s.payments === 1 ? "" : "s"}${s.isCurrent ? " so far" : ""}.`;
   const diff = s.spent - s.prevSameDay;
-  if (Math.abs(diff) < Math.max(500, s.prevSameDay * 0.03)) return s.isCurrent ? `Right on ${prev}'s pace, almost to the rupee.` : `Almost exactly what you spent in ${prev}.`;
-  const place = s.topPlace && s.topPlace.count >= 4 ? `, with ${s.topPlace.name} ${s.topPlace.count} times` : "";
-  if (s.isCurrent) return diff < 0 ? `You're ${amt(-diff)} under ${prev}'s pace${place}.` : `You're ${amt(diff)} ahead of ${prev}'s pace${place}.`;
-  return diff < 0 ? `${amt(-diff)} less than ${prev}${place}.` : `${amt(diff)} more than ${prev}${place}.`;
+  if (samePace(s)) return s.isCurrent ? `Right on ${prev}'s pace, almost to the rupee.` : `Almost exactly what you spent in ${prev}.`;
+  if (s.isCurrent) return diff < 0 ? `You're ${amt(-diff)} under ${prev}'s pace.` : `You're ${amt(diff)} ahead of ${prev}'s pace.`;
+  return diff < 0 ? `${amt(-diff)} less than ${prev}.` : `${amt(diff)} more than ${prev}.`;
 }
 
+/** Before this day a few payments decide everything, so only the pace is worth a headline. */
+const HEADLINES_FROM_DAY = 7;
+
 /**
- * The headlines the Insights card turns through, one at a time, over the same chart and tiles
- * (owner, Dec 2026). The pace headline comes first; each other one says one more fact, so every
- * turn tells you something new. `ai` (the phone's own wording, when there is one) leads. Pure.
+ * The headlines the Insights card turns through: at most three, each about something different,
+ * and only the first when nothing else is worth saying (owner, Dec 2026: few and good, never repetitive).
+ *   1. the pace (`ai`, the phone's own wording of it, takes its place when there is one)
+ *   2. why: the category behind at least half of that difference
+ *   3. one payment that made up a quarter or more of the month, unless it comes every month or
+ *      sits in the category just named
+ * The most-visited place, no-spend days and biggest day are left to the tiles and the story. Pure.
  */
 export function headlineSet(s: MonthStory, ai: string | null = null): string[] {
-  const prev = monthLong(s.prevMonth);
-  const out = [ai, plainHeadline(s)];
-  if (s.payments > 0) {
-    if (s.topPlace && s.topPlace.count >= 2) {
-      out.push(`${s.topPlace.name} is your regular: ${s.topPlace.count} times, ${amt(s.topPlace.amount)}.`);
-    }
-    if (s.drop) out.push(`${s.drop.name} is down ${Math.abs(s.drop.pct)}% from ${prev}.`);
-    if (s.rise) out.push(`${s.rise.name} is up ${s.rise.pct}% from ${prev}.`);
-    if (s.quietDays > 0) {
-      out.push(`${s.quietDays} ${s.quietDays === 1 ? "day" : "days"} with no spending${s.isCurrent ? " so far" : ""}.`);
-    }
-    if (s.biggestDay && s.payments >= 3) out.push(`Biggest day: ${dayLabel(s.biggestDay.date)}, ${amt(s.biggestDay.amount)}.`);
+  const out = [ai ?? plainHeadline(s)];
+  if (s.payments === 0 || (s.isCurrent && s.day < HEADLINES_FROM_DAY)) return out;
+
+  const diff = s.spent - s.prevSameDay;
+  const why = s.prevSameDay > 0 && !samePace(s) ? s.cause : null;
+  if (why) {
+    const than = s.isCurrent ? `by this day in ${monthLong(s.prevMonth)}` : `in ${monthLong(s.prevMonth)}`;
+    out.push(`${why.name} made the difference: ${amt(Math.abs(why.now - why.before))} ${diff < 0 ? "less" : "more"} than ${than}.`);
   }
-  return out.filter((h, i): h is string => !!h && out.indexOf(h) === i);
+
+  const big = s.payments >= 3 ? s.standouts.find((p) => !why || p.categoryId !== why.categoryId) : undefined;
+  if (big) {
+    out.push(`One payment is ${Math.round((big.amount / s.spent) * 100)}% of your month${s.isCurrent ? " so far" : ""}: ${amt(big.amount)} to ${big.name}.`);
+  }
+  return out;
 }
 
 /**
  * The facts the AI headline may use, one per line, in the same wording and number format the card
- * shows, so the checker can match every number. Pure.
+ * shows, so the checker can match every number. Only the pace: the AI line stands in for the pace
+ * headline, so it mustn't wander into what the other headlines and the tiles say. Pure.
  */
 export function storyFacts(s: MonthStory): string[] {
   const m = monthLong(s.month);
@@ -302,13 +366,9 @@ export function storyFacts(s: MonthStory): string[] {
   const facts: string[] = [`Spent ${amt(s.spent)} in ${m}${s.isCurrent ? ` so far (day ${s.day} of ${s.daysInMonth})` : ""}`];
   if (s.prevSameDay > 0) {
     const diff = s.spent - s.prevSameDay;
-    facts.push(`That is ${amt(Math.abs(diff))} ${diff < 0 ? "less" : "more"} than ${prev} by the same day`);
+    const by = s.isCurrent ? " by the same day" : "";
+    facts.push(samePace(s) ? `That is about the same as ${prev}${by}` : `That is ${amt(Math.abs(diff))} ${diff < 0 ? "less" : "more"} than ${prev}${by}`);
   }
-  if (s.topPlace) facts.push(`Most visited place: ${s.topPlace.name}, ${s.topPlace.count} times, ${amt(s.topPlace.amount)}`);
-  if (s.quietDays > 0) facts.push(`${s.quietDays} days with no spending`);
-  if (s.drop) facts.push(`${s.drop.name} down ${Math.abs(s.drop.pct)}% from ${prev}`);
-  if (s.rise) facts.push(`${s.rise.name} up ${s.rise.pct}% from ${prev}`);
-  facts.push(`Badge for the month: ${s.persona.label}`);
   return facts;
 }
 

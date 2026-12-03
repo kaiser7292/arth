@@ -50,7 +50,7 @@ Insights is **not** a bottom tab - Arth has five tabs (Home / Transactions / Bud
 
 Top to bottom:
 
-- **Your month** - a badge for the month, one headline, your spending so far against last month by the same day (with a dotted line to where the month is likely to end - tap it for the forecast), and three small facts. Tap the card to play the month as a story.
+- **Your month** - a badge for the month, up to three headlines that take turns (your pace, the category behind the difference, and a single payment that stood out; often just the first), your spending so far against last month by the same day (with a dotted line to where the month is likely to end - tap it for the forecast), and three small facts. Tap the card to play the month as a story.
 - **Worth a look** - the top three findings for the current month. Tap one for its breakdown. **Not now** hides it for this month; **Don't show these** switches that kind off.
 - **Explore** - **Money in and out** (what came in, what went out and the share you kept), **Compare**, **Where it goes** (merchants, regulars and bills), **Year in review** and **Ask your AI assistant**. Year over year is on the Yearly plan (the swap icon at the top).
 

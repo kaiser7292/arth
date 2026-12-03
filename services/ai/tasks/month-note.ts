@@ -1,7 +1,7 @@
 /**
  * The month's headline, in words (docs/ON_DEVICE_AI_PHASE2_PROPOSAL.md, job 7).
  *
- * Code finds the facts (services/month-story.ts: storyFacts). The model only writes one short,
+ * Code finds the facts, only the month's pace (services/month-story.ts: storyFacts). The model only writes one short,
  * catchy headline from them. It's kept only if every number in it is a number in the facts and
  * every name is a name in the facts; otherwise the plain headline shows. Written once per change
  * of facts, kept in ai_jobs under the month.
@@ -55,7 +55,7 @@ export function sentenceHolds(sentence: string, facts: string): boolean {
 export function buildHeadlinePrompt(facts: string[]): string {
   return [
     "Write one short, catchy, playful headline about this person's month of spending, speaking to them as \"you\".",
-    "Pick the one or two most interesting facts. At most 14 words. Use only numbers and names written in the facts,",
+    "Say how the spending is going, using only these facts. At most 14 words. Use only numbers and names written in the facts,",
     "written exactly as they appear. No advice, no emoji, no quotes. Reply with the headline only.",
     "",
     ...facts.map((f) => `- ${f}`),
@@ -79,7 +79,7 @@ export function checkHeadline(answer: string, facts: string[]): string | null {
 
 /** A short fingerprint of the facts, so the headline is rewritten when they change. Pure. */
 export function factsKey(facts: string[]): string {
-  return `h1|${facts.join("|")}`;
+  return `h2|${facts.join("|")}`;
 }
 
 /**

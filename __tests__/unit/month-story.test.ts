@@ -57,7 +57,8 @@ describe("month story", () => {
     // One payment is 77% of the month: that's what stands out.
     expect(s.persona.label).toBe("The big-ticket month");
     expect(storyTiles(s).map((t) => t.value)).toEqual(["4 visits", "−73%", "26"]);
-    expect(storyFacts(s)).toContain("Most visited place: Testmart Cafe, 4 times, ₹960");
+    // The AI only words the pace: no places, categories or badges to repeat.
+    expect(storyFacts(s)).toEqual(["Spent ₹7.8K in October", "That is ₹3.8K more than September"]);
   });
 
   it("names the month after what stands out", () => {
@@ -93,26 +94,69 @@ describe("month story", () => {
     expect(dayLabel("2026-11-08")).toBe("Sun 8 Nov");
   });
 
-  it("turns through one headline per fact, pace first, with no repeats", () => {
-    const now = [
-      row("2026-11-02", 300, "Corner Cafe"),
-      row("2026-11-03", 300, "Corner Cafe"),
-      row("2026-11-05", 2000, "Fuel Stop", "fuel"),
-    ];
-    const before = [row("2026-10-03", 4000, null, "fuel"), row("2026-10-09", 3000)];
-    const s = buildMonthStory("2026-11", now, before, NAMES, 0, new Date(2026, 10, 10));
-    const set = headlineSet(s);
-    expect(set[0]).toBe(plainHeadline(s));
-    expect(set.some((h) => h.startsWith("Corner Cafe is your regular"))).toBe(true);
-    expect(set.some((h) => /days with no spending so far/.test(h))).toBe(true);
-    expect(new Set(set).size).toBe(set.length);
+  describe("headlines", () => {
+    const NOV_10 = new Date(2026, 10, 10);
+    const cafe = [2, 3, 4, 5, 6].map((d) => row(`2026-11-0${d}`, 200, "Corner Cafe"));
+    const before = [3, 5, 7].map((d) => row(`2026-10-0${d}`, 3000, "Fuel Stop", "fuel"));
+
+    it("says the pace, why, and the payment that stood out, and never the most-visited place", () => {
+      const now = [...cafe, row("2026-11-07", 2000, "Big Store", "shop")];
+      const s = buildMonthStory("2026-11", now, before, NAMES, 0, NOV_10);
+      expect(s.topPlace?.name).toBe("Corner Cafe");
+      expect(headlineSet(s)).toEqual([
+        "You're ₹6K under October's pace.",
+        "Fuel made the difference: ₹9K less than by this day in October.",
+        "One payment is 67% of your month so far: ₹2K to Big Store.",
+      ]);
+    });
+
+    it("leaves out a big payment in the category just named", () => {
+      const now = [...cafe, row("2026-11-07", 20000, "Big Store", "shop")];
+      const s = buildMonthStory("2026-11", now, [row("2026-10-03", 1000, "Small Store", "shop"), row("2026-10-09", 1000)], NAMES, 0, NOV_10);
+      expect(headlineSet(s)).toEqual(["You're ₹19K ahead of October's pace.", "Shopping made the difference: ₹19K more than by this day in October."]);
+    });
+
+    it("leaves out a big payment that comes every month", () => {
+      const now = [...cafe, row("2026-11-07", 20000, "Landlord", "shop")];
+      const s = buildMonthStory("2026-11", now, [row("2026-10-05", 19500, "landlord", "shop"), row("2026-10-09", 1000)], NAMES, 0, NOV_10);
+      expect(headlineSet(s)).toHaveLength(1);
+      // ...but not the one-off behind it.
+      const withLaptop = buildMonthStory("2026-11", [...now, row("2026-11-08", 15000, "Laptop Shop", null)], [row("2026-10-05", 19500, "landlord", "shop")], NAMES, 0, NOV_10);
+      expect(headlineSet(withLaptop)[1]).toBe("One payment is 42% of your month so far: ₹15K to Laptop Shop.");
+    });
+
+    it("says only the pace in the first week", () => {
+      const now = [...cafe, row("2026-11-06", 2000, "Big Store", "shop")];
+      const s = buildMonthStory("2026-11", now, before, NAMES, 0, new Date(2026, 10, 6));
+      expect(headlineSet(s)).toEqual([plainHeadline(s)]);
+    });
+
+    it("names a category that's new this month over a smaller rise", () => {
+      const now = [...[2, 3, 4, 5, 6].map((d) => row(`2026-11-0${d}`, 4000, null, "fuel")), row("2026-11-07", 3000, null, "shop")];
+      const s = buildMonthStory("2026-11", now, [row("2026-10-02", 1000, null, "shop"), row("2026-10-03", 5000)], NAMES, 0, NOV_10);
+      expect(s.rise?.name).toBe("Shopping");
+      expect(headlineSet(s)[1]).toBe("Fuel made the difference: ₹20K more than by this day in October.");
+    });
+
+    it("doesn't call a bill that hasn't been paid yet a saving", () => {
+      const s = buildMonthStory("2026-11", cafe, [row("2026-10-05", 20000, "Landlord", "shop")], NAMES, 0, NOV_10);
+      expect(headlineSet(s)).toEqual([plainHeadline(s)]);
+    });
+
+    it("names no category when none is behind half the difference", () => {
+      const now = [row("2026-11-02", 2000), row("2026-11-03", 2000, null, "fuel"), row("2026-11-04", 2000, null, "shop")];
+      const prev = [row("2026-10-02", 4000), row("2026-10-03", 4000, null, "fuel"), row("2026-10-04", 4000, null, "shop")];
+      expect(headlineSet(buildMonthStory("2026-11", now, prev, NAMES, 0, NOV_10))).toEqual(["You're ₹6K under October's pace."]);
+    });
   });
 
-  it("puts the phone's own wording first, and leaves a clean slate as one headline", () => {
+  it("puts the phone's own wording in place of the pace, and leaves a clean slate as one headline", () => {
     const before = [row("2026-10-03", 4000)];
     const empty = buildMonthStory("2026-11", [], before, NAMES, 0, new Date(2026, 10, 10));
     expect(headlineSet(empty)).toEqual([plainHeadline(empty)]);
     const s = buildMonthStory("2026-11", [row("2026-11-02", 500, "Corner Cafe")], before, NAMES, 0, new Date(2026, 10, 10));
-    expect(headlineSet(s, "Written by the phone.")[0]).toBe("Written by the phone.");
+    const set = headlineSet(s, "Written by the phone.");
+    expect(set[0]).toBe("Written by the phone.");
+    expect(set).not.toContain(plainHeadline(s));
   });
 });
