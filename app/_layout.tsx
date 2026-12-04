@@ -12,6 +12,7 @@ import { getFlag } from "@/services/feature-flags";
 import { preloadHomeData } from "@/services/home-preload";
 import { runDailyNotificationCheck, syncNotifBackgroundTask } from "@/services/notification-scheduler";
 import { materialiseMaturedInvestments, migrateLegacyDematPensionAccounts, repairFDPayoutSplits } from "@/services/investment-accounts";
+import { repairLoanSchedules } from "@/services/loan-accounts";
 import { repairWithdrawalSplits } from "@/services/demat-transfer";
 import { repairWithdrawalBucketAmounts } from "@/services/investment-withdrawal";
 import { migrateInvestmentsHomeCardPreference } from "@/services/home-card-preferences";
@@ -311,7 +312,11 @@ export default function RootLayout(): React.JSX.Element {
             // bucket entries to the cost withdrawn rather than the whole amount. Both idempotent.
             .then(() => repairWithdrawalSplits(DEFAULT_USER_ID))
             .then(() => repairWithdrawalBucketAmounts(DEFAULT_USER_ID))
-            .catch((e) => logger.warn("Withdrawal repair failed (non-fatal):", e));
+            .catch((e) => logger.warn("Withdrawal repair failed (non-fatal):", e))
+            // Loans with prepayments or corrections saved before 5.5: work the schedule out again.
+            // Idempotent. Last in this chain, so its writes don't overlap the ones above.
+            .then(() => timeJob("loan schedules", () => repairLoanSchedules()))
+            .catch((e) => logger.warn("Loan schedule repair failed (non-fatal):", e));
           // Arth AI was removed in 4.11.0: free the downloaded model file (up to 1.9 GB) and its settings.
           removeArthAILeftovers();
           // Idempotent FD-maturity catch-up pass (docs/INVESTMENT_ACCOUNTS_PROPOSAL.md

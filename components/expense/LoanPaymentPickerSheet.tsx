@@ -11,9 +11,12 @@ import {
   listActiveLoans,
   getSchedule,
   getPrepayments,
+  getCorrections,
+  loanRateAt,
   loanToParams,
   loanToTerms,
   type LoanAccount,
+  type LoanCorrectionRow,
   type LoanScheduleEntry,
   type LoanPrepaymentRow,
 } from "@/services/loan-accounts";
@@ -88,6 +91,7 @@ export function LoanPaymentPickerSheet({
   const [existingPrepayments, setExistingPrepayments] = useState<
     LoanPrepaymentRow[]
   >([]);
+  const [corrections, setCorrections] = useState<LoanCorrectionRow[]>([]);
   // v17.5.15 — optional manual override for charge + GST on the expense →
   // loan flow. Auto-computed by default; expand to type bank-actual values.
   const [overrideExpanded, setOverrideExpanded] = useState(false);
@@ -128,6 +132,7 @@ export function LoanPaymentPickerSheet({
     setChosenStrategy("reduce_tenure");
     setPrepaymentKind("part_payment");
     setExistingPrepayments([]);
+    setCorrections([]);
     setOverrideExpanded(false);
     setChargeOverride("");
     setGstOverride("");
@@ -163,12 +168,14 @@ export function LoanPaymentPickerSheet({
     async (loan: LoanAccount) => {
       setSelectedLoan(loan);
       // Pick kind next — if there's a close-matching scheduled EMI, default to EMI
-      const [rows, prepays] = await Promise.all([
+      const [rows, prepays, corrs] = await Promise.all([
         getSchedule(loan.id),
         getPrepayments(loan.id),
+        getCorrections(loan.id),
       ]);
       setSchedule(rows);
       setExistingPrepayments(prepays);
+      setCorrections(corrs);
       // Decide flow: if any scheduled installment is near the date, default EMI. Else prepayment.
       const eligible = rows.filter((s) => s.status === "scheduled" || s.status === "overdue");
       if (eligible.length > 0) {
@@ -234,7 +241,7 @@ export function LoanPaymentPickerSheet({
     if (!selectedLoan || expenseAmount <= 0 || schedule.length === 0) return null;
     try {
       return computePrepaymentImpact(
-        { ...loanToParams(selectedLoan), ...loanToTerms(selectedLoan) },
+        { ...loanToParams(selectedLoan), ...loanToTerms(selectedLoan), interest_rate_pa: loanRateAt(selectedLoan, corrections, expenseDate) },
         schedule.map((e) => ({
           id: e.id,
           installment_num: e.installment_num,
@@ -265,6 +272,7 @@ export function LoanPaymentPickerSheet({
     selectedLoan,
     schedule,
     existingPrepayments,
+    corrections,
     expenseAmount,
     expenseDate,
     chosenStrategy,

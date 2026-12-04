@@ -5,15 +5,19 @@ import { CalendarModal } from "@/components/ui/CalendarModal";
 import { useAlert } from "@/hooks/use-alert";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
+    getCorrections,
     getLoanById,
     getPrepayments,
     getSchedule,
     type LoanAccount,
+    type LoanCorrectionRow,
     type LoanPrepaymentRow,
     type LoanScheduleEntry,
+    loanRateAt,
     loanToParams,
     loanToTerms,
     recordPrepayment,
+    replayLoanSchedule,
     updatePrepayment,
 } from "@/services/loan-accounts";
 import { computePrepaymentImpact } from "@/services/loan-engine";
@@ -27,7 +31,13 @@ import { useTheme } from "@/hooks/use-theme";
 import { todayIso } from "@/utils/local-date";
 
 export default function PrepaymentForm() {
-  const { id, prepaymentId } = useLocalSearchParams<{ id: string; prepaymentId?: string }>();
+  // The Payoff plan report opens this with the amount and choice filled in.
+  const { id, prepaymentId, amount: startAmount, strategy: startStrategy } = useLocalSearchParams<{
+    id: string;
+    prepaymentId?: string;
+    amount?: string;
+    strategy?: string;
+  }>();
   const router = useRouter();
   const alert = useAlert();
   const { colors, colorScheme } = useColorScheme();
@@ -36,11 +46,12 @@ export default function PrepaymentForm() {
   const [loan, setLoan] = useState<LoanAccount | null>(null);
   const [schedule, setSchedule] = useState<LoanScheduleEntry[]>([]);
   const [prepayments, setPrepayments] = useState<LoanPrepaymentRow[]>([]);
+  const [corrections, setCorrections] = useState<LoanCorrectionRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [amount, setAmount] = useState("");
-  const [strategy, setStrategy] = useState<"reduce_tenure" | "reduce_emi">("reduce_tenure");
+  const [amount, setAmount] = useState(Number(startAmount) > 0 ? String(Number(startAmount)) : "");
+  const [strategy, setStrategy] = useState<"reduce_tenure" | "reduce_emi">(startStrategy === "reduce_emi" ? "reduce_emi" : "reduce_tenure");
   const [prepayDate, setPrepayDate] = useState(todayIso());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [overrideExpanded, setOverrideExpanded] = useState(false);
@@ -51,14 +62,16 @@ export default function PrepaymentForm() {
     async function loadData() {
       if (!id) return;
       try {
-        const [l, sched, preps] = await Promise.all([
+        const [l, sched, preps, corrs] = await Promise.all([
           getLoanById(id),
           getSchedule(id),
           getPrepayments(id),
+          getCorrections(id),
         ]);
         setLoan(l);
         setSchedule(sched);
         setPrepayments(preps);
+        setCorrections(corrs);
         setLoaded(true);
 
         // If editing, populate form
@@ -83,29 +96,33 @@ export default function PrepaymentForm() {
 
   const amountNum = parseFloat(amount) || 0;
 
+  // Editing: the loan as it would be without this prepayment, or the preview would count it twice.
+  const otherPrepayments = useMemo(() => (prepaymentId ? prepayments.filter((p) => p.id !== prepaymentId) : prepayments), [prepayments, prepaymentId]);
+  const baseSchedule = useMemo(
+    () => (loan && prepaymentId ? replayLoanSchedule(loan, schedule, otherPrepayments, corrections) : schedule),
+    [loan, prepaymentId, schedule, otherPrepayments, corrections],
+  );
+
   const currentEmi = useMemo(() => {
     if (!loan) return 0;
-    const upcoming = schedule.find(
+    const upcoming = baseSchedule.find(
       (s) =>
         (s.status === "scheduled" || s.status === "overdue") &&
         s.due_date >= prepayDate,
     );
     if (upcoming) return upcoming.emi_amount;
-    const prior = [...schedule]
+    const prior = [...baseSchedule]
       .filter((s) => s.due_date <= prepayDate)
       .pop();
     return prior?.emi_amount ?? loan.emi_amount;
-  }, [schedule, prepayDate, loan]);
+  }, [baseSchedule, prepayDate, loan]);
 
   const impact = useMemo(() => {
     if (!loan || amountNum <= 0) return null;
     try {
-      const otherPrepayments = prepaymentId
-        ? prepayments.filter((p) => p.id !== prepaymentId)
-        : prepayments;
       return computePrepaymentImpact(
-        { ...loanToParams(loan), ...loanToTerms(loan) },
-        schedule.map((e) => ({
+        { ...loanToParams(loan), ...loanToTerms(loan), interest_rate_pa: loanRateAt(loan, corrections, prepayDate) },
+        baseSchedule.map((e) => ({
           id: e.id,
           installment_num: e.installment_num,
           due_date: e.due_date,
@@ -131,7 +148,7 @@ export default function PrepaymentForm() {
     } catch {
       return null;
     }
-  }, [loan, schedule, prepayments, prepaymentId, amountNum, prepayDate, strategy]);
+  }, [loan, baseSchedule, otherPrepayments, corrections, amountNum, prepayDate, strategy]);
 
   const formatMoney = (n: number) =>
     loan?.currency === "INR"

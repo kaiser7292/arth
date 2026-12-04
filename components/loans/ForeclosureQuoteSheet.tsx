@@ -9,6 +9,8 @@ import {
   type LoanAccount,
   type LoanScheduleEntry,
   type LoanPrepaymentRow,
+  type LoanCorrectionRow,
+  loanRateAt,
   loanToParams,
   loanToTerms,
 } from "@/services/loan-accounts";
@@ -32,6 +34,7 @@ interface Props {
   loan: LoanAccount;
   schedule: LoanScheduleEntry[];
   prepayments: LoanPrepaymentRow[];
+  corrections: LoanCorrectionRow[];
   onForeclose: (payload: {
     prepayment_date: string;
     amount: number;
@@ -46,6 +49,7 @@ export function ForeclosureQuoteSheet({
   loan,
   schedule,
   prepayments,
+  corrections,
   onForeclose,
   onClose,
 }: Props) {
@@ -66,7 +70,7 @@ export function ForeclosureQuoteSheet({
   const quote = useMemo(() => {
     try {
       return computeForeclosureQuote(
-        { ...loanToParams(loan), ...loanToTerms(loan) },
+        { ...loanToParams(loan), ...loanToTerms(loan), interest_rate_pa: loanRateAt(loan, corrections, today) },
         schedule.map((e) => ({
           id: e.id,
           installment_num: e.installment_num,
@@ -85,13 +89,15 @@ export function ForeclosureQuoteSheet({
           gst_on_charge: p.gst_on_charge,
           kind: p.kind,
           strategy: p.strategy ?? undefined,
+          created_at: p.created_at,
         })),
         today,
+        corrections,
       );
     } catch {
       return null;
     }
-  }, [loan, schedule, prepayments, today]);
+  }, [loan, schedule, prepayments, corrections, today]);
 
   const formatMoney = (n: number) =>
     loan.currency === "INR"

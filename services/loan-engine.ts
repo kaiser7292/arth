@@ -8,7 +8,7 @@
  */
 
 import { generateUUID } from "@/utils/uuid";
-import { daysBetween } from "@/utils/date";
+import { daysBetween, parseSqliteUtc, toIsoDate } from "@/utils/date";
 
 // ─── Types ────────────────────────────────────────────────
 
@@ -46,6 +46,8 @@ export interface Prepayment {
   gst_on_charge: number;
   kind: "part_payment" | "foreclosure";
   strategy?: "reduce_tenure" | "reduce_emi";
+  /** When it was recorded: puts it before or after a correction dated the same day. */
+  created_at?: string;
 }
 
 /**
@@ -56,6 +58,7 @@ export interface Prepayment {
 export interface Correction {
   effective_date: string;            // YYYY-MM-DD
   outstanding_principal: number;
+  created_at?: string;
 }
 
 export interface PrepaymentImpact {
@@ -92,10 +95,36 @@ export interface LoanTerms {
 
 // ─── Helpers ───────────────────────────────────────────────
 
+interface LoanEvent {
+  kind: "prepayment" | "correction";
+  date: string;
+  created_at?: string;
+}
+
+/**
+ * Where an event falls within its day. Only one entered on that very day has a time that means
+ * anything. Otherwise prepayments go first and corrections last: the bank's balance for a day is
+ * taken to include that day's prepayments, even ones entered or linked later.
+ */
+function timeOfDay(e: LoanEvent): string {
+  const at = parseSqliteUtc(e.created_at);
+  if (at && toIsoDate(at) === e.date) return at.toISOString();
+  return e.kind === "prepayment" ? "" : "~";
+}
+
+/** Which came first, for replaying a loan's history. A tie puts the prepayment first. */
+export function compareLoanEvents(a: LoanEvent, b: LoanEvent): number {
+  if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+  const x = timeOfDay(a);
+  const y = timeOfDay(b);
+  if (x !== y) return x < y ? -1 : 1;
+  return a.kind === b.kind ? 0 : a.kind === "prepayment" ? -1 : 1;
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Rounder that honors the loan's rounding mode. 'rupee' → nearest ₹1 (Indian bank convention); 'paise' → ₹0.01 (two-decimal). */
-function roundBy(n: number, mode: RoundMode | undefined): number {
+export function roundBy(n: number, mode: RoundMode | undefined): number {
   return mode === "paise" ? round2(n) : Math.round(n);
 }
 
@@ -180,10 +209,10 @@ export function generateSchedule(params: LoanParams): ScheduleEntry[] {
       interest = r(opening * monthlyRate);
     }
 
-    // Last installment: absorb rounding drift
+    // Last installment (the EMI may clear the loan before its full term): only what's left
     let principalComp: number;
     let thisEmi: number;
-    if (i === tenure_months) {
+    if (i === tenure_months || r(emi - interest) >= opening) {
       principalComp = r(opening);
       thisEmi = r(principalComp + interest);
     } else {
@@ -239,41 +268,34 @@ export function computeOutstandingAt(
   );
 
   // Pick the latest correction on-or-before asOfDate (if any).
-  const applicableCorrection = [...corrections]
+  const correction = corrections
     .filter((c) => c.effective_date <= asOfDate)
-    .sort((a, b) => a.effective_date.localeCompare(b.effective_date))
+    .map((c) => ({ ...c, kind: "correction" as const, date: c.effective_date }))
+    .sort(compareLoanEvents)
     .pop();
 
-  let outstanding: number;
-  let seedDate: string | null;
-  if (applicableCorrection) {
-    outstanding = applicableCorrection.outstanding_principal;
-    seedDate = applicableCorrection.effective_date;
-  } else {
-    outstanding = principalDisbursed;
-    seedDate = null;
-  }
-
+  let outstanding = correction ? correction.outstanding_principal : principalDisbursed;
+  let lastPaidDue = "";
   for (const entry of sorted) {
     if (entry.due_date > asOfDate) break;
-    // Skip entries at or before the correction date — already baked in.
-    if (seedDate !== null && entry.due_date <= seedDate) continue;
+    // Entries at or before the correction date are already in it.
+    if (correction && entry.due_date <= correction.date) continue;
     if (entry.status === "paid" || entry.status === "prepaid") {
       outstanding = entry.closing_principal;
+      lastPaidDue = entry.due_date;
     }
   }
 
-  // Apply prepayments dated strictly after the correction (or any if no
-  // correction), and on or before asOfDate, net of charge + gst.
-  const applicablePrepays = prepayments.filter(
-    (p) =>
-      p.prepayment_date <= asOfDate &&
-      (seedDate === null || p.prepayment_date > seedDate),
-  );
-  for (const p of applicablePrepays) {
-    const net = p.amount - p.prepayment_charge - p.gst_on_charge;
-    // net can be negative when charge+GST exceeds the prepayment amount; clamp to 0 so outstanding never increases
-    outstanding = Math.max(outstanding - Math.max(net, 0), 0);
+  // Prepayments since then, net of charge + GST. One made before the last paid EMI fell due is
+  // already in that EMI's closing balance (applyPrepayment rebuilt it), and one made before the
+  // correction is in the bank's figure: neither comes off again.
+  for (const p of prepayments) {
+    if (p.prepayment_date > asOfDate) continue;
+    if (correction && compareLoanEvents({ kind: "prepayment", date: p.prepayment_date, created_at: p.created_at }, correction) < 0) continue;
+    if (p.kind === "foreclosure") return 0;
+    if (p.prepayment_date < lastPaidDue) continue;
+    // Charge + GST above the amount itself must not raise the balance.
+    outstanding = Math.max(outstanding - Math.max(p.amount - p.prepayment_charge - p.gst_on_charge, 0), 0);
   }
 
   return round2(outstanding);
@@ -329,11 +351,13 @@ export function computePrepaymentCharge(
 /**
  * Apply a prepayment to the schedule. Returns a new schedule.
  *
- * Keeps all paid/prepaid installments as-is. From the prepayment date forward:
- *   - reduce_tenure: recompute remaining principal after prepayment, keep EMI,
- *     shorten the tail until zero.
- *   - reduce_emi: keep remaining months, recompute a new EMI based on reduced
- *     principal.
+ * Instalments due on or before the prepayment date stay exactly as they are, marked paid or not:
+ * the bank worked them out on the balance before it. The ones after are worked out again from the
+ * balance the schedule had there, so earlier prepayments and corrections stay counted:
+ *   - reduce_tenure: same EMI, ends sooner.
+ *   - reduce_emi: same months, smaller EMI.
+ *   - less than one EMI: neither; only the last instalment shrinks, as banks do it.
+ * A foreclosure leaves only what was paid.
  */
 export function applyPrepayment(
   schedule: ScheduleEntry[],
@@ -342,166 +366,53 @@ export function applyPrepayment(
 ): ScheduleEntry[] {
   const roundMode: RoundMode = loan.round_mode ?? "rupee";
   const r = (n: number) => roundBy(n, roundMode);
+  const sorted = [...schedule].sort((a, b) => a.installment_num - b.installment_num);
+  if (prepayment.kind === "foreclosure") {
+    return sorted.filter((e) => e.status === "paid" || e.status === "prepaid");
+  }
 
-  const sorted = [...schedule].sort(
-    (a, b) => a.installment_num - b.installment_num,
-  );
+  const kept = sorted.filter((e) => e.due_date <= prepayment.prepayment_date);
+  const after = sorted.filter((e) => e.due_date > prepayment.prepayment_date);
+  const next = after[0];
+  if (!next) return sorted;
 
-  // Find last paid installment on or before prepayment date
-  const paidUpTo = sorted
-    .filter(
-      (e) =>
-        (e.status === "paid" || e.status === "prepaid") &&
-        e.due_date <= prepayment.prepayment_date,
-    )
-    .pop();
-
-  const nextInstallmentNum = paidUpTo ? paidUpTo.installment_num + 1 : 1;
-  const principalAfterPaid = paidUpTo
-    ? paidUpTo.closing_principal
-    : loan.principal_disbursed;
-
-  // v17.5.13 — current EMI from the live schedule, not the sanctioned
-  // loan.emi_amount. A prior reduce_emi prepayment lowers the tail EMI;
-  // gating the trivial-path + tail-preservation against the sanctioned
-  // value means "prepay exactly one current EMI" gets silently treated
-  // as "smaller than one EMI" and the user's strategy pick is ignored.
-  const upcomingEntry = sorted.find(
-    (e) =>
-      (e.status === "scheduled" || e.status === "overdue") &&
-      e.due_date >= prepayment.prepayment_date,
-  );
-  const priorEntry = [...sorted]
-    .filter((e) => e.due_date <= prepayment.prepayment_date)
-    .pop();
-  const currentEmi =
-    upcomingEntry?.emi_amount ?? priorEntry?.emi_amount ?? loan.emi_amount;
-
-  // Apply prepayment net amount
-  const net =
-    prepayment.amount - prepayment.prepayment_charge - prepayment.gst_on_charge;
-  const principalAfterPrepay = Math.max(principalAfterPaid - net, 0);
-
-  // Everything up to and including the current-paid block stays as-is.
-  const kept = sorted.filter(
-    (e) =>
-      e.installment_num < nextInstallmentNum ||
-      e.status === "paid" ||
-      e.status === "prepaid",
-  );
+  // The EMI being paid at that point: an earlier prepayment or correction may have changed it.
+  const currentEmi = next.emi_amount;
+  // Charge + GST above the amount itself must not raise the balance.
+  const net = Math.max(prepayment.amount - prepayment.prepayment_charge - prepayment.gst_on_charge, 0);
+  let opening = Math.max(next.opening_principal - net, 0);
 
   const monthlyRate = loan.interest_rate_pa / 12 / 100;
-
-  // ── Trivial path: prepayment strictly smaller than one EMI ───
-  // Matches what banks actually do — money just reduces principal, no
-  // strategy choice, no tail restructure. Same installment_num set, same
-  // emi_amount (except the last installment which absorbs drift and may
-  // shrink by ₹1–₹100). Tail length unchanged.
-  // v17.5.7 — threshold reverted from `<=` to `<`. A prepayment exactly
-  // equal to one EMI should let the user choose strategy (because it
-  // meaningfully shortens tenure by one month if they pick reduce_tenure).
-  // v17.5.13 — compare against the live currentEmi, not sanctioned.
-  // v17.5.14 — compare against the GROSS amount (what the user typed),
-  // not `net` (amount − charge − GST). With auto-derived charges now
-  // non-zero, `net < currentEmi` was firing even when the gross amount
-  // was ≥ currentEmi — silently trivializing reduce_emi picks. The UI
-  // gate and the user mental model both compare against the gross.
-  if (net > 0 && prepayment.amount < currentEmi) {
-    const remainingCount = sorted.length - (paidUpTo?.installment_num ?? 0);
-    const tail: ScheduleEntry[] = [];
-    let opening = principalAfterPrepay;
-    let num = nextInstallmentNum;
-    for (let i = 0; i < remainingCount; i++) {
-      const dueDate = addMonths(
-        loan.emi_start_date,
-        num - 1,
-        loan.emi_day_of_month,
-      );
-      const interest = r(opening * monthlyRate);
-      const isLast = i === remainingCount - 1 || opening <= currentEmi;
-      let principalComp: number;
-      let thisEmi: number;
-      if (isLast) {
-        principalComp = r(opening);
-        thisEmi = r(principalComp + interest);
-      } else {
-        principalComp = r(currentEmi - interest);
-        thisEmi = currentEmi;
-      }
-      const closing = r(Math.max(opening - principalComp, 0));
-      tail.push({
-        id: generateUUID(),
-        installment_num: num,
-        due_date: dueDate,
-        opening_principal: r(opening),
-        emi_amount: thisEmi,
-        principal_component: principalComp,
-        interest_component: interest,
-        closing_principal: closing,
-        status: "scheduled",
-      });
-      opening = closing;
-      num++;
-      if (opening <= 0) break;
-    }
-    return [...kept, ...tail];
-  }
-
-  // ── Full regen path: prepayment ≥ one EMI, strategy-driven ────
-  const remainingMonths = sorted.length - (paidUpTo?.installment_num ?? 0);
-  let newEmi = currentEmi;
-  let newTenure = remainingMonths;
-
-  if (prepayment.strategy === "reduce_emi") {
-    newEmi = r(computeEMI(principalAfterPrepay, loan.interest_rate_pa, remainingMonths));
-    newTenure = remainingMonths;
-  }
-  // reduce_tenure: keep EMI same, tail ends early
+  // The gross amount decides, as in the form: "exactly one EMI" may choose.
+  const lowersEmi = prepayment.strategy === "reduce_emi" && prepayment.amount >= currentEmi;
+  const emi = lowersEmi ? r(computeEMI(opening, loan.interest_rate_pa, after.length)) : currentEmi;
 
   const tail: ScheduleEntry[] = [];
-  let opening = principalAfterPrepay;
-  let num = nextInstallmentNum;
-  const maxIters = remainingMonths + 12; // safety cap
-  let iters = 0;
-
-  while (opening > 0.01 && iters < maxIters) {
-    iters++;
-    const dueDate = addMonths(
-      loan.emi_start_date,
-      num - 1,
-      loan.emi_day_of_month,
-    );
-    const interest = r(opening * monthlyRate);
-    const desiredEmi = newEmi;
-    let principalComp = r(desiredEmi - interest);
-    let thisEmi = desiredEmi;
-
-    // Last installment: absorb rounding drift
-    if (principalComp >= opening || iters === maxIters) {
-      principalComp = r(opening);
-      thisEmi = r(principalComp + interest);
+  for (let i = 0; i < after.length && opening > 0.01; i++) {
+    const num = next.installment_num + i;
+    // The loan's very first instalment can cover a few days only: keep its own share of interest.
+    const rate = num === 1 && next.opening_principal > 0 ? next.interest_component / next.opening_principal : monthlyRate;
+    const interest = r(opening * rate);
+    let principal = r(emi - interest);
+    let thisEmi = emi;
+    // The last instalment takes whatever is left.
+    if (principal >= opening || i === after.length - 1) {
+      principal = r(opening);
+      thisEmi = r(principal + interest);
     }
-
-    const closing = r(Math.max(opening - principalComp, 0));
-
+    const closing = r(Math.max(opening - principal, 0));
     tail.push({
       id: generateUUID(),
       installment_num: num,
-      due_date: dueDate,
+      due_date: after[i].due_date,
       opening_principal: r(opening),
       emi_amount: thisEmi,
-      principal_component: principalComp,
+      principal_component: principal,
       interest_component: interest,
       closing_principal: closing,
-      status: "scheduled",
+      status: after[i].status,
     });
-
     opening = closing;
-    num++;
-
-    if (prepayment.strategy === "reduce_emi" && num > nextInstallmentNum + newTenure - 1) {
-      break;
-    }
   }
 
   return [...kept, ...tail];
@@ -606,7 +517,7 @@ export function computePrepaymentImpact(
 
   // Interest-to-term before prepay
   const interestBefore = sorted
-    .filter((e) => e.status === "scheduled" && e.due_date >= prepaymentDate)
+    .filter((e) => e.status === "scheduled" && e.due_date > prepaymentDate)
     .reduce((s, e) => s + e.interest_component, 0);
 
   // Simulate new schedule after prepay
@@ -620,15 +531,15 @@ export function computePrepaymentImpact(
   };
   const newSchedule = applyPrepayment(schedule, loan, fakePrepay);
   const interestAfter = newSchedule
-    .filter((e) => e.status === "scheduled" && e.due_date >= prepaymentDate)
+    .filter((e) => e.status === "scheduled" && e.due_date > prepaymentDate)
     .reduce((s, e) => s + e.interest_component, 0);
 
   const interestSavedTotal = round2(interestBefore - interestAfter);
   const originalRemainingCount = sorted.filter(
-    (e) => e.status === "scheduled" && e.due_date >= prepaymentDate,
+    (e) => e.status === "scheduled" && e.due_date > prepaymentDate,
   ).length;
   const newRemainingCount = newSchedule.filter(
-    (e) => e.status === "scheduled" && e.due_date >= prepaymentDate,
+    (e) => e.status === "scheduled" && e.due_date > prepaymentDate,
   ).length;
   const monthsSaved = Math.max(originalRemainingCount - newRemainingCount, 0);
 
@@ -638,7 +549,7 @@ export function computePrepaymentImpact(
     newTenure = newSchedule.length;
   } else {
     const tail = newSchedule.filter(
-      (e) => e.due_date >= prepaymentDate && e.status === "scheduled",
+      (e) => e.due_date > prepaymentDate && e.status === "scheduled",
     );
     // v17.5.13 — fallback to current-schedule EMI, not sanctioned, so a
     // no-op reduce_emi (prepayment == current EMI) still shows the right
@@ -647,7 +558,7 @@ export function computePrepaymentImpact(
       sorted.find(
         (e) =>
           (e.status === "scheduled" || e.status === "overdue") &&
-          e.due_date >= prepaymentDate,
+          e.due_date > prepaymentDate,
       )?.emi_amount ?? loan.emi_amount;
     newEMI = tail[0]?.emi_amount ?? currentSchedEmi;
   }
