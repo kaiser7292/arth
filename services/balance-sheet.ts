@@ -20,7 +20,8 @@
 
 import { START_DATE_HIDDEN } from "@/utils/start-date-marker";
 import { getDatabase } from "@/database";
-import { computeClosing, computeUnseededBalance } from "@/services/account-balance";
+import { computeClosing } from "@/services/account-balance";
+import { closingOf, firstMonthOf, getBalanceBook, isEstimated } from "@/services/balance-book";
 import { V15_FLAGS } from "@/services/feature-flags";
 import { getLoanOutstandingsByFA } from "@/services/loan-accounts";
 import { getDataVersion } from "@/services/settings";
@@ -241,15 +242,11 @@ async function batchHisaabAsOf(
  * DB round-trips per account, we do 6 parallel queries covering all accounts at
  * once, then compute each closing in JS using the same `computeClosing` formula.
  *
- * Accounts with no opening-balance row in `account_month_balances` for the
- * target month are handled via their type-specific fallback:
- *  - pension (unseeded): `computeUnseededBalance` called individually (rare, typically 1 account)
- *  - savings/wallet/cc (live only): falls back to `last_known_balance` (isFallback=true)
- *  - savings/wallet/cc (historic): omitted from result — no authoritative data
+ * Everything but credit cards comes from the balance book, so it's the figure every other screen
+ * shows. A month before Arth knew the account is left out; a bank balance taken from the bank's
+ * message, because the user never gave one, is marked isFallback.
  *
- * The self-heal write (`getOrCreateMonthBalance` may update a stale opening) is
- * intentionally skipped here; it happens lazily when the user visits the account
- * ledger. This is acceptable for the balance sheet overview.
+ * Credit cards read their saved month; without one, live only, `last_known_balance` (isFallback).
  *
  * Also used by services/net-worth-history.ts for today's point, so the net worth card and the
  * table's Today column always show the same per-account figures.
@@ -265,9 +262,25 @@ export async function batchBalanceSheetClosings(
   const result = new Map<string, { value: number; isFallback: boolean }>();
   if (accounts.length === 0) return result;
 
+  const book = await getBalanceBook();
+  const cards: ClosingAccount[] = [];
+  for (const a of accounts) {
+    const b = book.accounts.get(a.id);
+    if (!b) {
+      cards.push(a);
+      continue;
+    }
+    const from = firstMonthOf(b);
+    const value = from != null && month >= from ? closingOf(b, month) : null;
+    const nothingYet = b.fromZero && b.anchors.length === 0 && (value == null || (value === 0 && pensionLikeIds.has(a.id)));
+    if (value != null && !nothingYet) result.set(a.id, { value, isFallback: isEstimated(b) });
+    else if (isLive && a.last_known_balance != null) result.set(a.id, { value: a.last_known_balance, isFallback: true });
+  }
+  if (cards.length === 0) return result;
+
   const db = getDatabase();
   const { startDate, endDate } = getMonthDateRange(month);
-  const ids = accounts.map((a) => a.id);
+  const ids = cards.map((a) => a.id);
   const ph = ids.map(() => "?").join(",");
 
   const [openingRows, expenseRows, creditRows, tOutRows, tInRows, adjRows] = await Promise.all([
@@ -314,7 +327,7 @@ export async function batchBalanceSheetClosings(
     ),
     db.getAllAsync<{ account_id: string; net: number }>(
       `SELECT account_id,
-              COALESCE(SUM(CASE WHEN description LIKE '% -]' THEN -amount ELSE amount END), 0) AS net
+              COALESCE(SUM(CASE WHEN INSTR(COALESCE(description, ''), ' -]') > 0 THEN -amount ELSE amount END), 0) AS net
        FROM expenses
        WHERE account_id IN (${ph}) AND deleted_at IS NULL
          AND nature = 'ledger_adjustment' AND status = 'approved'
@@ -337,21 +350,12 @@ export async function batchBalanceSheetClosings(
   const adjMap = new Map<string, number>();
   for (const r of adjRows) adjMap.set(r.account_id, r.net);
 
-  const pensionUnseeded: ClosingAccount[] = [];
-
-  for (const a of accounts) {
+  for (const a of cards) {
     const opening = openingMap.get(a.id);
-    const isCC = a.account_type === "credit_card";
-
     if (opening == null) {
-      if (pensionLikeIds.has(a.id)) {
-        pensionUnseeded.push(a);
-      } else if (isLive && a.last_known_balance != null) {
-        result.set(a.id, { value: a.last_known_balance, isFallback: true });
-      }
+      if (isLive && a.last_known_balance != null) result.set(a.id, { value: a.last_known_balance, isFallback: true });
       continue;
     }
-
     const closing = computeClosing({
       opening,
       expenses: expMap.get(a.id) ?? 0,
@@ -359,19 +363,9 @@ export async function batchBalanceSheetClosings(
       transfersOut: tOutMap.get(a.id) ?? 0,
       transfersIn: tInMap.get(a.id) ?? 0,
       adjustmentNet: adjMap.get(a.id) ?? 0,
-      isCC,
+      isCC: true,
     });
     result.set(a.id, { value: closing, isFallback: false });
-  }
-
-  // Pension accounts are typically unseeded — handle individually (rare case)
-  for (const a of pensionUnseeded) {
-    const unseeded = await computeUnseededBalance(a.id, month);
-    if (unseeded.closing !== 0 || unseeded.credits !== 0 || unseeded.expenses !== 0) {
-      result.set(a.id, { value: unseeded.closing, isFallback: false });
-    } else if (isLive && a.last_known_balance != null) {
-      result.set(a.id, { value: a.last_known_balance, isFallback: true });
-    }
   }
 
   return result;
@@ -625,6 +619,12 @@ export async function hasDataInRange(
          WHERE fa.user_id = ? AND amb.month >= substr(?, 1, 7) AND amb.month <= substr(?, 1, 7)
        )
        OR EXISTS (
+         SELECT 1 FROM expenses e
+         INNER JOIN financial_accounts fa ON fa.id = e.account_id AND fa.account_type <> 'credit_card'
+         WHERE fa.user_id = ? AND e.deleted_at IS NULL AND e.status = 'approved'
+           AND e.nature IN ('realized', 'credit', 'ledger_adjustment') AND e.date >= ? AND e.date <= ?
+       )
+       OR EXISTS (
          SELECT 1 FROM demat_portfolio_snapshots s
          INNER JOIN financial_accounts fa ON fa.id = s.account_id
          WHERE fa.user_id = ? AND s.snapshot_date >= ? AND s.snapshot_date <= ?
@@ -640,6 +640,7 @@ export async function hasDataInRange(
          WHERE p.owner_user_id = ? AND e.date >= ? AND e.date <= ?
        )
      ) AS found;`,
+    userId, fyStart, fyEnd,
     userId, fyStart, fyEnd,
     userId, fyStart, fyEnd,
     userId, fyStart, fyEnd,

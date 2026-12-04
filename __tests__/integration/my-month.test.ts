@@ -359,7 +359,11 @@ describe("getMonthAccounts", () => {
     tx({ nature: "credit", amount: 1000, account_id: "bank" });
     tx({ amount: 300, account_id: "bank" });
     tx({ amount: 999, account_id: "bank", date: "2026-11-05" });
+    // No balance given and none from the bank: left out, not added up from ₹0.
+    expect(await getMonthAccounts(USER, MONTH)).toEqual([]);
+    mockDb.prepare("INSERT INTO account_month_balances (id, account_id, month, opening_balance, is_manual_override) VALUES ('ob', 'bank', ?, 0, 1)").run(MONTH);
     const rows = await getMonthAccounts(USER, MONTH);
+    mockDb.exec("DELETE FROM account_month_balances WHERE id = 'ob';");
     expect(rows.map((r) => r.id)).toEqual(["bank"]);
     expect(rows[0].balance).toBe(700);
   });

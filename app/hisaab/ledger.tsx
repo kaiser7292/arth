@@ -24,6 +24,7 @@ import type { ListField, ListSort } from "@/utils/list-tools";
 import { transactionTitle } from "@/utils/transaction-title";
 
 import { useAlert } from "@/hooks/use-alert";
+import { useAskIfInBalance } from "@/hooks/use-ask-if-in-balance";
 
 import {
   getEntries,
@@ -65,6 +66,7 @@ const hisaabAmount = (e: HisaabEntry) => (e.type === "debit" ? e.amount : -e.amo
 
 export default function LedgerScreen() {
   const alert = useAlert();
+  const askIfInBalance = useAskIfInBalance();
   const [linkedTypes, setLinkedTypes] = useState<Map<string, string>>(new Map());
   const { personId, personName, fromDate: fromDateParam, toDate: toDateParam } = useLocalSearchParams<{
     personId: string;
@@ -250,18 +252,24 @@ export default function LedgerScreen() {
       return;
     }
 
+    let linkedId: string | null = null;
     if (settleDirection === "paid") {
       // Paying someone back is spending (owner, Nov 2026): an expense, on the account it came from.
-      await recordPaidBack(personId!, amount, settleDate, settleDescription.trim() || undefined, settleAccountId ?? undefined);
+      linkedId = (await recordPaidBack(personId!, amount, settleDate, settleDescription.trim() || undefined, settleAccountId ?? undefined)).expenseId;
     } else {
-      await recordSettlement(
+      const entryId = await recordSettlement(
         personId!,
         amount,
         settleDate,
         settleDescription.trim() || undefined,
         settleAccountId ?? undefined,
       );
+      if (settleAccountId) {
+        const row = await getDatabase().getFirstAsync<{ linked_expense_id: string | null }>("SELECT linked_expense_id FROM hisaab_entries WHERE id = ?;", entryId);
+        linkedId = row?.linked_expense_id ?? null;
+      }
     }
+    if (linkedId) void askIfInBalance(settleDate, [{ id: linkedId, kind: "expenses", accounts: [settleAccountId] }]);
 
     setSettleAmount("");
     setSettleDescription("");

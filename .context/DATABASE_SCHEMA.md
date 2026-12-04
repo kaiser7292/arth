@@ -115,6 +115,8 @@
 | 096 | scan_history_ai | `sms_scan_runs.source` (sms/ai) + `label`; AI fields on `sms_scan_details` (`message_ref`, `ai_result`, `ai_ms`, `added_expense_id`, `added_note`): AI lab runs saved to Scan history |
 | 097 | ai_reading | `expenses.parse_source` ("ai" when on-device AI read the message) + `ai_fields` (JSON list of what it filled); `pending_sms.ai_status` (queued / added / not_txn / ignored / rejected / duplicate / error) + partial index: the on-device AI queue |
 
+| 102 | balance_checkpoints | `balance_checkpoints` (balances the user confirmed, with the moment they were true: `as_of_date`, `as_of_time` NULL = start of day, `source` confirmed / opening / carried / kept) + `in_confirmed_balance` on `expenses` and `account_transfers` (added later that day, but already in the confirmed figure) |
+
 ## Backup & Restore
 
 - All tables listed in `BACKUP_TABLES` array in `services/backup.ts` are exported

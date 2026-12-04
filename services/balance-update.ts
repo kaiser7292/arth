@@ -1,17 +1,20 @@
 import { getDatabase } from "@/database";
-import { adjustAccountAvailable, computeUnseededBalance, getComputedBalances } from "@/services/account-balance";
-import { getCurrentMonth } from "@/services/budget";
+import { adjustAccountAvailable, getComputedBalances, getEstimatedAccountIds } from "@/services/account-balance";
+import { balanceAtCutoff, getBalanceBook } from "@/services/balance-book";
+import { confirmBalance, getCarriedBalances } from "@/services/balance-checkpoints";
 import { getActiveAccounts } from "@/services/financial-account";
 import { settingsStorage } from "@/services/storage";
 import { todayIso } from "@/utils/date";
 
 /**
  * Update balances: the user types what's really in each bank account and wallet, and what's owed
- * on each card; where that differs from Arth's figure, recordBalanceDifference makes up the gap
- * with a ledger ADJUSTMENT entry ("[Balance Adjustment ±]"), so the balance comes out exactly
- * right. Those entries count in money in and out (my-month: balanceAdjustments) but never in a
- * budget. When the user wants a money-out difference counted in the budget, it's recorded as a
- * plain uncategorised spend instead.
+ * on each card.
+ *  - Bank or wallet: the figure is kept as true from that moment (services/balance-checkpoints.ts).
+ *    What Arth's transactions don't explain is worked out from it and counts in money in and out,
+ *    never in a budget.
+ *  - Card: a ledger ADJUSTMENT entry ("[Balance Adjustment ±]") makes up the gap, counted the same.
+ * When the user wants a money-out difference counted in the budget, it's also recorded as a plain
+ * uncategorised spend, which then explains it.
  *
  * Cards sharing one limit (same bank) are one line: what's owed across them.
  *
@@ -25,13 +28,19 @@ export interface BalanceLine {
   accountIds: string[];
   name: string;
   kind: "balance" | "card_due";
-  /** Arth's figure now: balance, or what's owed. */
+  /** Arth's figure now: balance, or what's owed. 0 when not known. */
   current: number;
+  /** False for a bank or wallet Arth has no balance for: nothing given, none in its messages. */
+  known: boolean;
+  /** Taken from the bank's latest message, as the user hasn't given one. */
+  estimated: boolean;
+  /** The figure was kept from before checkpoints, and a fresh count gives another one. */
+  carried: { checkpointId: string; recalculated: number } | null;
   /** Cards: the limit, when set. */
   limit: number | null;
   /**
-   * The latest figure the bank's own SMS gave, when there is one: the balance, or (cards) what's
-   * owed, worked out as limit − available. Update balances starts the box at this.
+   * The latest figure the bank's own SMS gave, when there is one: the balance, with what has moved
+   * since added, or (cards) what's owed, worked out as limit − available. Update balances starts the box at this.
    */
   sms: { value: number; date: string | null } | null;
 }
@@ -41,20 +50,52 @@ const DISMISSED_KEY = "balance_nudge_dismissed_for";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+async function balanceOn(accountId: string, day: string): Promise<number | null> {
+  const book = await getBalanceBook(day);
+  const account = book.accounts.get(accountId);
+  return account ? balanceAtCutoff(book, account) : null;
+}
+
 export async function getBalanceLines(userId: string): Promise<BalanceLine[]> {
-  const accounts = (await getActiveAccounts(userId)).filter((a) =>
-    ["savings", "bank", "wallet", "credit_card"].includes(a.account_type as string),
+  const carried = new Map((await getCarriedBalances()).map((c) => [c.accountId, c]));
+  const accounts = (await getActiveAccounts(userId)).filter(
+    // A pension or deposit only while its old figure waits to be checked.
+    (a) => ["savings", "bank", "wallet", "credit_card"].includes(a.account_type as string) || carried.has(a.id),
   );
   if (accounts.length === 0) return [];
   const computed = await getComputedBalances(accounts.map((a) => a.id));
-  const month = getCurrentMonth();
+  const estimated = await getEstimatedAccountIds();
+  const book = await getBalanceBook();
   const name = (a: (typeof accounts)[number]) => `${a.account_label || a.bank_name}${a.account_identifier ? ` ··${a.account_identifier}` : ""}`;
 
   const lines: BalanceLine[] = [];
   for (const a of accounts.filter((x) => x.account_type !== "credit_card")) {
-    const current = computed[a.id] ?? (await computeUnseededBalance(a.id, month)).closing;
-    const sms = a.last_known_balance != null ? { value: round2(a.last_known_balance), date: a.last_balance_date } : null;
-    lines.push({ accountId: a.id, accountIds: [a.id], name: name(a), kind: "balance", current: round2(current), limit: null, sms });
+    const current = computed[a.id];
+    const old = carried.get(a.id);
+    const booked = book.accounts.get(a.id);
+    // A message from before (or on) the day the user last gave a balance has nothing to add to it.
+    const given = [...(booked?.anchors ?? [])].reverse().find((x) => x.source !== "carried" && x.source !== "kept");
+    const smsDay = (a.last_balance_date ?? "").slice(0, 10);
+    const newer = !given || smsDay > given.date || (given.time == null && smsDay === given.date);
+    let sms: BalanceLine["sms"] = null;
+    if (a.last_known_balance != null && newer) {
+      // True on the message's day: bring it up to now with what has moved since, as saving it says "now".
+      const then = smsDay ? await balanceOn(a.id, smsDay) : null;
+      const since = then != null && current != null ? current - then : 0;
+      sms = { value: round2(a.last_known_balance + since), date: a.last_balance_date };
+    }
+    lines.push({
+      accountId: a.id,
+      accountIds: [a.id],
+      name: name(a),
+      kind: "balance",
+      current: round2(current ?? 0),
+      known: current != null,
+      estimated: estimated.has(a.id),
+      carried: old ? { checkpointId: old.checkpointId, recalculated: old.recalculated } : null,
+      limit: null,
+      sms,
+    });
   }
   // Cards: one line per bank, as cards from one bank share a limit.
   const byBank = new Map<string, typeof accounts>();
@@ -81,6 +122,9 @@ export async function getBalanceLines(userId: string): Promise<BalanceLine[]> {
       name: cards.length === 1 ? `${name(cards[0])} card` : `${cards[0].bank_name} cards (${cards.map((c) => `··${c.account_identifier}`).join(", ")})`,
       kind: "card_due",
       current: round2(owed),
+      known: true,
+      estimated: false,
+      carried: null,
       limit,
       sms,
     });
@@ -92,23 +136,26 @@ export async function getBalanceLines(userId: string): Promise<BalanceLine[]> {
 export const BALANCE_DIFFERENCE_MERCHANT = "Balance adjustment";
 
 /**
- * Brings an account to `value` (a balance, or for cards what's owed), dated today:
- *   - normally a ledger ADJUSTMENT entry for the gap: counted in money in and out, never in a budget;
- *   - a money-out gap with countInBudget: a plain uncategorised spend, so the budget counts it too.
- * Money out = less in a bank account or wallet, more owed on a card. Nothing under ₹1.
+ * Brings an account to `value` (a balance, or for cards what's owed):
+ *   - a bank or wallet: confirmed as true now;
+ *   - a card: a ledger ADJUSTMENT entry for the gap, dated today. Nothing under ₹1.
+ * A money-out gap with countInBudget is a plain uncategorised spend, so the budget counts it too.
+ * Money out = less in a bank account or wallet, more owed on a card.
  * Returns whether anything was recorded.
  */
 export async function recordBalanceDifference(
   userId: string,
-  target: Pick<BalanceLine, "accountId" | "kind" | "current" | "limit">,
+  target: Pick<BalanceLine, "accountId" | "kind" | "current" | "limit"> & { known?: boolean },
   value: number,
   note?: string,
   options: { countInBudget?: boolean } = {},
 ): Promise<boolean> {
   const delta = value - target.current;
-  if (!Number.isFinite(delta) || Math.abs(delta) < 1) return false;
+  if (!Number.isFinite(delta)) return false;
   const isMoneyOut = target.kind === "balance" ? delta < 0 : delta > 0;
-  if (isMoneyOut && options.countInBudget) {
+  const spend = !!options.countInBudget && isMoneyOut && target.known !== false && Math.abs(delta) >= 1;
+  if (target.kind === "card_due" && Math.abs(delta) < 1) return false;
+  if (spend) {
     const { createExpense } = await import("@/services/expense-crud");
     await createExpense({
       user_id: userId,
@@ -119,22 +166,30 @@ export async function recordBalanceDifference(
       merchant_name: BALANCE_DIFFERENCE_MERCHANT,
       description: note?.trim() || "Spending Arth missed, matched to the bank",
     });
+    if (target.kind === "card_due") return true;
+  }
+  if (target.kind === "balance") {
+    await confirmBalance({ accountId: target.accountId, userId, balance: value, note });
     return true;
   }
   // Cards: adjustAccountAvailable takes what's left to spend; owed = limit − available.
-  const actualAvailable = target.kind === "card_due" ? (target.limit ?? 0) - value : value;
-  await adjustAccountAvailable({ accountId: target.accountId, userId, actualAvailable, description: note?.trim() || "Updated balance" });
+  await adjustAccountAvailable({ accountId: target.accountId, userId, actualAvailable: (target.limit ?? 0) - value, description: note?.trim() || "Updated balance" });
   return true;
 }
 
-/** One entry per line whose new figure differs from Arth's by ₹1 or more. Returns how many changed. */
+/**
+ * Saves the lines whose figure differs from Arth's by ₹1 or more, and the ones the user said are
+ * right as they are (`confirmed`). Returns how many were recorded.
+ */
 export async function saveBalanceUpdates(
   userId: string,
-  updates: { line: BalanceLine; value: number; note?: string; countInBudget?: boolean }[],
+  updates: { line: BalanceLine; value: number; note?: string; countInBudget?: boolean; confirmed?: boolean }[],
 ): Promise<number> {
   let changed = 0;
-  for (const { line, value, note, countInBudget } of updates) {
-    if (!Number.isFinite(value) || Math.abs(value - line.current) < 1) continue;
+  for (const { line, value, note, countInBudget, confirmed } of updates) {
+    if (!Number.isFinite(value)) continue;
+    const same = line.known && Math.abs(value - line.current) < 1;
+    if (same && !(confirmed && line.kind === "balance")) continue;
     if (await recordBalanceDifference(userId, line, value, note, { countInBudget })) changed++;
   }
   return changed;
@@ -157,7 +212,7 @@ export async function matchBalanceFromSms(userId: string, accountId: string, bal
   return adjustAccountAvailable({ accountId, userId, actualAvailable: balance, description: note });
 }
 
-/** The latest day any money moved: an approved transaction, adjustment or transfer. */
+/** The latest day any money moved (an approved transaction, adjustment or transfer) or a balance was confirmed. */
 export async function getLastMovementDate(userId: string): Promise<string | null> {
   const row = await getDatabase().getFirstAsync<{ d: string | null }>(
     `SELECT MAX(d) AS d FROM (
@@ -165,7 +220,10 @@ export async function getLastMovementDate(userId: string): Promise<string | null
         WHERE user_id = ? AND deleted_at IS NULL AND status = 'approved' AND nature IN ('realized', 'credit', 'ledger_adjustment')
        UNION ALL
        SELECT MAX(date) AS d FROM account_transfers WHERE user_id = ? AND deleted_at IS NULL
+       UNION ALL
+       SELECT MAX(as_of_date) AS d FROM balance_checkpoints WHERE user_id = ? AND deleted_at IS NULL AND source = 'confirmed'
      );`,
+    userId,
     userId,
     userId,
   );

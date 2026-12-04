@@ -35,15 +35,17 @@ function seed(sql = "") {
       account_label TEXT, bank_name TEXT, account_identifier TEXT
     );
     CREATE TABLE account_month_balances (
-      account_id TEXT, month TEXT, opening_balance REAL, is_manual_override INTEGER DEFAULT 0
+      account_id TEXT, month TEXT, opening_balance REAL, is_manual_override INTEGER DEFAULT 0, id TEXT, updated_at TEXT
     );
+    CREATE TABLE pending_sms (id TEXT, expense_id TEXT, sms_date INTEGER);
+    CREATE TABLE balance_checkpoints (id TEXT, user_id TEXT, account_id TEXT, as_of_date TEXT, as_of_time TEXT, balance REAL, source TEXT, note TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT);
     CREATE TABLE expenses (
       id TEXT PRIMARY KEY, account_id TEXT, amount REAL, split_original_amount REAL,
       nature TEXT, status TEXT DEFAULT 'approved', deleted_at TEXT, reclassified_as_transfer INTEGER,
-      date TEXT, description TEXT
+      date TEXT, description TEXT, transaction_time TEXT, created_at TEXT, in_confirmed_balance INTEGER
     );
     CREATE TABLE account_transfers (
-      id TEXT PRIMARY KEY, from_account_id TEXT, to_account_id TEXT, amount REAL, date TEXT, deleted_at TEXT
+      id TEXT PRIMARY KEY, from_account_id TEXT, to_account_id TEXT, amount REAL, date TEXT, deleted_at TEXT, linked_expense_id TEXT, created_at TEXT, in_confirmed_balance INTEGER
     );
     CREATE TABLE investment_products (
       id TEXT PRIMARY KEY, financial_account_id TEXT, instrument TEXT, valuation TEXT,
@@ -67,7 +69,7 @@ describe("computeNetWorthHistory", () => {
   it("carries the balance forward through months with no opening-balance row", async () => {
     seed(`
       INSERT INTO financial_accounts (id, user_id, account_type) VALUES ('s1', 'u1', 'savings');
-      INSERT INTO account_month_balances (account_id, month, opening_balance) VALUES ('s1', '2026-01', 100000);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-01', 100000, 1);
       INSERT INTO expenses (id, account_id, amount, nature, date) VALUES ('e1', 's1', 10000, 'realized', '2026-02-10');
       INSERT INTO expenses (id, account_id, amount, nature, date) VALUES ('c1', 's1', 50000, 'credit', '2026-04-01');
     `);
@@ -79,48 +81,48 @@ describe("computeNetWorthHistory", () => {
     expect(at("2026-04").netWorth).toBe(140000);
   });
 
-  it("takes every saved opening as the ledger shows it, override or not", async () => {
+  it("counts on from an opening the user gave, not from ones Arth saved itself", async () => {
     seed(`
       INSERT INTO financial_accounts (id, user_id, account_type) VALUES ('s1', 'u1', 'savings');
-      INSERT INTO account_month_balances VALUES ('s1', '2026-01', 1000, 0);
-      INSERT INTO account_month_balances VALUES ('s1', '2026-02', 5555, 0);
-      INSERT INTO account_month_balances VALUES ('s1', '2026-03', 7000, 1);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-01', 1000, 1);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-02', 5555, 0);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-03', 7000, 1);
     `);
     const { at } = await byMonth("2026-03-20");
     expect(at("2026-01").netWorth).toBe(1000);
-    expect(at("2026-02").netWorth).toBe(5555);
+    expect(at("2026-02").netWorth).toBe(1000); // not the stale 5555
     expect(at("2026-03").netWorth).toBe(7000);
   });
 
   it("shows today's figures exactly as the Balance Sheet table's Today column", async () => {
-    // Owner's case (Nov 2026): a saved October opening that doesn't follow on from September
+    // Owner's case (Nov 2026): an October opening they gave that doesn't follow on from September
     // (an older transaction changed later), plus an FD with no opening row that the table values
     // at its SMS / principal balance. The card used to re-derive October and land lower.
     seed(`
       INSERT INTO financial_accounts (id, user_id, account_type) VALUES ('s1', 'u1', 'savings');
       INSERT INTO financial_accounts (id, user_id, account_type, last_known_balance) VALUES ('fd1', 'u1', 'investment', 100000);
       INSERT INTO investment_products (id, financial_account_id, instrument, valuation) VALUES ('p1', 'fd1', 'fd', 'contract');
-      INSERT INTO account_month_balances VALUES ('s1', '2026-09', 50000, 0);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-09', 50000, 1);
       INSERT INTO expenses (id, account_id, amount, nature, date) VALUES ('e1', 's1', 20537, 'realized', '2026-09-10');
-      INSERT INTO account_month_balances VALUES ('s1', '2026-10', 50000, 0);
-      INSERT INTO account_month_balances VALUES ('s1', '2026-11', 50000, 0);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-10', 50000, 1);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-11', 50000, 0);
       INSERT INTO expenses (id, account_id, amount, nature, date) VALUES ('e2', 's1', 1000, 'realized', '2026-11-05');
-      INSERT INTO account_transfers VALUES ('t1', 's1', 'fd1', 100000, '2026-08-01', NULL);
+      INSERT INTO account_transfers (id, from_account_id, to_account_id, amount, date, deleted_at) VALUES ('t1', 's1', 'fd1', 100000, '2026-08-01', NULL);
     `);
     const { getBalanceSheetColumn } = await import("../../services/balance-sheet");
     const table = await getBalanceSheetColumn("u1", "2026-11-22", "Today", true, null);
     const { at } = await byMonth("2026-11-22");
     expect(at("2026-11").netWorth).toBe(table.netWorth);
     expect(at("2026-11").liquidCash).toBe(149000); // 50000 − 1000 + FD 100000
-    expect(at("2026-10").liquidCash).toBe(150000); // the saved October opening, not 50000 − 20537
+    expect(at("2026-10").liquidCash).toBe(150000); // up to the October opening, not 50000 − 20537
   });
 
   it("counts a closed account in the months it was open, not after", async () => {
     seed(`
       INSERT INTO financial_accounts (id, user_id, account_type, closed_at) VALUES ('s1', 'u1', 'savings', '2026-03-05');
       INSERT INTO financial_accounts (id, user_id, account_type) VALUES ('s2', 'u1', 'savings');
-      INSERT INTO account_month_balances VALUES ('s1', '2026-01', 20000, 0);
-      INSERT INTO account_month_balances VALUES ('s2', '2026-01', 30000, 0);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-01', 20000, 1);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s2', '2026-01', 30000, 1);
     `);
     const { at } = await byMonth("2026-04-10");
     expect(at("2026-01").netWorth).toBe(50000);
@@ -146,9 +148,9 @@ describe("computeNetWorthHistory", () => {
     seed(`
       INSERT INTO financial_accounts (id, user_id, account_type) VALUES ('s1', 'u1', 'savings');
       INSERT INTO financial_accounts (id, user_id, account_type) VALUES ('d1', 'u1', 'demat');
-      INSERT INTO account_month_balances VALUES ('s1', '2026-01', 100000, 0);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-01', 100000, 1);
       INSERT INTO demat_portfolio_snapshots VALUES ('d1', '2026-01-31', 50000);
-      INSERT INTO account_transfers VALUES ('t1', 's1', 'd1', 20000, '2026-02-05', NULL);
+      INSERT INTO account_transfers (id, from_account_id, to_account_id, amount, date, deleted_at) VALUES ('t1', 's1', 'd1', 20000, '2026-02-05', NULL);
       INSERT INTO demat_portfolio_snapshots VALUES ('d1', '2026-02-28', 75000);
     `);
     const { points, at } = await byMonth("2026-05-10");
@@ -168,8 +170,8 @@ describe("computeNetWorthHistory", () => {
     seed(`
       INSERT INTO financial_accounts (id, user_id, account_type) VALUES ('s1', 'u1', 'savings');
       INSERT INTO financial_accounts (id, user_id, account_type) VALUES ('cc1', 'u1', 'credit_card');
-      INSERT INTO account_month_balances VALUES ('s1', '2026-01', 100000, 0);
-      INSERT INTO account_month_balances VALUES ('cc1', '2026-01', 0, 1);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('s1', '2026-01', 100000, 1);
+      INSERT INTO account_month_balances (account_id, month, opening_balance, is_manual_override) VALUES ('cc1', '2026-01', 0, 1);
       INSERT INTO expenses (id, account_id, amount, nature, date) VALUES ('e1', 'cc1', 12000, 'realized', '2026-01-10');
       INSERT INTO hisaab_persons VALUES ('p1', 'u1', 1, 0, '2026-01-01', 0);
       INSERT INTO hisaab_entries VALUES ('h1', 'p1', 'debit', 3000, '2026-01-12', NULL);

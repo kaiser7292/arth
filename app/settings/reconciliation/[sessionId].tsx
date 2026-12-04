@@ -19,6 +19,7 @@ import {
   computeClosing,
 } from "@/services/account-balance";
 import { getTransfersOutTotal, getTransfersInTotal } from "@/services/account-transfer";
+import { balanceAtCutoff, getBalanceBook } from "@/services/balance-book";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import {
   getSession,
@@ -103,9 +104,14 @@ export default function ReconciliationSessionScreen() {
             [sess.account_id],
           );
           const isCC = acct?.account_type === "credit_card";
-          const seeded = await isAccountSeeded(sess.account_id);
+          const book = await getBalanceBook(endDate);
+          const booked = book.accounts.get(sess.account_id);
+          const seeded = !booked && (await isAccountSeeded(sess.account_id));
 
-          if (seeded) {
+          if (booked) {
+            // Everything but credit cards: the figure the ledger has for that day.
+            setArthBalance(balanceAtCutoff(book, booked));
+          } else if (seeded) {
             const record = await getOrCreateMonthBalance(sess.account_id, month);
             if (record) {
               const [expenses, credits, tOut, tIn, adjNet] = await Promise.all([

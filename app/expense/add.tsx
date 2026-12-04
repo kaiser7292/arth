@@ -29,6 +29,7 @@ import {
     type TransactionType,
 } from "@/components/expense/TransactionFormParts";
 import { createTransfer } from "@/services/account-transfer";
+import { useAskIfInBalance, type JustSaved } from "@/hooks/use-ask-if-in-balance";
 import { DematTransferTargetSheet } from "@/components/expense/DematTransferTargetSheet";
 import { handleDematTransferSideEffects, handleDematWithdrawalSideEffects, type DematTarget } from "@/services/demat-transfer";
 import { isDematLikeAccountById } from "@/services/investment-accounts";
@@ -490,7 +491,13 @@ export default function AddExpenseScreen() {
   // detail screen, so router.back() would return to that stale source. Land
   // the user on the expenses list instead so they see the new row they just
   // created. Refunds additionally pre-filter the list to Refunded expenses.
+  /** What was just saved, to check against a balance confirmed the same day. */
+  const savedRows = useRef<JustSaved[]>([]);
+  const askIfInBalance = useAskIfInBalance();
+
   const navigateAfterSave = useCallback((createdId?: string) => {
+    void askIfInBalance(date, savedRows.current);
+    savedRows.current = [];
     if (params.afterSave === "detail" && createdId) {
       router.replace({ pathname: "/expense/[id]", params: { id: createdId } });
       return;
@@ -510,7 +517,7 @@ export default function AddExpenseScreen() {
       return;
     }
     router.back();
-  }, [router, copyFromExpenseId, isRefund, isCreditDuplicate, params.afterSave]);
+  }, [router, copyFromExpenseId, isRefund, isCreditDuplicate, params.afterSave, askIfInBalance, date]);
 
   const olderDateOk = useRef(false);
   const handleSave = useCallback(async () => {
@@ -588,6 +595,7 @@ export default function AddExpenseScreen() {
           date,
           source: "manual",
         });
+        savedRows.current = [{ id: transferId, kind: "transfers", accounts: [accountId, toAccountId] }];
         rememberAccount("transfer_from", accountId);
         rememberAccount("transfer_to", toAccountId);
         if (isBeforeStartDate(date)) await applyStartDate(DEFAULT_USER_ID);
@@ -675,6 +683,7 @@ export default function AddExpenseScreen() {
           })),
         ];
         const { expenseIds } = await createSplitTender({ shared, legs });
+        savedRows.current = expenseIds.map((id, i) => ({ id, kind: "expenses" as const, accounts: [legs[i]?.account_id] }));
         // Apply tags to every leg so list filters behave consistently.
         await Promise.all(
           expenseIds.map((id) => addTagsToExpense(id, selectedTagIds)),
@@ -725,6 +734,7 @@ export default function AddExpenseScreen() {
         createdId = await createExpense(expenseInput);
       }
 
+      savedRows.current = [{ id: createdId, kind: "expenses", accounts: [accountId] }];
       // Apply selected tags (batched)
       await addTagsToExpense(createdId, selectedTagIds);
 

@@ -13,19 +13,15 @@
  * handful of batched queries and each account's balance is chained month by
  * month in JS with the same closing formula (computeClosing).
  *
- * Per account, the chain is anchored by:
- *  A. its opening-balance rows — each saved opening is taken as-is, as the
- *     ledger shows it; a missing row carries the closing forward;
- *  B. (pension / FD, no rows) opening 0 at the first activity, as
- *     computeUnseededBalance does;
- *  C. (no rows, has an SMS balance) last_known_balance in the month of
- *     last_balance_date, chained backwards and forwards through the flows.
- * An account with none of these is left out, as the Balance Sheet does.
+ * Banks, wallets, pensions and deposits come from the balance book (services/balance-book.ts), the
+ * same figures every other screen shows. Credit cards are still chained here (chainAccount) from
+ * their saved month openings.
  */
 
 import { START_DATE_HIDDEN } from "@/utils/start-date-marker";
 import { getDatabase } from "@/database";
 import { computeClosing } from "@/services/account-balance";
+import { closingOf, firstMonthOf, getBalanceBook, isEstimated, type BookAccount } from "@/services/balance-book";
 import { batchBalanceSheetClosings } from "@/services/balance-sheet";
 import { V15_FLAGS } from "@/services/feature-flags";
 import { getLoanOutstandingsByFAForDates } from "@/services/loan-accounts";
@@ -186,7 +182,7 @@ async function loadFlows(ids: string[], lastMonth: string): Promise<FlowMap> {
     ),
     db.getAllAsync<{ account_id: string; m: string; total: number }>(
       `SELECT account_id, substr(date, 1, 7) AS m,
-              COALESCE(SUM(CASE WHEN description LIKE '% -]' THEN -amount ELSE amount END), 0) AS total
+              COALESCE(SUM(CASE WHEN INSTR(COALESCE(description, ''), ' -]') > 0 THEN -amount ELSE amount END), 0) AS total
        FROM expenses
        WHERE account_id IN (${ph}) AND deleted_at IS NULL
          AND nature = 'ledger_adjustment' AND status = 'approved'
@@ -303,6 +299,24 @@ export function chainAccount(params: {
   return { closing, estimated };
 }
 
+/** The same, for an account the balance book answers for. Months run oldest first. */
+function chainFromBook(a: BookAccount, createdMonth: string | null, lastMonth: string): ChainResult {
+  const closing = new Map<string, number>();
+  const estimated = new Set<string>();
+  const known = firstMonthOf(a);
+  if (known == null) return { closing, estimated };
+  // Counting back from the bank's message, the account was there from when Arth met it.
+  const start = isEstimated(a) && createdMonth != null && createdMonth < known ? createdMonth : known;
+  const firstActivity = a.cells.map((c) => c.month).sort()[0] ?? null;
+  for (let m = start; m <= lastMonth; m = nextMonth(m)) {
+    const v = closingOf(a, m);
+    if (v == null) continue;
+    closing.set(m, v);
+    if (isEstimated(a) && (!firstActivity || m < firstActivity) && m < (a.sms?.date.slice(0, 7) ?? "")) estimated.add(m);
+  }
+  return { closing, estimated };
+}
+
 /** Latest value on or before `date` from an ascending list of [date, value]. */
 function valueAsOf(list: [string, number][] | undefined, date: string): [string, number] | null {
   if (!list) return null;
@@ -351,7 +365,8 @@ export async function computeNetWorthHistory(
   };
 
   // ── Loads ──
-  const chainIds = chainAccounts.map((a) => a.id);
+  const book = await getBalanceBook();
+  const chainIds = chainAccounts.filter((a) => a.account_type === "credit_card").map((a) => a.id);
   const marketIds = marketAccounts.map((a) => a.id);
   const chainPh = chainIds.map(() => "?").join(",");
   const marketPh = marketIds.map(() => "?").join(",");
@@ -420,6 +435,14 @@ export async function computeNetWorthHistory(
   const startCandidates: string[] = [];
   const chains = new Map<string, ChainResult>();
   for (const a of chainAccounts) {
+    const booked = book.accounts.get(a.id);
+    if (booked) {
+      const chain = chainFromBook(booked, a.created_at ? a.created_at.slice(0, 7) : null, currentMonth);
+      chains.set(a.id, chain);
+      const start = chain.closing.keys().next().value;
+      if (start) startCandidates.push(start);
+      continue;
+    }
     const p = products.get(a.id);
     const anchors = anchorsByAccount.get(a.id) ?? new Map();
     const accFlows = flows.get(a.id);

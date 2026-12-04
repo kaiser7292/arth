@@ -10,8 +10,7 @@ import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { formatAmount } from "@/utils/format";
 
 import type { FinancialAccount } from "@/services/financial-account";
-import { getComputedBalanceComponents, computeUnseededBalance } from "@/services/account-balance";
-import { getCurrentMonth } from "@/services/budget";
+import { getComputedBalanceComponents } from "@/services/account-balance";
 import { useTheme } from "@/hooks/use-theme";
 import { LoadFailed } from "@/components/ui/ListToolbar";
 import { HomeTile } from "./HomeTile";
@@ -37,13 +36,16 @@ function WalletSummaryImpl({ accounts, tileIndex }: WalletSummaryProps) {
   const theme = useTheme();
   const [totals, setTotals] = useState<Totals>({ opening: 0, expenses: 0, credits: 0, transfersOut: 0, transfersIn: 0, closing: 0 });
 
+  // Accounts with no balance given and none in their messages: left out of the total, and said so.
+  const [unknown, setUnknown] = useState(0);
+
   const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
     if (accounts.length === 0) return;
     try {
       const ids = accounts.map((a) => a.id);
-      const month = getCurrentMonth();
       const components = await getComputedBalanceComponents(ids);
+      let known = 0;
       let opening = 0, expenses = 0, credits = 0, transfersOut = 0, transfersIn = 0, closing = 0;
       for (const id of ids) {
         const c = components[id];
@@ -54,15 +56,11 @@ function WalletSummaryImpl({ accounts, tileIndex }: WalletSummaryProps) {
           transfersOut += c.transfersOut;
           transfersIn += c.transfersIn;
           closing += c.closing;
-        } else {
-          const unseeded = await computeUnseededBalance(id, month);
-          opening += unseeded.opening;
-          expenses += unseeded.expenses;
-          credits += unseeded.credits;
-          closing += unseeded.closing;
+          known++;
         }
       }
       setTotals({ opening, expenses, credits, transfersOut, transfersIn, closing });
+      setUnknown(ids.length - known);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -87,7 +85,8 @@ function WalletSummaryImpl({ accounts, tileIndex }: WalletSummaryProps) {
         label={`Wallets · ${accounts.length}`}
         value={closing}
         tone={closing < 0 ? "danger" : "default"}
-        sub={spent > 0 ? `${formatAmount(spent)} used this month` : "Nothing used this month"}
+        sub={unknown > 0 ? `${unknown} not set` : spent > 0 ? `${formatAmount(spent)} used this month` : "Nothing used this month"}
+        subTone={unknown > 0 ? "warning" : "muted"}
         onPress={() => router.push("/reconciliation/wallets")}
       />
     );
@@ -172,6 +171,11 @@ function WalletSummaryImpl({ accounts, tileIndex }: WalletSummaryProps) {
               {formatAmount(closing)}
             </Text>
           </View>
+          {unknown > 0 && (
+            <Text className="text-xs text-muted-foreground mt-1">
+              {unknown === 1 ? "1 account's balance isn't set, so it isn't included." : `${unknown} accounts' balances aren't set, so they aren't included.`}
+            </Text>
+          )}
         </Card>
       </Pressable>
     </View>

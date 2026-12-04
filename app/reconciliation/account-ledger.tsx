@@ -18,7 +18,6 @@ import {
     adjustAccountAvailable,
     clearAccountLedger,
     computeUnseededBalance,
-    getEarliestMonth,
     getEarliestMonthForAccounts,
     getLedgerExpenses,
     getMonthBalanceSummary,
@@ -37,9 +36,13 @@ import {
     getTransfersOutTotal,
     reclassifyCreditAsTransfer,
 } from "@/services/account-transfer";
+import { getCheckpoints, getIdsAfterCheckpoint, getUnexplainedGaps, isBankType, type Anchor } from "@/services/balance-book";
+import { removeCheckpoint } from "@/services/balance-checkpoints";
 import { getCurrentMonth } from "@/services/budget";
+import type { BalanceBasis } from "@/services/home-preload";
 import { handleDematWithdrawalSideEffects } from "@/services/demat-transfer";
 import { isDematLikeAccountById } from "@/services/investment-accounts";
+import { balanceBasisNote } from "@/components/account/AccountCards";
 import { OpeningBalanceBanner } from "@/components/account/OpeningBalanceBanner";
 import { Statement } from "@/components/ui/LinkRow";
 import type { FinancialAccount } from "@/services/financial-account";
@@ -80,6 +83,8 @@ interface LedgerEntry {
   source: string;
   isRefund: boolean;
   isAdjustment?: boolean;
+  /** The part of a confirmed balance no transaction explains: worked out, not a row in the database. */
+  gap?: { confirmed: number };
   canDelete: boolean;
   reclassifiedAsTransfer?: boolean;
   linkedTransferId?: string | null;
@@ -150,6 +155,10 @@ export default function AccountLedgerScreen() {
   const [totalTransfersIn, setTotalTransfersIn] = useState(0);
   const [closing, setClosing] = useState(0);
   const [seeded, setSeeded] = useState(false);
+  // Banks and wallets: whether the balance comes from the user, the bank's message, or isn't known.
+  const [basis, setBasis] = useState<BalanceBasis>("given");
+  const [bankLedger, setBankLedger] = useState(false);
+  const [checkpoints, setCheckpoints] = useState<Anchor[]>([]);
   const [isCreditCard, setIsCreditCard] = useState(false);
   const [poolSiblings, setPoolSiblings] = useState<{ id: string; last4: string }[]>([]);
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
@@ -245,11 +254,14 @@ export default function AccountLedgerScreen() {
   );
   const balanceAfter = useMemo(() => {
     const m = new Map<string, number>();
+    if (basis === "none") return m;
     // The list arrives newest first; walk it oldest first, keeping the order within a day.
     const asc = entries
       .map((e, i) => ({ e, i }))
       .sort((a, b) => (a.e.date.slice(0, 10) === b.e.date.slice(0, 10) ? b.i - a.i : a.e.date < b.e.date ? -1 : 1));
-    let bal = opening;
+    // Counted up to the closing, so it holds even when a balance was set partway through the month.
+    const moved = entries.reduce((s, e) => s + ((e.type === "credit" || e.type === "transfer_in") !== isCreditCard ? e.amount : -e.amount), 0);
+    let bal = isCreditCard ? opening : closing - moved;
     for (const { e } of asc) {
       const up = e.type === "credit" || e.type === "transfer_in";
       // A card counts what you owe: spending raises it, money in lowers it.
@@ -257,7 +269,7 @@ export default function AccountLedgerScreen() {
       m.set(e.id, Math.round(bal * 100) / 100);
     }
     return m;
-  }, [entries, opening, isCreditCard]);
+  }, [entries, opening, closing, isCreditCard, basis]);
 
   const tools = useListTools<LedgerEntry>({
     screen: "account_ledger",
@@ -286,13 +298,19 @@ export default function AccountLedgerScreen() {
     }
   }, [accountId, poolSiblings, setFieldFilter]);
 
-const loadData = useCallback(async () => {
+  // A quick change of month starts a second load: the first must not finish over it.
+  const loadRun = useRef(0);
+  const loadData = useCallback(async () => {
       if (!accountId) return;
+      const run = ++loadRun.current;
+      const stale = () => run !== loadRun.current;
 
       // For shared-limit CCs, sibling cards may have older activity.
       // Expand the period selector's min-month to cover the whole bank group.
       const allAccountsForMin = await getActiveAccounts(DEFAULT_USER_ID);
-      const current = allAccountsForMin.find((a) => a.id === accountId);
+      // A closed account's ledger still opens, so look past the active ones.
+      const current = allAccountsForMin.find((a) => a.id === accountId) ?? (await getAllAccounts(DEFAULT_USER_ID)).find((a) => a.id === accountId);
+      if (stale()) return;
       setIsCreditCard(current?.account_type === "credit_card");
       const groupIds =
         current?.account_type === "credit_card"
@@ -304,13 +322,12 @@ const loadData = useCallback(async () => {
               )
               .map((a) => a.id)
           : [accountId];
-      const earliest =
-        groupIds.length > 1
-          ? await getEarliestMonthForAccounts(groupIds)
-          : await getEarliestMonth(accountId);
+      const earliest = await getEarliestMonthForAccounts(groupIds);
+      if (stale()) return;
       setMinMonth(earliest ?? undefined);
 
       const accountSeeded = await isAccountSeeded(accountId);
+      if (stale()) return;
       setSeeded(accountSeeded);
 
       // For shared-pool CCs, aggregate ledger summary AND transactions across
@@ -331,8 +348,18 @@ const loadData = useCallback(async () => {
       }
 
       let balanceData: { opening: number; expenses: number; credits: number; closing: number };
+      const bankLike = isBankType(current?.account_type);
+      const booked = bankLike ? await getMonthBalanceSummary(accountId, month) : null;
+      if (stale()) return;
+      setBankLedger(bankLike);
+      setBasis(!bankLike || (booked && !booked.estimated) ? "given" : booked ? "estimate" : "none");
 
-      if (accountSeeded) {
+      if (bankLike) {
+        // A bank or wallet with no balance given and none in its messages has no balance to show.
+        balanceData = booked
+          ? { opening: booked.opening_balance, expenses: booked.expenses, credits: booked.credits, closing: booked.closing_balance }
+          : { opening: 0, expenses: 0, credits: 0, closing: 0 };
+      } else if (accountSeeded) {
         // Perf (v14.8.0): parallel fan-out across pool siblings instead of a
         // serial for-await loop. Shared-pool CCs with 5 sibling cards drop
         // from 5 serial queries to 1 round-trip.
@@ -374,6 +401,7 @@ const loadData = useCallback(async () => {
         balanceData = await computeUnseededBalance(accountId, month);
       }
 
+      if (stale()) return;
       setOpening(balanceData.opening);
       setTotalExpenses(balanceData.expenses);
       setTotalCredits(balanceData.credits);
@@ -384,6 +412,7 @@ const loadData = useCallback(async () => {
         Promise.all(ledgerAccountIds.map((id) => getTransfersOutTotal(id, startDate, endDate))),
         Promise.all(ledgerAccountIds.map((id) => getTransfersInTotal(id, startDate, endDate))),
       ]);
+      if (stale()) return;
       setTotalTransfersOut(txOutTotals.reduce((s, v) => s + v, 0));
       setTotalTransfersIn(txInTotals.reduce((s, v) => s + v, 0));
 
@@ -408,6 +437,7 @@ const loadData = useCallback(async () => {
       });
       // Perf (v14.8.0): reuse allAccountsForMin fetched above; no second
       // round-trip for the same query.
+      if (stale()) return;
       setAllAccountsState(allAccountsForMin);
 
       // Build account name map for transfer display with inactive account fallback
@@ -446,6 +476,7 @@ const loadData = useCallback(async () => {
         return "(Account deleted)";
       };
       
+      if (stale()) return;
       setAccountMap(activeAcctMap);
 
       // Lookup of accountId → last-4, used to stamp individual ledger entries
@@ -575,8 +606,35 @@ const loadData = useCallback(async () => {
         });
       }
 
+      // Where a confirmed balance didn't match Arth: one line per difference, placed after what it included.
+      const placeInDay = new Map<string, number>();
+      if (bankLike) {
+        const gaps = (await getUnexplainedGaps(startDate, endDate, [accountId])).reverse();
+        for (const [i, g] of gaps.entries()) {
+          ledger.push({
+            id: g.checkpointId,
+            type: g.gap > 0 ? "credit" : "debit",
+            amount: Math.abs(g.gap),
+            splitPersonName: null,
+            description: g.note || "Unexplained difference",
+            date: g.date,
+            source: "manual",
+            isRefund: false,
+            isAdjustment: true,
+            gap: { confirmed: g.confirmed },
+            canDelete: false,
+            sourceAccountId: accountId,
+          });
+          placeInDay.set(g.checkpointId, 2 * i + 1);
+          for (const id of await getIdsAfterCheckpoint(g.checkpointId)) placeInDay.set(id, 2 * i + 2);
+        }
+      }
+      const given = await getCheckpoints(accountId, startDate, endDate);
+      if (stale()) return;
+      setCheckpoints(given);
+
       // Sort by date descending
-      ledger.sort((a, b) => b.date.localeCompare(a.date));
+      ledger.sort((a, b) => b.date.slice(0, 10).localeCompare(a.date.slice(0, 10)) || (placeInDay.get(b.id) ?? 0) - (placeInDay.get(a.id) ?? 0));
       setEntries(ledger);
   }, [accountId, month, startDate, endDate]);
 
@@ -736,15 +794,28 @@ const loadData = useCallback(async () => {
     setAdjustActual("");
     setAdjustDescription("");
     if (delta === 0) {
-      alert("No change", isCreditCard ? "Arth already has this card at that figure." : "Arth already has this balance.");
+      alert(
+        bankLedger ? "Balance confirmed" : "No change",
+        !bankLedger ? (isCreditCard ? "Arth already has this card at that figure." : "Arth already has this balance.") : `Arth counts on from ${formatExactAmount(actual)}. Older transactions added later won't change it.`,
+      );
     }
-  }, [accountId, adjustActual, adjustDescription, alert, isCreditCard, adjustAs, allAccountsState]);
+  }, [accountId, adjustActual, adjustDescription, alert, isCreditCard, bankLedger, adjustAs, allAccountsState]);
+
+  const handleRemoveCheckpoint = useCallback(
+    (id: string, confirmed: number) => {
+      alert("Remove this balance?", `Arth forgets that the balance was ${formatExactAmount(confirmed)} and goes back to counting from the one before it. No transaction changes.`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Remove", style: "destructive", onPress: () => removeCheckpoint(id) },
+      ]);
+    },
+    [alert],
+  );
 
   const handleClearLedger = useCallback(() => {
     if (!accountId) return;
     alert(
       "Clear all ledger data",
-      "This will delete all opening balance records and manual credits for this account. Expenses are not affected. Continue?",
+      "This will delete every balance you gave and all manual credits for this account. Expenses are not affected. Continue?",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -800,18 +871,26 @@ const loadData = useCallback(async () => {
         >
           {/* Balance summary card */}
           <Card className="mx-4 mt-3 mb-2">
-            {!seeded && <OpeningBalanceBanner accountId={accountId} message="No opening balance set - computed from ₹0" />}
+            {basis !== "given" ? (
+              <OpeningBalanceBanner accountId={accountId} message={balanceBasisNote(basis, thisAccount?.last_balance_date)} />
+            ) : (
+              !seeded && <OpeningBalanceBanner accountId={accountId} message="No opening balance set - computed from ₹0" />
+            )}
 
             {/* The closing balance leads; under it, the month as a statement that adds up:
                 opening + in − out − transfers (± adjustments) = closing. Arithmetic unchanged. */}
             <View className="mb-2">
               <Text className="text-meta text-muted-foreground">{isCreditCard ? "Utilized" : "Closing balance"}</Text>
-              <Money
-                exact
-                value={closing}
-                className="text-hero font-bold mt-0.5"
-                style={{ color: closing < 0 && !isCreditCard ? theme.danger : theme.foreground }}
-              />
+              {basis === "none" ? (
+                <Text className="text-title font-bold text-foreground mt-0.5">Balance not set</Text>
+              ) : (
+                <Money
+                  exact
+                  value={closing}
+                  className="text-hero font-bold mt-0.5"
+                  style={{ color: closing < 0 && !isCreditCard ? theme.danger : theme.foreground }}
+                />
+              )}
             </View>
             {(() => {
               const sign = isCreditCard ? 1 : -1;
@@ -833,14 +912,21 @@ const loadData = useCallback(async () => {
                 { label: `${isCreditCard ? "Started the cycle at" : "Opening balance"} · ${dayLabel(startDate)}`, amount: formatExactAmount(opening) },
               ];
               // Savings and wallets: everything in, everything out, transfers on the side they went.
-              const typeNow = thisAccount?.account_type;
-              if (typeNow === "savings" || typeNow === "wallet") {
+              if (bankLedger) {
                 const ins = entries.filter((e) => ledgerAmount(e) > 0);
                 const outs = entries.filter((e) => ledgerAmount(e) < 0);
                 let inflow = Math.round(ins.reduce((s, e) => s + e.amount, 0) * 100) / 100;
                 let outflow = Math.round(outs.reduce((s, e) => s + e.amount, 0) * 100) / 100;
                 // Opening + inflow − outflow is always the closing (owner, Nov 2026): corrections are
                 // rows already; anything the rows don't explain joins the side it moved.
+                if (basis === "none") {
+                  return (
+                    <Statement
+                      lines={[{ label: `Inflow · ${ins.length}`, sign: "+", amount: formatExactAmount(inflow) }]}
+                      total={{ label: `Outflow · ${outs.length}`, amount: formatExactAmount(outflow) }}
+                    />
+                  );
+                }
                 const rest = Math.round((closing - (opening + inflow - outflow)) * 100) / 100;
                 if (rest > 0) inflow = Math.round((inflow + rest) * 100) / 100;
                 else if (rest < 0) outflow = Math.round((outflow - rest) * 100) / 100;
@@ -964,7 +1050,9 @@ const loadData = useCallback(async () => {
                       hint={
                         isCreditCard
                           ? `Arth has ${formatExactAmount(closing)} used${cardLimit > 0 ? ` of ${formatExactAmount(cardLimit)}, ${formatExactAmount(cardLimit - closing)} available` : ""}. The difference goes in today: a debit if more is used, a credit if less.`
-                          : `Arth has ${formatExactAmount(closing)}. The difference goes in today: a credit if there's more, a debit if less.`
+                          : bankLedger
+                            ? `${basis === "none" ? "" : `Arth has ${formatExactAmount(closing)}. `}Enter what the bank shows right now. Arth takes it as true and counts on from it.`
+                            : `Arth has ${formatExactAmount(closing)}. The difference goes in today: a credit if there's more, a debit if less.`
                       }
                       className="mb-4"
                     />
@@ -987,9 +1075,9 @@ const loadData = useCallback(async () => {
                       formula
                       containerClassName="mb-3"
                     />
-                    {target != null && isThisMonth && (
+                    {target != null && isThisMonth && basis !== "none" && (
                       <Text className="text-meta mb-3" style={{ color: Math.abs(diff) < 0.01 ? theme.mutedForeground : isDebit ? theme.danger : theme.success }}>
-                        {Math.abs(diff) < 0.01 ? "Already matches: nothing to add." : `Adds a ${isDebit ? "debit" : "credit"} of ${formatExactAmount(Math.abs(diff))}.`}
+                        {Math.abs(diff) < 0.01 ? (bankLedger ? "Matches Arth: saved as confirmed." : "Already matches: nothing to add.") : bankLedger ? `${formatExactAmount(Math.abs(diff))} ${isDebit ? "less" : "more"} than Arth has, shown as an unexplained difference.` : `Adds a ${isDebit ? "debit" : "credit"} of ${formatExactAmount(Math.abs(diff))}.`}
                       </Text>
                     )}
                   </>
@@ -1075,6 +1163,8 @@ const loadData = useCallback(async () => {
                 ? { label: `Hisaab · ${entry.linkedHisaabPersonName}`, tone: "primary" }
                 : entry.isRefund
                   ? { label: "Refund", tone: "success" }
+                  : entry.gap
+                    ? { label: "Unexplained", tone: "neutral" }
                   : entry.isAdjustment
                     ? { label: isDebitSide ? "Correction · debit" : "Correction · credit", tone: "neutral" }
                     : isTransfer && entry.linkedExpenseId
@@ -1084,6 +1174,8 @@ const loadData = useCallback(async () => {
                         : null;
             // Delete and convert sit behind a long-press, as rows elsewhere keep their actions.
             const rowActions: { text: string; style?: "destructive"; onPress: () => void }[] = [];
+            const gap = entry.gap;
+            if (gap) rowActions.push({ text: "Remove this balance", style: "destructive", onPress: () => handleRemoveCheckpoint(entry.id, gap.confirmed) });
             if (entry.type === "credit" && entry.canDelete && !entry.isAdjustment) {
               rowActions.push({ text: "Edit", onPress: () => handleStartEditCredit(entry) });
               rowActions.push({ text: "Convert to transfer", onPress: () => handleConvertCreditToTransfer(entry.id, entry.updatedAt || "", entry.amount, entry.date) });
@@ -1101,7 +1193,9 @@ const loadData = useCallback(async () => {
                   // settlement or a hand-added credit used to open the expense it refunds, the
                   // person's Hisaab or the edit form instead. Those links live on the details
                   // screen; Edit stays behind a long-press.
-                  entry.isAdjustment || entry.type === "credit" || (entry.type === "debit" && !entry.isRefund)
+                  gap
+                    ? () => handleRemoveCheckpoint(entry.id, gap.confirmed)
+                    : entry.isAdjustment || entry.type === "credit" || (entry.type === "debit" && !entry.isRefund)
                     ? () => router.push(`/expense/${entry.id}`)
                     : // v15.13.1: a refund on the debit side deep-links to the originating expense
                       // when the link is known.
@@ -1152,7 +1246,7 @@ const loadData = useCallback(async () => {
                 meta={rowMeta.join(" · ") || null}
                 status={rowStatus}
                 date={formatEntryDate(entry.date)}
-                note={entry.splitPersonName ? `Split with ${entry.splitPersonName}` : null}
+                note={gap ? `You confirmed ${formatExactAmount(gap.confirmed)}` : entry.splitPersonName ? `Split with ${entry.splitPersonName}` : null}
                 after={balanceAfter.has(entry.id) ? `${isCreditCard ? "Owed" : "Balance"} ${formatExactAmount(balanceAfter.get(entry.id)!)}` : null}
               />
               </Animated.View>
@@ -1175,6 +1269,15 @@ const loadData = useCallback(async () => {
             <Text className="text-label font-semibold text-muted-foreground uppercase tracking-wider mb-2">
               Manage
             </Text>
+            {checkpoints.map((c) => (
+              <Pressable key={c.id} onPress={() => handleRemoveCheckpoint(c.id, c.balance)} className="flex-row items-center py-3" accessibilityRole="button">
+                <Ionicons name="scale-outline" size={16} color={theme.mutedForeground} />
+                <Text className="text-meta ml-3 flex-1 text-foreground">
+                  {formatExactAmount(c.balance)} {c.source === "confirmed" ? "confirmed" : "set"} on {dayLabel(c.date)}
+                </Text>
+                <Ionicons name="close" size={14} color={theme.mutedForeground} />
+              </Pressable>
+            ))}
             <Pressable
               onPress={handleClearLedger}
               className="flex-row items-center py-3"

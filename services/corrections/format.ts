@@ -27,7 +27,6 @@ export type FixType =
   | "set_income_type"
   | "mark_redemption"
   | "link_to_bucket"
-  | "adjust_balance"
   | "update_goal";
 
 /** Kinds the setup suggestions code reads and applies (services/ai-suggestions.ts). */
@@ -66,11 +65,15 @@ export const FIX_TYPE_ALIASES: Record<string, FixType> = {
   mark_redemption: "mark_redemption",
   link_to_bucket: "link_to_bucket",
   link_bucket: "link_to_bucket",
-  adjust_balance: "adjust_balance",
-  match_balance: "adjust_balance",
   update_goal: "update_goal",
   update_milestone: "update_goal",
 };
+
+/**
+ * Kinds older files offered. Only the user can say what's in an account now, so a balance is given in
+ * Update balances, never set from a reply.
+ */
+export const RETIRED_TYPES: ReadonlySet<string> = new Set(["adjust_balance", "match_balance"]);
 
 /**
  * Apply order: each step can rest on the ones before it. Shared types sit where their effect
@@ -97,7 +100,6 @@ export const APPLY_ORDER: (FixType | SharedType)[] = [
   "add_investment_bucket",
   "mark_redemption",
   "link_to_bucket",
-  "adjust_balance",
   "set_budget",
   "set_savings_target",
   "add_milestone",
@@ -127,7 +129,6 @@ export const GROUP_LABELS: Record<FixType | SharedType, string> = {
   add_investment_bucket: "New investment buckets",
   mark_redemption: "Money back from investments",
   link_to_bucket: "Investments linked to buckets",
-  adjust_balance: "Balances matched to the bank",
   set_budget: "Budgets",
   set_savings_target: "Savings target",
   add_milestone: "New goals",
@@ -155,6 +156,7 @@ export function buildCorrectionInstructions(has: { unreadMessages?: boolean; ful
     `Name a transaction by its "ref" from the transactions list AND repeat its "date" and "amount" exactly. A correction whose ref, date and amount don't match one row is thrown away.`,
     `Name an account by its "fix_ref" from accounts_for_fixes (e.g. "k1a2b3c4d"). Name categories, payment modes, investment buckets and goals exactly as they appear in the file.`,
     `Never change an amount or a date, and never delete. To remove a duplicate use mark_duplicate (it goes to the Recycle Bin).`,
+    `Never set a balance. Where health.balance_gaps shows a gap, look for the duplicate, transfer or wrong account that explains it and fix that. If nothing does, leave it: the user updates balances in the app.`,
     `Types and their fields:`,
     `- set_account_type: account, account_type ("savings", "credit_card", "wallet" or "loan"). Example: {"type":"set_account_type","account":"k1a2b3c4d","account_type":"credit_card","why":"Messages for ··4821 mention a credit limit"}`,
     `- mark_duplicate: ref, date, amount (the copy to remove), same_as_ref, same_as_date, same_as_amount (the one to keep).`,
@@ -167,7 +169,6 @@ export function buildCorrectionInstructions(has: { unreadMessages?: boolean; ful
     `- set_income_type: ref, date, amount, income_type ("salary", "bonus", "interest", "dividend", "rent", "refund", "cashback", "reimbursement", "gift", "gain", "settlement" or "other").`,
     `- mark_redemption: ref, date, amount. A credit that is money back from an investment (MF redemption, broker payout), not income.`,
     `- link_to_bucket: ref, date, amount, bucket (an investment bucket name). For SIPs and other investing.`,
-    `- adjust_balance: account, balance. Sets the account's balance today to what the bank says; the difference is recorded as an uncategorised spend or as money in. Only when the gap can't be explained by a transaction you can fix.`,
     `- update_goal: goal (a goal name), and target_amount and/or target_date (YYYY-MM-DD).`,
     `- fix_merchant: from, to. Renames a merchant everywhere and for the future. Example: {"type":"fix_merchant","from":"SWIGGY*ORDER","to":"Swiggy","why":"Same merchant"}`,
     `- merchant_category: merchant, category. Files every entry of a merchant, now and in future.`,

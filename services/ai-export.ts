@@ -26,6 +26,7 @@ import {
   getEarliestAccountActivity,
 } from "@/services/account-balance";
 import { getTransfersInTotal, getTransfersOutTotal } from "@/services/account-transfer";
+import { firstMonthOf, getBalanceBook, monthOf } from "@/services/balance-book";
 import { getBalanceSheetColumn, type BalanceSheetRow } from "@/services/balance-sheet";
 import { getBudgetVsActual } from "@/services/budget";
 import { getMonthlyExpenseTotals } from "@/services/expense-queries";
@@ -247,10 +248,10 @@ class AccountRefs {
  * Opening and closing balance for each month from `fromMonth` to `toMonth`.
  *
  * Same arithmetic as the account ledger:
- *  - Seeded account (has stored openings): start at the earliest stored opening and carry each
- *    month's closing into the next month's opening. A month the user set by hand keeps its
- *    stored opening.
- *  - Unseeded account: start at 0 in the first month with any activity (computeUnseededBalance).
+ *  - Everything but credit cards: the balance book, as on every screen.
+ *  - Cards with stored openings: start at the earliest and carry each month's closing into the next
+ *    month's opening. A month the user set by hand keeps its stored opening.
+ *  - Cards without: start at 0 in the first month with any activity (computeUnseededBalance).
  *
  * Months before the chain starts have no known balance and are left out.
  */
@@ -259,6 +260,17 @@ async function chainMonthBalances(
   fromMonth: string,
   toMonth: string,
 ): Promise<JsonObject[]> {
+  const booked = (await getBalanceBook()).accounts.get(account.id);
+  if (booked) {
+    const months: JsonObject[] = [];
+    const first = firstMonthOf(booked);
+    for (let cur = first && first > fromMonth ? first : fromMonth; first && cur <= toMonth; cur = nextMonth(cur)) {
+      const m = monthOf(booked, cur);
+      if (m) months.push({ month: cur, opening: r2(m.opening), closing: r2(m.closing) });
+    }
+    return months;
+  }
+
   const stored = await getDatabase().getAllAsync<{
     month: string;
     opening_balance: number;

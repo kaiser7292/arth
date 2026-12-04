@@ -60,7 +60,13 @@ Arth uses the last-4 to auto-route incoming SMS. If two cards share the same las
 
 ## Reading the balance
 
-Balances are **computed**, not stored. For every month, Arth does:
+Bank and wallet balances count forward from the last balance **you confirmed**. When you tell Arth what's in an account (Settings tab → Data Management → Accounts → **Update balances**), it takes that as true from that moment. Transactions after it move the balance. Transactions from before it, even ones found or edited later, don't.
+
+- **Unexplained difference** - if your figure didn't match what Arth had, the ledger shows the gap on that day. It shrinks by itself when you add the transaction that was missing. It counts as money in or out, never against your budget.
+- **Estimated** - you haven't confirmed a balance yet, so Arth uses the one in your bank's latest message.
+- **Balance not set** - no balance from you or your bank. Enter it in Update balances.
+
+For every month, Arth does:
 
 ```
 Opening balance (start of month)
@@ -107,7 +113,7 @@ Settings tab → Data Management → Accounts → tap the account → **Close ac
 Settings tab → Data Management → Accounts → tap the account → **Delete** at the bottom. If it has expenses linked, those expenses will lose their account (they won't be deleted). Prefer **Close** instead - it hides the account from active views but keeps history intact.
 
 **"Change last-known balance without adding a fake expense."**
-On the account detail screen, tap **Adjust Balance**. This creates a ledger-adjustment row (visible in the ledger as "[Balance Adjustment]") without affecting budget.
+Open the account's ledger → **+** → **Correct balance**, or use **Update balances** on the Accounts screen. On a bank account or wallet, Arth counts on from the figure you give and posts no transaction. On a credit card it adds a correction for the difference. Neither affects your budget.
 
 ## Related
 - Fixing discrepancies: [Reconciling a ledger](reconciliation)

@@ -163,7 +163,7 @@ describe("reading a correction file", () => {
       corrections: [
         { type: "set_merchant", ...t(E.swiggyOdd, "2026-10-03", 999), merchant: "Swiggy" }, // wrong amount
         { type: "move_account", ...t(E.swiggy, "2026-10-04", 310), account: "k00000000" }, // not an account
-        { type: "adjust_balance", account: accountFixRef(ACC.sav), balance: "lots" },
+        { type: "adjust_balance", account: accountFixRef(ACC.sav), balance: 50000 }, // only the user gives a balance
         { type: "set_income_type", ...t(E.swiggy, "2026-10-04", 310), income_type: "salary" }, // a payment
         { type: "delete_everything" },
       ],
@@ -174,7 +174,7 @@ describe("reading a correction file", () => {
       expect.arrayContaining([
         "Names a transaction that doesn't match any of yours",
         "Names an account that isn't one of yours",
-        "Has no balance",
+        "Balances aren't changed this way. Check it in Settings, Update balances",
         "Only money in has an income type",
       ]),
     );

@@ -50,8 +50,8 @@ Home's **Action required** card counts them as "from AI to check".
 
 ## What AI changed
 
-**Settings → AI → What AI changed** lists every set of changes applied from your assistant, and every bank balance match, with search, filters and sort. The latest set from your assistant can be undone until you apply the next one. Undo puts all your data back as it was just before.
+**Settings → AI → What AI changed** lists every set of changes applied from your assistant, with search, filters and sort. The latest set from your assistant can be undone until you apply the next one. Undo puts all your data back as it was just before.
 
 ## Data health
 
-**Settings → Data health** is Arth's own checks, with no AI: duplicates, transfers, refunds left unlinked, balances that don't match the bank, and more. Each row shows what it found and how to fix it by hand, and one row at the bottom fixes it all with your AI assistant.
+**Settings → Data health** is Arth's own checks, with no AI: duplicates, transfers, refunds left unlinked, balances that don't match the bank, and more. Each row shows what it found and how to fix it by hand, and one row at the bottom fixes it with your AI assistant. A balance that doesn't match has two buttons: **Ledger**, to find what's missing, and **Update balance**, to give the right figure yourself.

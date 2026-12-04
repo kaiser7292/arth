@@ -4,6 +4,8 @@
 
 ```
 1. Make and commit all code changes
+   Then run the bug-pattern-reviewer agent once as a FULL review, base = the last release tag
+   (reviews during the work cover only each session's own new changes)
 2. Bump version in ALL of these (same X.Y.Z everywhere):
      app.json           →  expo.version + expo.android.versionCode + expo.ios.buildNumber
                            (buildNumber = the versionCode, as a string, so iPhone and Android

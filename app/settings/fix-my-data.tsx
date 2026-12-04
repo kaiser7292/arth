@@ -5,12 +5,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Card, ScreenContainer, Text } from "@/components/ui";
 import { LinkRow } from "@/components/ui/LinkRow";
 import { DEFAULT_USER_ID } from "@/constants/app";
-import { useAlert } from "@/hooks/use-alert";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { useTheme } from "@/hooks/use-theme";
-import { recordBalanceDifference } from "@/services/balance-update";
 import { getHealthReport, type HealthReport } from "@/services/corrections/health";
-import { addFixHistory } from "@/services/corrections/snapshot";
 import { historyLine, useFixUndo } from "@/components/ai/useFixUndo";
 import { formatDisplayDate } from "@/utils/date";
 import { formatAmount } from "@/utils/format";
@@ -29,12 +26,10 @@ import { logger } from "@/utils/logger";
 export default function FixMyDataScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const alert = useAlert();
   const [health, setHealth] = useState<HealthReport | null>(null);
   // Fixes done: the latest here, all of them in What AI changed (docs/AI_HUB_PROPOSAL.md §8).
   const { history, undoable, undoing, undo, refresh: refreshHistory } = useFixUndo();
   const [showGaps, setShowGaps] = useState(false);
-  const [matching, setMatching] = useState<string | null>(null);
 
   const [healthFailed, setHealthFailed] = useState(false);
   const loadHealth = useCallback(async () => {
@@ -48,44 +43,6 @@ export default function FixMyDataScreen() {
     refreshHistory();
   }, [refreshHistory]);
   useDataRefresh(loadHealth);
-
-  const matchBank = (accountId: string, name: string, bank: number, arth: number) => {
-    alert(
-      `Match ${name} to ${formatAmount(bank)}?`,
-      `Arth adds a ${formatAmount(Math.abs(bank - arth))} adjustment, counted as ${bank < arth ? "money out (not against your budget)" : "money in"}. You can delete it from the ledger.`,
-      [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Match",
-        onPress: async () => {
-          setMatching(accountId);
-          try {
-            await recordBalanceDifference(
-              DEFAULT_USER_ID,
-              { accountId, kind: "balance", current: arth, limit: null },
-              bank,
-              "Matched to the bank (Data health)",
-            );
-            addFixHistory({
-              kind: "match",
-              at: new Date().toISOString(),
-              title: `${name} matched to ${formatAmount(bank)}`,
-              changes: 1,
-              groups: [],
-              moved: [{ label: name, before: arth, value: bank, unit: "money" }],
-              failed: 0,
-            });
-            refreshHistory();
-            await loadHealth();
-          } catch (e) {
-            alert("Couldn't match it", e instanceof Error ? e.message : "Try again.");
-          } finally {
-            setMatching(null);
-          }
-        },
-      },
-    ]);
-  };
 
   // ── Data health, and the way to fix it all with your AI assistant ─────────────
   const issues = health?.checks.filter((c) => c.count > 0) ?? [];
@@ -162,14 +119,14 @@ export default function FixMyDataScreen() {
                         {formatAmount(Math.abs(g.gap))})
                       </Text>
                       <Pressable
-                        onPress={() => matchBank(g.accountId, g.name, g.bank, g.arth)}
-                        disabled={matching === g.accountId}
+                        onPress={() => router.push("/settings/update-balances")}
                         className="self-start mt-2 px-3 py-1.5 rounded-full"
                         style={{ backgroundColor: theme.alpha("primary", 0.12) }}
                         accessibilityRole="button"
+                        accessibilityLabel={`Update ${g.name}'s balance`}
                       >
                         <Text className="text-label font-semibold" style={{ color: theme.primary }}>
-                          {matching === g.accountId ? "Matching…" : "Match the bank"}
+                          Update balance
                         </Text>
                       </Pressable>
                     </View>
@@ -200,10 +157,10 @@ export default function FixMyDataScreen() {
         <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-2 mt-3">Fixes done</Text>
         <View className="rounded-card bg-card border border-border overflow-hidden mb-3">
           {history.length === 0 ? (
-            <LinkRow divider={false} icon="time-outline" title="No fixes yet" sub="AI fixes and bank matches show here, with Undo." />
+            <LinkRow divider={false} icon="time-outline" title="No fixes yet" sub="Fixes from your AI assistant show here, with Undo." />
           ) : (
             <>
-              {/* The latest, and the one that can still be undone when a bank match came after it. */}
+              {/* The latest, and the one that can still be undone when an older bank match came after it. */}
               {[history[0], ...(undoable && undoable.id !== history[0].id ? [undoable] : [])].map((e, i) => {
                 const canUndo = undoable?.id === e.id;
                 return (

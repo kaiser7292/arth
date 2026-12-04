@@ -40,20 +40,22 @@ function seed() {
   mockSqlite.exec(`
     CREATE TABLE financial_accounts (
       id TEXT PRIMARY KEY, user_id TEXT, account_type TEXT, account_label TEXT,
-      bank_name TEXT, account_identifier TEXT, last_known_balance REAL,
+      bank_name TEXT, account_identifier TEXT, last_known_balance REAL, last_balance_date TEXT,
       is_active INTEGER DEFAULT 1, closed_at TEXT
     );
     CREATE TABLE account_month_balances (
-      account_id TEXT, month TEXT, opening_balance REAL
+      account_id TEXT, month TEXT, opening_balance REAL, is_manual_override INTEGER DEFAULT 1, id TEXT, updated_at TEXT
     );
+    CREATE TABLE pending_sms (id TEXT, expense_id TEXT, sms_date INTEGER);
+    CREATE TABLE balance_checkpoints (id TEXT, user_id TEXT, account_id TEXT, as_of_date TEXT, as_of_time TEXT, balance REAL, source TEXT, note TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT);
     CREATE TABLE expenses (
       id TEXT PRIMARY KEY, account_id TEXT, amount REAL, split_original_amount REAL,
       nature TEXT, status TEXT, deleted_at TEXT, reclassified_as_transfer INTEGER,
-      date TEXT, description TEXT
+      date TEXT, description TEXT, transaction_time TEXT, created_at TEXT, in_confirmed_balance INTEGER
     );
     CREATE TABLE account_transfers (
       id TEXT PRIMARY KEY, from_account_id TEXT, to_account_id TEXT, amount REAL,
-      date TEXT, deleted_at TEXT
+      date TEXT, deleted_at TEXT, linked_expense_id TEXT, created_at TEXT, in_confirmed_balance INTEGER
     );
     CREATE TABLE investment_products (
       id TEXT PRIMARY KEY, financial_account_id TEXT, instrument TEXT, valuation TEXT,

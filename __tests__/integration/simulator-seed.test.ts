@@ -274,10 +274,10 @@ describe("seedScenarioFromReminders", () => {
       acct.run("bank", U, "1111", "savings");
       acct.run("card", U, "2222", "credit_card");
       const open = mockDb.prepare(
-        "INSERT INTO account_month_balances (id, account_id, month, opening_balance) VALUES (?, ?, ?, ?)",
+        "INSERT INTO account_month_balances (id, account_id, month, opening_balance, is_manual_override) VALUES (?, ?, ?, ?, ?)",
       );
-      open.run("ob1", "bank", month, 50000);
-      if (cardOpening != null) open.run("ob2", "card", month, cardOpening);
+      open.run("ob1", "bank", month, 50000, 1);
+      if (cardOpening != null) open.run("ob2", "card", month, cardOpening, 0);
       addCcForecast("bill", addDays(todayIso(), 5), 20000);
       mockDb.prepare("UPDATE expenses SET account_id = 'card' WHERE id = 'bill'").run();
     }

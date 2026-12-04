@@ -15,7 +15,7 @@ import {
   setStartDate,
 } from "@/services/start-date";
 import { formatDisplayDate } from "@/utils/date";
-import { parseAmount } from "@/utils/expense-validation";
+import { parseBalance } from "@/utils/expense-validation";
 import { todayIso } from "@/utils/local-date";
 import { logger } from "@/utils/logger";
 
@@ -93,7 +93,7 @@ export default function StartDateScreen() {
     try {
       const start = getStartDate() ?? date;
       for (const a of accounts) {
-        const value = parseAmount(balances[a.id] ?? "");
+        const value = parseBalance(balances[a.id] ?? "");
         if (value != null) await saveStartBalance(a.id, start, value);
       }
       leave();
@@ -121,7 +121,7 @@ export default function StartDateScreen() {
                   label={`${a.account_label || a.bank_name}${a.account_identifier ? ` ****${a.account_identifier}` : ""}`}
                   value={balances[a.id] ?? ""}
                   onChangeText={(v) => setBalances((b) => ({ ...b, [a.id]: v }))}
-                  keyboardType="decimal-pad"
+                  keyboardType="numeric"
                   placeholder="Balance"
                   containerClassName="mb-3"
                 />

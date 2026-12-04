@@ -93,7 +93,7 @@ export default function AiHistoryScreen() {
         ListHeaderComponent={
           <Text className="text-meta text-muted-foreground px-4 pb-3 leading-5">
             Only the latest fix from your assistant can be undone, until you apply the next one. Undo puts all your data back as it was
-            just before it. Bank matches are undone by deleting the adjustment in the account&apos;s ledger.
+            just before it. To correct an older bank match, use Update balances.
           </Text>
         }
         ListEmptyComponent={<EmptyState icon="search-outline" title="Nothing matches" subtitle="Try another search or filter." fillScreen={false} />}

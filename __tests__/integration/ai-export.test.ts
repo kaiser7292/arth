@@ -121,7 +121,7 @@ beforeAll(async () => {
     id: "acc-sav", user_id: USER, bank_name: "HDFC", account_type: "savings",
     account_identifier: "LEAK_ACCT_50100099991234", account_label: null, is_active: 1,
   });
-  insert("account_month_balances", { id: "amb-1", account_id: "acc-sav", month: "2026-04", opening_balance: 50000 });
+  insert("account_month_balances", { id: "amb-1", account_id: "acc-sav", month: "2026-04", opening_balance: 50000, is_manual_override: 1 });
   // Credit card, seeded at 0.
   insert("financial_accounts", {
     id: "acc-cc", user_id: USER, bank_name: "ICICI", account_type: "credit_card",
@@ -261,13 +261,8 @@ describe("Export for AI Insights", () => {
     expect(balancesOf("ICICI Card")[1].closing).toBe(4500);
     expect(balancesOf("ICICI Card")[2].closing).toBe(0);
 
-    // unseeded wallet: starts at its first month of activity
-    const wallet = balancesOf("Paytm Wallet");
-    expect(wallet[0].month).toBe("2026-06");
-    for (const b of wallet) {
-      const ledger = await computeUnseededBalance("acc-wal", b.month);
-      expect([b.opening, b.closing]).toEqual([ledger.opening, ledger.closing]);
-    }
+    // A wallet with no balance given and none in its messages has no balance to export.
+    expect(balancesOf("Paytm Wallet") ?? []).toEqual([]);
   });
 
   it("does not write to the database", async () => {

@@ -330,8 +330,8 @@ export default function AccountDetailScreen() {
   const handleRemoveAdjustment = useCallback(async (month: string) => {
     if (!accountId) return;
     alert(
-      "Remove override",
-      "Delete the opening-balance adjustment for this month? The balance will revert to the chained value from the previous month.",
+      "Remove opening balance",
+      "Forget the opening balance you gave for this month? Arth goes back to counting from the balance before it.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -927,7 +927,7 @@ export default function AccountDetailScreen() {
             {!seeded ? (
               <View>
                 <Text className="text-label text-muted-foreground mb-3">
-                  Set a starting balance and month to begin tracking. The chain continues automatically from there.
+                  Give the balance at the start of a month and Arth counts on from there. To give today's balance instead, use Update balances.
                 </Text>
                 <Input
                   label="Starting Balance"
@@ -966,7 +966,7 @@ export default function AccountDetailScreen() {
                       <Text className="text-label text-muted-foreground">
                         Opening
                         {ledgerSummary.is_manual_override && (
-                          <Text className="text-label text-faint-foreground"> (override)</Text>
+                          <Text className="text-label text-faint-foreground"> (you set this)</Text>
                         )}
                       </Text>
                       {editingMonth === ledgerMonth ? (
@@ -1049,7 +1049,7 @@ export default function AccountDetailScreen() {
                     {adjustmentStats.count > 0 && (
                       <View className="flex-row justify-between mt-1">
                         <Text className="text-label text-muted-foreground">
-                          Manual adjustments
+                          Balance corrections
                         </Text>
                         <Text className="text-label" style={{ color: theme.warning }}>
                           {formatAmount(adjustmentStats.total)} · {adjustmentStats.count} entr{adjustmentStats.count === 1 ? "y" : "ies"}

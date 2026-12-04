@@ -21,6 +21,7 @@ import { getDatabase } from "@/database";
 import type { FinancialAccount } from "@/services/financial-account";
 import { getActiveAccounts } from "@/services/financial-account";
 import { getClosingBalance } from "@/services/account-balance";
+import { balanceAtCutoff, getBalanceBook } from "@/services/balance-book";
 import { bumpDataVersion } from "@/services/settings";
 import { addDays, addMonthsClamped, todayIso } from "@/utils/date";
 import { addCycle, cycleDay, MONTHS_PER_CYCLE } from "@/utils/recurrence";
@@ -1982,11 +1983,20 @@ async function openCardDebt(
  * math as the shared helper, but scoped to [startOfMonth, today].
  */
 async function getComputedBalancesAsOfToday(
-  accountIds: string[],
+  allIds: string[],
 ): Promise<Record<string, number | null>> {
-  if (accountIds.length === 0) return {};
-  const db = getDatabase();
+  const result: Record<string, number | null> = {};
+  if (allIds.length === 0) return result;
   const today = todayIso();
+  // Banks and wallets: the balance book, up to today. The rest of this is credit cards.
+  const book = await getBalanceBook(today);
+  const accountIds = allIds.filter((id) => {
+    const a = book.accounts.get(id);
+    if (a) result[id] = balanceAtCutoff(book, a);
+    return !a;
+  });
+  if (accountIds.length === 0) return result;
+  const db = getDatabase();
   const monthStart = `${today.slice(0, 7)}-01`;
   const placeholders = accountIds.map(() => "?").join(",");
 
@@ -2070,7 +2080,6 @@ async function getComputedBalancesAsOfToday(
   );
   const typeMap = new Map(types.map((r) => [r.id, r.account_type]));
 
-  const result: Record<string, number | null> = {};
   for (const id of accountIds) {
     const opening = openingMap.get(id);
     if (opening === undefined) {

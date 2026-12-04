@@ -1,13 +1,5 @@
 import { getDatabase } from "@/database";
-import {
-  computeUnseededBalance,
-  getAccountAdjustmentNet,
-  getAccountCreditsTotal,
-  getAccountExpensesTotal,
-  getComputedBalances,
-} from "@/services/account-balance";
-import { getTransfersInTotal, getTransfersOutTotal } from "@/services/account-transfer";
-import { getCurrentMonth } from "@/services/budget";
+import { balanceAtCutoff, getBalanceBook } from "@/services/balance-book";
 import { getAccountTypeDoubts, getActiveAccounts, type FinancialAccount } from "@/services/financial-account";
 import { todayIso } from "@/utils/date";
 import { getIgnored, groupKey } from "./ignore";
@@ -87,22 +79,7 @@ export function merchantKey(name: string): string {
     .slice(0, 12);
 }
 
-/** Arth's balance for an account at the end of `date`: today's, less what moved after it. */
-async function arthBalanceOn(account: FinancialAccount, current: number, date: string, today: string): Promise<number> {
-  if (date >= today) return current;
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  const from = d.toISOString().slice(0, 10);
-  const [spent, credits, out, inn, adj] = await Promise.all([
-    getAccountExpensesTotal(account.id, from, today),
-    getAccountCreditsTotal(account.id, from, today),
-    getTransfersOutTotal(account.id, from, today),
-    getTransfersInTotal(account.id, from, today),
-    getAccountAdjustmentNet(account.id, from, today),
-  ]);
-  return current + spent - credits + out - inn - adj;
-}
-
+/** Where the bank's latest message and Arth disagree about the day it was sent. */
 export async function getBalanceGaps(userId: string, today: string = todayIso()): Promise<BalanceGap[]> {
   const accounts = (await getActiveAccounts(userId)).filter(
     (a) =>
@@ -111,13 +88,17 @@ export async function getBalanceGaps(userId: string, today: string = todayIso())
       a.last_balance_date,
   );
   if (accounts.length === 0) return [];
-  const computed = await getComputedBalances(accounts.map((a) => a.id));
-  const month = getCurrentMonth();
   const out: BalanceGap[] = [];
   for (const a of accounts) {
-    const current = computed[a.id] ?? (await computeUnseededBalance(a.id, month)).closing;
     const bankDate = (a.last_balance_date ?? "").slice(0, 10);
-    const arth = await arthBalanceOn(a, current, bankDate, today);
+    const book = await getBalanceBook(bankDate < today ? bankDate : today);
+    const account = book.accounts.get(a.id);
+    // Only a balance the user gave can disagree with the bank; an estimate is the bank's own figure.
+    // One confirmed on that day or later has already been checked against the bank.
+    if (!account || account.anchors.length === 0) continue;
+    if (account.anchors.some((x) => x.source === "confirmed" && x.date >= bankDate)) continue;
+    const arth = balanceAtCutoff(book, account);
+    if (arth == null) continue;
     const gap = Math.round(((a.last_known_balance ?? 0) - arth) * 100) / 100;
     if (Math.abs(gap) >= 1) {
       out.push({

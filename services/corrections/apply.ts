@@ -54,7 +54,6 @@ const DOING: Partial<Record<FixType | SharedType, string>> = {
   set_income_type: "Fixing income types",
   mark_redemption: "Sorting money back from investments",
   link_to_bucket: "Linking investments",
-  adjust_balance: "Matching balances to the bank",
   update_goal: "Updating goals",
 };
 
@@ -84,15 +83,6 @@ async function applyOne(userId: string, f: Fix): Promise<void> {
       return setMoneyEvent(f.expenseId, "investment_withdrawal");
     case "link_to_bucket":
       await linkExpenseToBucket(f.expenseId, f.bucketId, "Your AI assistant");
-      return;
-    case "adjust_balance":
-      {
-        // Recorded as a transaction (spend or money in), like Update balances, so it counts in totals.
-        const { getBalanceLines, recordBalanceDifference } = await import("@/services/balance-update");
-        const line = (await getBalanceLines(userId)).find((l) => l.accountIds.includes(f.accountId));
-        if (!line) throw new Error("That account isn't a bank account or wallet any more");
-        await recordBalanceDifference(userId, line, f.balance, "Matched to the bank (your AI assistant)");
-      }
       return;
     case "update_goal":
       return updateLifeMilestone(f.milestoneId, {

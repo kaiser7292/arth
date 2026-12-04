@@ -1,3 +1,4 @@
+import { useAskIfInBalance, type JustSaved } from "@/hooks/use-ask-if-in-balance";
 import { useEffect, useRef, useState } from "react";
 
 import { Button, Chip, ChipWrap, Sheet, Text } from "@/components/ui";
@@ -379,23 +380,30 @@ export function VoiceEntrySheet({ visible, onClose }: Props) {
     return () => loop.stop();
   }, [listening, pulseAnim]);
 
+  const askIfInBalance = useAskIfInBalance();
   const saveTransfer = async () => {
     const s = sessionRef.current;
     if (s.amount == null || !s.transferFromAccountId || !s.transferToAccountId) return;
     setSaveError(null);
     try {
-      await createTransfer({
+      const on = s.dateIso ?? todayIso();
+      const transferId = await createTransfer({
         userId: DEFAULT_USER_ID,
         fromAccountId: s.transferFromAccountId,
         toAccountId: s.transferToAccountId,
         amount: s.amount,
-        date: s.dateIso ?? todayIso(),
+        date: on,
         source: "manual",
       });
       bumpDataVersion();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       go("saved");
-      closeTimerRef.current = setTimeout(onClose, 1600);
+      const saved: JustSaved = { id: transferId, kind: "transfers", accounts: [s.transferFromAccountId, s.transferToAccountId] };
+      closeTimerRef.current = setTimeout(() => {
+        onClose();
+        // Once the sheet is gone, so the question isn't behind it.
+        void askIfInBalance(on, [saved]);
+      }, 1600);
     } catch {
       setSaveError("Couldn't save the transfer. Please try again.");
     }

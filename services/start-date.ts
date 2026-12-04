@@ -13,13 +13,15 @@
  */
 
 import { getDatabase } from "@/database";
-import { computeUnseededBalance, getEarliestAccountActivity, getOrCreateMonthBalance, seedOpeningBalance } from "@/services/account-balance";
+import { DEFAULT_USER_ID } from "@/constants/app";
+import { balanceAtCutoff, getBalanceBook } from "@/services/balance-book";
+import { confirmBalance, setBalanceAtStartOf } from "@/services/balance-checkpoints";
 import { getActiveAccounts, type FinancialAccount } from "@/services/financial-account";
 import { bumpDataVersion } from "@/services/settings";
 import { settingsStorage } from "@/services/storage";
-import { START_DATE_HIDDEN } from "@/utils/start-date-marker";
+import { START_DATE_HIDDEN, START_DATE_KEY } from "@/utils/start-date-marker";
+import { isoDate } from "@/utils/local-date";
 
-const KEY = "ignore_before_date";
 
 const KEPT_ACCOUNTS = `(SELECT id FROM financial_accounts WHERE account_type IN ('demat', 'investment', 'pension', 'loan'))`;
 
@@ -36,7 +38,7 @@ const TRANSFER_CAN_HIDE = `linked_contribution_id IS NULL
 
 /** The date (YYYY-MM-DD) before which transactions are ignored, or null when everything counts. */
 export function getStartDate(): string | null {
-  return settingsStorage.getString(KEY) ?? null;
+  return settingsStorage.getString(START_DATE_KEY) ?? null;
 }
 
 export function isBeforeStartDate(date: string | null | undefined): boolean {
@@ -99,15 +101,39 @@ export async function applyStartDate(userId: string): Promise<void> {
   });
 }
 
+/**
+ * Each bank and wallet keeps the balance it had on the date, worked out while its older transactions
+ * still count. Once they're hidden, adding up from an earlier balance would miss them. A balance the
+ * user types for the date replaces it (saveStartBalance).
+ */
 export async function setStartDate(userId: string, date: string): Promise<void> {
-  settingsStorage.set(KEY, date);
+  settingsStorage.delete(START_DATE_KEY);
   await applyStartDate(userId);
   bumpDataVersion();
+  const book = await getBalanceBook(dayBefore(date));
+  const held = (await getStartBalanceAccounts(userId)).flatMap((a) => {
+    const account = book.accounts.get(a.id);
+    // Only where an earlier balance is being counted from: otherwise it's counted back from a later one.
+    // The user already said what it was at that moment: theirs stands.
+    if (account?.anchors.some((x) => x.date === date && x.time == null && x.source !== "kept" && x.source !== "carried")) return [];
+    if (!account || !account.anchors.some((x) => x.date < date)) return [];
+    const balance = balanceAtCutoff(book, account);
+    return balance == null ? [] : [{ accountId: a.id, balance }];
+  });
+  settingsStorage.set(START_DATE_KEY, date);
+  await applyStartDate(userId);
+  bumpDataVersion();
+  for (const h of held) await setBalanceAtStartOf({ ...h, userId, date, source: "kept" });
+}
+
+function dayBefore(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return isoDate(new Date(y, m - 1, d - 1));
 }
 
 /** Count everything again. Balances entered for the start date stay, since they were true on that day. */
 export async function clearStartDate(userId: string): Promise<void> {
-  settingsStorage.delete(KEY);
+  settingsStorage.delete(START_DATE_KEY);
   await applyStartDate(userId);
   bumpDataVersion();
 }
@@ -118,31 +144,15 @@ export async function getStartBalanceAccounts(userId: string): Promise<Financial
   return accounts.filter((a) => (a.account_type as string) === "savings" || (a.account_type as string) === "bank" || a.account_type === "wallet");
 }
 
-/** The account's balance on the start date becomes the opening balance of that month. */
+/** What was in the account on the start date, before that day's transactions. */
 export async function saveStartBalance(accountId: string, date: string, balance: number): Promise<void> {
-  await seedOpeningBalance(accountId, date.slice(0, 7), balance);
+  await setBalanceAtStartOf({ accountId, userId: DEFAULT_USER_ID, date, balance, source: "opening" });
 }
 
 /**
- * Onboarding: what's in the account right now becomes where it starts. The opening balance goes
- * on the first month the account shows any (visible) activity, set so that adding everything since
- * lands exactly on today's figure. With history kept, that's the first scanned month; started
- * fresh, the older rows are hidden, so it's this month. From here every expense and credit moves
- * it on.
+ * Onboarding: what's in the account right now. From here every transaction moves it on, and anything
+ * found from before only fills in its history.
  */
-export async function saveBalanceToday(accountId: string, balance: number, today: string): Promise<void> {
-  const currentMonth = today.slice(0, 7);
-  const earliest = await getEarliestAccountActivity(accountId);
-  const firstMonth = earliest && earliest.slice(0, 7) < currentMonth ? earliest.slice(0, 7) : currentMonth;
-  // Closing today with an opening of 0 on that first month: everything that moved since.
-  const moved = earliest ? (await computeUnseededBalance(accountId, currentMonth)).closing : 0;
-  await seedOpeningBalance(accountId, firstMonth, balance - moved);
-  // Lay the chain one month at a time up to now (each month opens on the one before's closing), so
-  // no month in between is left without an opening.
-  let m = firstMonth;
-  while (m < currentMonth) {
-    const [y, mo] = m.split("-").map(Number);
-    m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
-    await getOrCreateMonthBalance(accountId, m);
-  }
+export async function saveBalanceToday(accountId: string, balance: number): Promise<void> {
+  await confirmBalance({ accountId, userId: DEFAULT_USER_ID, balance });
 }

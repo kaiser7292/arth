@@ -86,6 +86,7 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "household_ref", // migration 087 - written by Together (households)
     "parse_source", // migration 097 - "ai" when on-device AI read the message
     "ai_fields", // migration 097 - JSON list of fields the AI filled
+    "in_confirmed_balance", // migration 102 - a confirmed balance that day already included it
   ] as const,
 
   budgets: [
@@ -399,6 +400,21 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "updated_at",
   ] as const,
 
+  // migration 102
+  balance_checkpoints: [
+    "id",
+    "user_id",
+    "account_id",
+    "as_of_date",
+    "as_of_time",
+    "balance",
+    "source",
+    "note",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+  ] as const,
+
   account_credits: [
     "id",
     "account_id",
@@ -433,6 +449,7 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "source_sms_address", // 023
     "snapshot_applied", // 082
     "portfolio_delta", // 083
+    "in_confirmed_balance", // 102
   ] as const,
 
   expense_splits: [

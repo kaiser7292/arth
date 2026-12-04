@@ -9,5 +9,8 @@
  */
 export const START_DATE_HIDDEN = "9999-12-31T00:00:00.000Z";
 
+/** Where the start date itself is kept (settingsStorage). */
+export const START_DATE_KEY = "ignore_before_date";
+
 /** Rows the user deleted, which is what the recycle bin holds. */
 export const IN_RECYCLE_BIN = `deleted_at IS NOT NULL AND deleted_at <> '${START_DATE_HIDDEN}'`;

@@ -16,7 +16,7 @@ export function localDay(iso: string): string {
 }
 
 /**
- * What AI changed (Settings → AI): the history of applied AI fixes and bank matches, and Undo for
+ * What AI changed (Settings → AI): the history of applied AI fixes (and bank matches from older versions), and Undo for
  * the latest AI fix. Undo says first what it would also take away, as Fix my data does.
  */
 export function useFixUndo() {
@@ -35,16 +35,18 @@ export function useFixUndo() {
     const target = getUndoable();
     if (!target) return;
     // Undo restores the copy taken before the fix: say exactly what that would also take away.
-    const since = await undoChangesSince(target.at).catch(() => ({ added: 0, changed: 0 }));
-    const lost =
-      since.added + since.changed === 0
+    const since = await undoChangesSince(target.at).catch(() => null);
+    const lost = !since
+      ? "Anything added or changed since then goes too."
+      : since.added + since.changed + since.balances === 0
         ? "Nothing has been added or changed since, so nothing else is lost."
         : `Since then, ${[
             since.added ? `${since.added} transaction${since.added === 1 ? " was" : "s were"} added` : null,
             since.changed ? `${since.changed} ${since.changed === 1 ? "was" : "were"} edited` : null,
+            since.balances ? `${since.balances} account balance${since.balances === 1 ? " was" : "s were"} updated` : null,
           ]
             .filter(Boolean)
-            .join(" and ")}. Those go too; new bank messages come back on the next scan.`;
+            .join(", ")}. Those go too; new bank messages come back on the next scan.`;
     alert(`Undo "${target.title}"?`, `Your data goes back to how it was on ${formatDisplayDate(localDay(target.at))}, just before it. ${lost}`, [
       { text: "Cancel", style: "cancel" },
       {

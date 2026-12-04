@@ -297,6 +297,12 @@ export async function updateExpense(
 
   if (fields.length === 0) return;
 
+  // "Already in my confirmed balance" was said about one account on one day: moving it takes that back.
+  const moved: string[] = [];
+  if (input.date !== undefined) { moved.push("date IS NOT ?"); values.push(input.date); }
+  if (input.account_id !== undefined) { moved.push("account_id IS NOT ?"); values.push(input.account_id); }
+  if (moved.length > 0) fields.push(`in_confirmed_balance = CASE WHEN ${moved.join(" OR ")} THEN NULL ELSE in_confirmed_balance END`);
+
   fields.push("updated_at = datetime('now')");
   values.push(id);
   await db.runAsync(

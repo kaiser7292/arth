@@ -14,7 +14,8 @@ import {
   FlowBar,
   FlowTiles,
   FootRows,
-  balancedFlows,
+  balanceBasisNote,
+  monthFlows,
   SummaryCard,
   smsNote,
 } from "@/components/account/AccountCards";
@@ -28,13 +29,14 @@ import { getActiveAccounts, getClosedAccounts, getAccountLatestStaleCheckDates }
 import type { FinancialAccount } from "@/services/financial-account";
 import {
   getMonthBalanceSummary,
-  computeUnseededBalance,
+  getAccountCreditsTotal,
+  getAccountExpensesTotal,
   getAdjustmentAbsTotalByAccountType,
   getAccountAdjustmentSplit,
 } from "@/services/account-balance";
 import { getTransfersOutTotal, getTransfersInTotal } from "@/services/account-transfer";
 import { getCurrentMonth } from "@/services/budget";
-import { consumeBankAccountsPreload } from "@/services/home-preload";
+import { consumeBankAccountsPreload, type BalanceBasis } from "@/services/home-preload";
 
 const preloaded = consumeBankAccountsPreload();
 import { getMonthDateRange } from "@/utils/budget-helpers";
@@ -52,6 +54,7 @@ interface AccountSummary {
   transfersIn: number;
   current: number;
   seeded: boolean;
+  basis?: BalanceBasis;
   /** True if latest SMS-parsed realized expense or any credit post-dates last_balance_date. */
   autoDetectedStale: boolean;
 }
@@ -104,22 +107,17 @@ export default function BankAccountsScreen() {
               transfersOut: tOut,
               transfersIn: tIn,
               current: summary.closing_balance,
-              seeded: true,
+              seeded: !summary.estimated,
+              basis: summary.estimated ? "estimate" : "given",
               autoDetectedStale,
             };
           }
-          const unseeded = await computeUnseededBalance(account.id, month);
-          return {
-            account,
-            opening: unseeded.opening,
-            expenses: unseeded.expenses,
-            credits: unseeded.credits,
-            transfersOut: tOut,
-            transfersIn: tIn,
-            current: unseeded.closing,
-            seeded: false,
-            autoDetectedStale,
-          };
+          // No balance given and none in its messages: say so, rather than add up from ₹0.
+          const [expenses, credits] = await Promise.all([
+            getAccountExpensesTotal(account.id, startDate, endDate),
+            getAccountCreditsTotal(account.id, startDate, endDate),
+          ]);
+          return { account, opening: 0, expenses, credits, transfersOut: tOut, transfersIn: tIn, current: 0, seeded: false, basis: "none" as const, autoDetectedStale };
         }),
       );
 
@@ -141,7 +139,7 @@ export default function BankAccountsScreen() {
   const totalTransfersOut = summaries.reduce((sum, s) => sum + s.transfersOut, 0);
   const totalTransfersIn = summaries.reduce((sum, s) => sum + s.transfersIn, 0);
   const flowsOf = (s: (typeof summaries)[number]) =>
-    balancedFlows(s.opening, s.current, s.credits + s.transfersIn, s.expenses + s.transfersOut, adjByAccount[s.account.id]);
+    monthFlows(s, s.credits + s.transfersIn, s.expenses + s.transfersOut, adjByAccount[s.account.id]);
   const totalInflow = summaries.reduce((sum, s) => sum + flowsOf(s).inflow, 0);
   const totalOutflow = summaries.reduce((sum, s) => sum + flowsOf(s).outflow, 0);
 
@@ -194,9 +192,9 @@ export default function BankAccountsScreen() {
         })()}
 
         {summaries.length > 0 && <CardsLabel title="Accounts" />}
-        {summaries.map(({ account, opening, expenses, credits, transfersOut, transfersIn, current, seeded, autoDetectedStale }) => {
-          const { inflow, outflow } = balancedFlows(opening, current, credits + transfersIn, expenses + transfersOut, adjByAccount[account.id]);
-          const note = smsNote(account, current, autoDetectedStale);
+        {summaries.map(({ account, opening, expenses, credits, transfersOut, transfersIn, current, seeded, basis, autoDetectedStale }) => {
+          const { inflow, outflow } = monthFlows({ opening, current, basis }, credits + transfersIn, expenses + transfersOut, adjByAccount[account.id]);
+          const note = basis !== "given" ? null : smsNote(account, current, autoDetectedStale);
           const title = account.bank_name || account.account_label || "Account";
           const sub = [account.account_label && account.account_label !== title ? account.account_label : null, account.account_identifier ? `••${account.account_identifier.slice(-4)}` : null]
             .filter(Boolean)
@@ -211,18 +209,18 @@ export default function BankAccountsScreen() {
                 type="savings"
                 title={title}
                 subtitle={sub}
-                amount={current}
+                amount={basis === "none" ? "Not set" : current}
                 amountColor={current < 0 ? theme.danger : undefined}
-                change={current - opening}
+                change={basis === "none" ? undefined : current - opening}
               />
-              {!seeded && <OpeningBalanceBanner accountId={account.id} message="Counting from ₹0. No opening balance yet." />}
+              {!seeded && <OpeningBalanceBanner accountId={account.id} message={balanceBasisNote(basis, account.last_balance_date)} />}
               <FlowBar
                 inflow={inflow}
                 outflow={outflow}
                 inText={`In ${formatAmount(inflow)}`}
                 outText={`Out ${formatAmount(outflow)}`}
               />
-              <Text className="text-label text-muted-foreground">Opened the month at {formatAmount(opening)}</Text>
+              {basis !== "none" && <Text className="text-label text-muted-foreground">Opened the month at {formatAmount(opening)}</Text>}
               {note && <CardNote tone={note.tone} text={note.text} />}
             </AccountCard>
           );

@@ -258,6 +258,8 @@ export async function mergeLoanFinancialAccounts(
       keepFaId,
       dropFaId,
     );
+    // Loans have no confirmed balances; this only keeps a retyped account from blocking the merge.
+    await db.runAsync("UPDATE balance_checkpoints SET account_id = ? WHERE account_id = ?;", keepFaId, dropFaId);
     // Payment mode links — dedupe by (account_id, payment_mode_id) then move.
     await db.runAsync(
       `DELETE FROM account_payment_modes

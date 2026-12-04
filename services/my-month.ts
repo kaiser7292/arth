@@ -1,5 +1,6 @@
 import { getDatabase } from "@/database";
-import { computeUnseededBalance, getMonthBalanceSummary } from "@/services/account-balance";
+import { getMonthBalanceSummary } from "@/services/account-balance";
+import { getUnexplainedGaps } from "@/services/balance-book";
 import { getBudgetsForMonth } from "@/services/budget";
 import { getCategories } from "@/services/category";
 import { effectiveAmountSql } from "@/services/expense-effective-amount";
@@ -68,6 +69,13 @@ export const BALANCE_ADJUSTMENTS_FROM = `FROM expenses e
          AND e.nature = 'ledger_adjustment' AND e.status = 'approved' AND e.deleted_at IS NULL
          AND e.description LIKE '[Balance Adjustment%'
          AND fa.account_type IN ('savings', 'bank', 'wallet', 'credit_card')`;
+
+/**
+ * The other half of balance adjustments: the part of a bank or wallet balance the user confirmed that
+ * Arth's transactions don't explain. Worked out, never stored (services/balance-book.ts), so it
+ * shrinks as missing transactions are added. More than expected is money in, less is money out.
+ */
+export const getBalanceGapsBetween = (startDate: string, endDate: string) => getUnexplainedGaps(startDate, endDate);
 
 /** "+" raises the account's closing: more money in a bank or wallet (in), more owed on a card (out). */
 export function isAdjustmentMoneyIn(description: string | null, accountType: string): boolean {
@@ -138,6 +146,10 @@ async function getMyMonthUncached(userId: string, month: string): Promise<MyMont
   for (const a of adjusted) {
     if (isAdjustmentMoneyIn(a.description, a.account_type)) adjustedIn += a.amount;
     else adjustedOut += a.amount;
+  }
+  for (const g of await getBalanceGapsBetween(startDate, endDate)) {
+    if (g.gap > 0) adjustedIn += g.gap;
+    else adjustedOut -= g.gap;
   }
   const otherIncome = Math.max(0, allIn - salary.arrived);
   const totalIn = otherIncome + salary.counted;
@@ -216,7 +228,8 @@ export async function getMonthAccounts(userId: string, month: string): Promise<M
     accounts.map(async (a) => {
       try {
         const summary = await getMonthBalanceSummary(a.id, month);
-        const balance = summary ? summary.closing_balance : (await computeUnseededBalance(a.id, month)).closing;
+        if (!summary) return null; // not known: no balance given, and none in the bank's messages
+        const balance = summary.closing_balance;
         return { id: a.id, name: a.account_label || `${a.bank_name} ••••${a.account_identifier}`, balance, type: a.account_type as MonthAccount["type"] };
       } catch {
         return null;

@@ -29,7 +29,7 @@ Four paths:
 
 ## How the running balance is computed
 
-Arth never "stores" a balance - it computes it per month:
+A bank or wallet balance counts forward from the last balance you confirmed (see [Accounts and balances](accounts)). Within a month:
 
 **Savings / Wallet / Loan:**
 ```
@@ -64,21 +64,24 @@ The two should match. If they don't, either an SMS wasn't parsed, or a charge/pa
 
 ## Set / change the opening balance
 
-1. Open the ledger → top of the month.
-2. Tap **Edit Opening Balance**.
+1. Open the account's settings (the gear on its ledger) → **Balance**.
+2. Pick the month and tap the pencil next to **Opening**.
 3. Enter the figure from your bank statement for that month-start.
-4. Save. The ledger recomputes forward from there.
+4. Save. Arth counts forward from there, up to the next balance you gave.
 
-## Balance adjustments (nuclear option)
+## Confirming or correcting the balance
 
-If the mismatch is unresolvable (bank charges you can't identify, legacy transactions, etc.), use a **Balance Adjustment**:
+If you can't find what's missing, give Arth the real figure:
 
-1. Account detail → **Adjust Balance**.
-2. Pick direction (+ raise / − lower).
-3. Enter the gap amount and a note.
-4. Save.
+1. Ledger → **+** → **Correct balance** (or **Update balances** on the Accounts screen for all accounts at once).
+2. Enter what your bank or card shows right now, and a note if you like.
+3. Save.
 
-This creates a ledger-adjustment row (visible in the ledger tagged "[Balance Adjustment]"). It doesn't affect budget; it keeps the ledger honest.
+**Bank accounts and wallets:** Arth takes the figure as true from that moment. The part it can't explain shows as an **Unexplained difference** on that day, and shrinks when you add a transaction from before it. Nothing from before can change the balance after it. If you add a transaction by hand on the same day, Arth asks whether your figure already included it. To take a confirmed balance back, tap it under **Manage** at the bottom of the ledger.
+
+**Credit cards:** Arth adds a correction entry for the difference.
+
+Neither affects your budget.
 
 ## Tappable rows on the ledger
 

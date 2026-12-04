@@ -1,8 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 
 /**
- * Update balances against the REAL schema: typing the real balance (or what a card owes) adds one
- * adjustment so Arth's figure becomes exactly that; the Home balance check shows after 3 quiet days
+ * Update balances against the REAL schema: typing the real balance keeps it as
+ * true from then on, typing what a card owes adds one adjustment; the Home balance check shows after 3 quiet days
  * until closed. Made-up values.
  */
 
@@ -71,7 +71,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   mockStore.clear();
-  mockDb.exec("DELETE FROM expenses; DELETE FROM financial_accounts; DELETE FROM account_month_balances; DELETE FROM account_transfers;");
+  mockDb.exec("DELETE FROM expenses; DELETE FROM balance_checkpoints; DELETE FROM financial_accounts; DELETE FROM account_month_balances; DELETE FROM account_transfers;");
   insert("financial_accounts", { id: "sav", user_id: USER, bank_name: "HDFC", account_type: "savings", account_identifier: "4521", is_active: 1 });
   insert("financial_accounts", { id: "card", user_id: USER, bank_name: "ICICI", account_type: "credit_card", account_identifier: "7788", is_active: 1, credit_limit: 100000 });
   insert("financial_accounts", { id: "card2", user_id: USER, bank_name: "SBI", account_type: "credit_card", account_identifier: "1122", is_active: 1 });
@@ -79,15 +79,16 @@ beforeEach(() => {
 });
 
 describe("update balances", () => {
-  it("makes a bank balance exactly what the user typed, with one ADJUSTMENT entry and their note", async () => {
+  it("makes a bank balance exactly what the user typed, kept as a confirmed balance with their note, and no entry posted", async () => {
     spend("e1", "sav", 1500, daysAgo(0));
     expect((await line("sav")).current).toBe(8500);
     const n = await saveBalanceUpdates(USER, [{ line: await line("sav"), value: 8100, note: "ATM cash" }]);
     expect(n).toBe(1);
     expect((await line("sav")).current).toBe(8100);
-    const adj = mockDb.prepare("SELECT * FROM expenses WHERE nature = 'ledger_adjustment'").get() as Record<string, unknown>;
-    expect(adj).toMatchObject({ amount: 400, status: "approved", account_id: "sav" });
-    expect(adj.description).toBe("[Balance Adjustment -] ATM cash");
+    expect(mockDb.prepare("SELECT COUNT(*) AS n FROM expenses WHERE nature = 'ledger_adjustment'").get()).toEqual({ n: 0 });
+    expect(mockDb.prepare("SELECT account_id, balance, source, note FROM balance_checkpoints").all()).toEqual([
+      { account_id: "sav", balance: 8100, source: "confirmed", note: "ATM cash" },
+    ]);
   });
 
   it("sets what a card owes, with or without a limit", async () => {
@@ -101,9 +102,11 @@ describe("update balances", () => {
     expect((await line("card2")).current).toBe(900);
   });
 
-  it("leaves a figure that already matches alone", async () => {
+  it("leaves a figure that already matches alone, unless the user says it matches", async () => {
     expect(await saveBalanceUpdates(USER, [{ line: await line("sav"), value: 10000.4 }])).toBe(0);
     expect(mockDb.prepare("SELECT COUNT(*) AS n FROM expenses").get()).toEqual({ n: 0 });
+    expect(await saveBalanceUpdates(USER, [{ line: await line("sav"), value: 10000, confirmed: true }])).toBe(1);
+    expect(mockDb.prepare("SELECT balance FROM balance_checkpoints").all()).toEqual([{ balance: 10000 }]);
   });
 });
 
@@ -127,9 +130,9 @@ describe("the Home balance check", () => {
 
 describe("balances from the bank's own SMS", () => {
   it("starts each line at the SMS figure: a bank balance, and what a card owes", async () => {
-    mockDb.prepare("UPDATE financial_accounts SET last_known_balance = 9200, last_balance_date = '2026-11-10' WHERE id = 'sav'").run();
+    mockDb.prepare("UPDATE financial_accounts SET last_known_balance = 9200, last_balance_date = ? WHERE id = 'sav'").run(daysAgo(0));
     mockDb.prepare("UPDATE financial_accounts SET last_known_balance = 96000, last_balance_date = '2026-11-11' WHERE id = 'card'").run();
-    expect((await line("sav")).sms).toEqual({ value: 9200, date: "2026-11-10" });
+    expect((await line("sav")).sms).toEqual({ value: 9200, date: daysAgo(0) });
     expect((await line("card")).sms).toEqual({ value: 4000, date: "2026-11-11" }); // 1,00,000 limit − 96,000 left
     expect((await line("card2")).sms).toBeNull(); // no limit, so what's owed can't be worked out
   });

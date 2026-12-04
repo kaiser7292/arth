@@ -14,14 +14,17 @@ import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { useTheme } from "@/hooks/use-theme";
 import { getCategories, type Category } from "@/services/category";
 import { getActiveAccounts, type FinancialAccount } from "@/services/financial-account";
-import { getMyMonthGroups, getMyMonthRangeGroups, type MyMonthGroup, type MyMonthRow, type MyMonthSection } from "@/services/my-month-rows";
+import { getMyMonthGroups, getMyMonthRangeGroups, rowAmount, rowDate, type MyMonthGroup, type MyMonthRow, type MyMonthSection } from "@/services/my-month-rows";
 import { getPaymentModes, type PaymentMode } from "@/services/payment-mode";
 import { formatAmount, formatDateForDisplay } from "@/utils/expense-validation";
 
+/** What a confirmed balance's unexplained part is called. */
+const GAP_NAME = "Unexplained difference";
+
 /** A row and the part of the figure it belongs to. */
 type FigureRow = { figure: string; row: MyMonthRow };
-const dateOf = ({ row: r }: FigureRow) => (r.kind === "expense" ? r.expense.date : r.transfer.date);
-const amountOf = ({ row: r }: FigureRow) => (r.kind === "expense" ? r.expense.amount : r.transfer.amount);
+const dateOf = ({ row }: FigureRow) => rowDate(row);
+const amountOf = ({ row }: FigureRow) => rowAmount(row);
 const ROW_SORTS: ListSort<FigureRow>[] = [
   { id: "date_desc", label: "Newest first", compare: (a, b) => dateOf(b).localeCompare(dateOf(a)) },
   { id: "date_asc", label: "Oldest first", compare: (a, b) => dateOf(a).localeCompare(dateOf(b)) },
@@ -79,7 +82,7 @@ export default function MyMonthRowsScreen() {
       {
         id: "type",
         label: "Transaction type",
-        keyOf: ({ row: r }) => (r.kind === "transfer" ? "Transfer" : r.expense.nature === "credit" ? "Credit" : r.expense.nature === "ledger_adjustment" ? "Adjustment" : "Expense"),
+        keyOf: ({ row: r }) => (r.kind === "transfer" ? "Transfer" : r.kind === "gap" ? GAP_NAME : r.expense.nature === "credit" ? "Credit" : r.expense.nature === "ledger_adjustment" ? "Adjustment" : "Expense"),
         group: true,
         filter: true,
       },
@@ -88,6 +91,7 @@ export default function MyMonthRowsScreen() {
         label: "Category or type",
         keyOf: ({ row: r }) => {
           if (r.kind === "transfer") return "Transfers";
+          if (r.kind === "gap") return GAP_NAME;
           const e = r.expense;
           return e.nature === "credit" ? creditLook(e.credit_kind).name : e.category_id ? (categoryMap.get(e.category_id)?.name ?? "Unknown") : null;
         },
@@ -99,7 +103,7 @@ export default function MyMonthRowsScreen() {
       {
         id: "merchant",
         label: "Merchant or payer",
-        keyOf: ({ row: r }) => (r.kind === "transfer" ? r.transfer.description : r.expense.merchant_name?.trim()),
+        keyOf: ({ row: r }) => (r.kind === "transfer" ? r.transfer.description : r.kind === "gap" ? GAP_NAME : r.expense.merchant_name?.trim()),
         noneLabel: "No merchant",
         group: true,
         filter: true,
@@ -108,7 +112,7 @@ export default function MyMonthRowsScreen() {
       {
         id: "account",
         label: "Account",
-        keyOf: ({ row: r }) => (r.kind === "transfer" ? r.transfer.from_account_id : r.expense.account_id),
+        keyOf: ({ row: r }) => (r.kind === "transfer" ? r.transfer.from_account_id : r.kind === "gap" ? r.gap.accountId : r.expense.account_id),
         labelOf: accountName,
         noneLabel: "No account",
         group: true,
@@ -118,6 +122,7 @@ export default function MyMonthRowsScreen() {
   }, [categoryMap, accountMap]);
   const rowSearch = useCallback(({ row: r }: FigureRow) => {
     if (r.kind === "transfer") return { texts: [r.transfer.description], amounts: [r.transfer.amount] };
+    if (r.kind === "gap") return { texts: [GAP_NAME, r.gap.note], amounts: [r.gap.amount] };
     const e = r.expense;
     return {
       texts: [e.merchant_name, e.description, e.nature === "credit" ? creditLook(e.credit_kind).name : e.category_id ? categoryMap.get(e.category_id)?.name : null],
@@ -164,6 +169,31 @@ export default function MyMonthRowsScreen() {
         />
       );
     }
+    if (item.kind === "gap") {
+      const g = item.gap;
+      const account = accountMap.get(g.accountId);
+      return (
+        <Pressable
+          onPress={() => router.push({ pathname: "/reconciliation/account-ledger", params: { accountId: g.accountId, month: g.date.slice(0, 7) } })}
+          className="flex-row items-center px-4 py-3.5 border-b border-border"
+          accessibilityRole="button"
+        >
+          <View className="w-10 h-10 rounded-full items-center justify-center mr-3" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>
+            <Ionicons name="scale-outline" size={20} color={theme.primary} />
+          </View>
+          <View className="flex-1 mr-3">
+            <Text className="text-body font-semibold text-foreground" numberOfLines={1}>{GAP_NAME}</Text>
+            <Text className="text-label text-muted-foreground mt-0.5" numberOfLines={2}>
+              {[account ? account.account_label || account.bank_name : null, g.note ?? `You confirmed ${formatAmount(g.confirmed)}`].filter(Boolean).join(" · ")}
+            </Text>
+          </View>
+          <View className="items-end shrink-0">
+            <Text className="text-body font-bold text-foreground">{g.isIn ? "+" : "−"}{formatAmount(g.amount)}</Text>
+            <Text className="text-label text-muted-foreground mt-0.5">{formatDateForDisplay(g.date)}</Text>
+          </View>
+        </Pressable>
+      );
+    }
     const t = item.transfer;
     const to = accountMap.get(t.to_account_id);
     return (
@@ -207,7 +237,7 @@ export default function MyMonthRowsScreen() {
         {addCategory.sheet}
         <SectionList
           sections={sections}
-          keyExtractor={(item, i) => `${item.kind === "expense" ? item.expense.id : item.transfer.id}-${i}`}
+          keyExtractor={(item, i) => `${item.kind === "expense" ? item.expense.id : item.kind === "gap" ? item.gap.id : item.transfer.id}-${i}`}
           renderItem={renderRow}
           stickySectionHeadersEnabled={false}
           contentContainerStyle={{ paddingBottom: 40 }}

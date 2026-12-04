@@ -6,6 +6,7 @@ import {
   APPLY_ORDER,
   FIX_TYPE_ALIASES,
   MAX_CORRECTIONS,
+  RETIRED_TYPES,
   SHARED_TYPES,
   type FixType,
   type SharedType,
@@ -40,7 +41,6 @@ export type Fix = Base &
     | { type: "set_income_type"; expenseId: string; incomeType: CreditKind }
     | { type: "mark_redemption"; expenseId: string }
     | { type: "link_to_bucket"; expenseId: string; bucketId: string }
-    | { type: "adjust_balance"; accountId: string; balance: number }
     | { type: "update_goal"; milestoneId: string; targetAmount: number | null; targetDate: string | null }
   );
 
@@ -328,14 +328,6 @@ function readFix(ctx: Ctx, type: FixType, raw: Raw): Draft {
       claim(ctx, r.id);
       return { type, expenseId: r.id, bucketId: b.id, title: label(r), detail: `Counts towards ${b.name}` };
     }
-    case "adjust_balance": {
-      const a = account(ctx, raw.account);
-      const balance = num(raw.balance);
-      if (balance === null) throw new Reject("Has no balance");
-      if (a.type === "loan") throw new Reject("Loan balances come from the loan's schedule");
-      if (a.type === "credit_card") throw new Reject("Card dues follow each month's spending; fix the transactions instead");
-      return { type, accountId: a.id, balance, title: a.name, detail: `Set to ${money(balance)} today; the difference counts as a spend or money in` };
-    }
     case "update_goal": {
       const g = ctx.goals.get((str(raw.goal ?? raw.name, 60) ?? "").toLowerCase());
       if (!g) throw new Reject("Names a goal you don't have");
@@ -367,6 +359,10 @@ export async function readCorrections(userId: string, pasted: string): Promise<C
     try {
       const raw = parseLoose(text) as Raw;
       const name = String(raw?.type ?? "").toLowerCase().trim();
+      if (RETIRED_TYPES.has(name)) {
+        reply.rejected.push({ reason: "Balances aren't changed this way. Check it in Settings, Update balances", text: short });
+        continue;
+      }
       const fix = FIX_TYPE_ALIASES[name];
       if (fix) own.push({ raw, type: fix, text: short });
       else shared.push(text); // the setup reader decides, and says so if it isn't a kind it knows

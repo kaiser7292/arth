@@ -1,4 +1,4 @@
-import { computeUnseededBalance, getComputedBalances } from "@/services/account-balance";
+import { getComputedBalances } from "@/services/account-balance";
 import { getCurrentMonth } from "@/services/budget";
 import { getCashFlow } from "@/services/cash-flow";
 import { getActiveAccounts } from "@/services/financial-account";
@@ -49,7 +49,8 @@ export async function measure(userId: string): Promise<Metric[]> {
     );
     const computed = await getComputedBalances(accounts.map((a) => a.id));
     for (const a of accounts) {
-      const value = computed[a.id] ?? (await computeUnseededBalance(a.id, month)).closing;
+      const value = computed[a.id];
+      if (value == null) continue; // not known: nothing to compare
       const name = `${a.account_label || a.bank_name}${a.account_identifier ? ` ··${a.account_identifier}` : ""}`;
       out.push({
         id: `balance:${a.id}`,

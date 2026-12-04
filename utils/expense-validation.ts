@@ -31,6 +31,14 @@ export function parseAmount(value: string): number | null {
   return Math.round(num * 100) / 100;
 }
 
+/** A balance as typed: unlike an amount it can be 0 (an empty wallet) or below it (overdrawn). */
+export function parseBalance(value: string): number | null {
+  const cleaned = value.replace(/[,\s]/g, "");
+  if (cleaned === "") return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? Math.round(num * 100) / 100 : null;
+}
+
 /**
  * Validate expense form data.
  * Returns an object with field-level error messages, or null if valid.

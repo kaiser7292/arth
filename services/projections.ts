@@ -1,4 +1,4 @@
-import { computeUnseededBalance, getComputedBalances } from "@/services/account-balance";
+import { getComputedBalances } from "@/services/account-balance";
 import { getCurrentMonth } from "@/services/budget";
 import { getActiveAccounts } from "@/services/financial-account";
 import { getMyMonth } from "@/services/my-month";
@@ -54,20 +54,15 @@ function addMonths(month: string, n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Today's bank + wallet total, from the ledger (unseeded accounts chain up from ₹0, as on Home). */
+/** Today's bank + wallet total, from the ledger as on Home. */
 async function bankAndWalletToday(userId: string): Promise<number> {
   const accounts = (await getActiveAccounts(userId)).filter((a) =>
     ["savings", "bank", "wallet"].includes(a.account_type as string),
   );
   if (accounts.length === 0) return 0;
   const computed = await getComputedBalances(accounts.map((a) => a.id));
-  const month = getCurrentMonth();
-  let total = 0;
-  for (const a of accounts) {
-    const c = computed[a.id];
-    total += c != null ? c : (await computeUnseededBalance(a.id, month)).closing;
-  }
-  return total;
+  // An account whose balance isn't known adds nothing, rather than a sum from ₹0.
+  return accounts.reduce((total, a) => total + (computed[a.id] ?? 0), 0);
 }
 
 /** Signed effect on bank + wallet: money between your own accounts moves nothing. */

@@ -9,7 +9,8 @@ import {
   ClosedToggle,
   FlowTiles,
   FootRows,
-  balancedFlows,
+  balanceBasisNote,
+  monthFlows,
   SummaryCard,
   smsNote,
 } from "@/components/account/AccountCards";
@@ -19,7 +20,8 @@ import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import {
     getAdjustmentAbsTotalByAccountType,
-    computeUnseededBalance,
+  getAccountCreditsTotal,
+  getAccountExpensesTotal,
     getMonthBalanceSummary,
   getAccountAdjustmentSplit,
 } from "@/services/account-balance";
@@ -27,7 +29,7 @@ import { getTransfersInTotal, getTransfersOutTotal } from "@/services/account-tr
 import { getCurrentMonth } from "@/services/budget";
 import type { FinancialAccount } from "@/services/financial-account";
 import { getAccountLatestStaleCheckDates, getActiveAccounts, getClosedAccounts } from "@/services/financial-account";
-import { consumeWalletsPreload } from "@/services/home-preload";
+import { consumeWalletsPreload, type BalanceBasis } from "@/services/home-preload";
 
 import { getMonthDateRange } from "@/utils/budget-helpers";
 import { formatAmount } from "@/utils/format";
@@ -51,6 +53,7 @@ interface WalletSummary {
   transfersIn: number;
   current: number;
   seeded: boolean;
+  basis?: BalanceBasis;
   autoDetectedStale: boolean;
 }
 
@@ -102,22 +105,17 @@ export default function WalletsScreen() {
               transfersOut: txOut,
               transfersIn: txIn,
               current: summary.closing_balance,
-              seeded: true,
+              seeded: !summary.estimated,
+              basis: summary.estimated ? "estimate" : "given",
               autoDetectedStale,
             };
           }
-          const unseeded = await computeUnseededBalance(account.id, month);
-          return {
-            account,
-            opening: unseeded.opening,
-            expenses: unseeded.expenses,
-            credits: unseeded.credits,
-            transfersOut: txOut,
-            transfersIn: txIn,
-            current: unseeded.closing,
-            seeded: false,
-            autoDetectedStale,
-          };
+          // No balance given and none in its messages: say so, rather than add up from ₹0.
+          const [expenses, credits] = await Promise.all([
+            getAccountExpensesTotal(account.id, startDate, endDate),
+            getAccountCreditsTotal(account.id, startDate, endDate),
+          ]);
+          return { account, opening: 0, expenses, credits, transfersOut: txOut, transfersIn: txIn, current: 0, seeded: false, basis: "none" as const, autoDetectedStale };
         }),
       );
 
@@ -138,7 +136,7 @@ export default function WalletsScreen() {
   const totalTransfersOut = summaries.reduce((sum, s) => sum + s.transfersOut, 0);
   const totalTransfersIn = summaries.reduce((sum, s) => sum + s.transfersIn, 0);
   const flowsOf = (s: (typeof summaries)[number]) =>
-    balancedFlows(s.opening, s.current, s.credits + s.transfersIn, s.expenses + s.transfersOut, adjByAccount[s.account.id]);
+    monthFlows(s, s.credits + s.transfersIn, s.expenses + s.transfersOut, adjByAccount[s.account.id]);
   const totalInflow = summaries.reduce((sum, s) => sum + flowsOf(s).inflow, 0);
   const totalOutflow = summaries.reduce((sum, s) => sum + flowsOf(s).outflow, 0);
 
@@ -190,19 +188,19 @@ export default function WalletsScreen() {
         })()}
 
         {summaries.length > 0 && <CardsLabel title="Wallets" />}
-        {summaries.map(({ account, opening, expenses, credits, transfersOut, transfersIn, current, seeded, autoDetectedStale }) => {
+        {summaries.map(({ account, opening, expenses, credits, transfersOut, transfersIn, current, seeded, basis, autoDetectedStale }) => {
           const title = account.account_label ?? account.bank_name ?? "Wallet";
           const sub = account.account_label && account.bank_name && account.account_label !== account.bank_name ? account.bank_name : null;
-          const note = smsNote(account, current, autoDetectedStale, "wallet");
+          const note = basis !== "given" ? null : smsNote(account, current, autoDetectedStale, "wallet");
           return (
             <AccountCard
               key={account.id}
               label={`${title}, ${formatAmount(current)}, open ledger`}
               onPress={() => router.push({ pathname: "/reconciliation/account-ledger", params: { accountId: account.id, month } })}
             >
-              <AccountHead type="wallet" title={title} subtitle={sub} amount={current} amountColor={current < 0 ? theme.danger : undefined} change={current - opening} />
-              {!seeded && <OpeningBalanceBanner accountId={account.id} message="Counting from ₹0. No opening balance yet." />}
-              <Text className="text-label text-muted-foreground">Opened the month at {formatAmount(opening)}</Text>
+              <AccountHead type="wallet" title={title} subtitle={sub} amount={basis === "none" ? "Not set" : current} amountColor={current < 0 ? theme.danger : undefined} change={basis === "none" ? undefined : current - opening} />
+              {!seeded && <OpeningBalanceBanner accountId={account.id} message={balanceBasisNote(basis, account.last_balance_date)} />}
+              {basis !== "none" && <Text className="text-label text-muted-foreground">Opened the month at {formatAmount(opening)}</Text>}
               {note && <CardNote tone={note.tone} text={note.text} />}
             </AccountCard>
           );

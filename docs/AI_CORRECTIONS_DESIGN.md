@@ -23,8 +23,8 @@ with every downstream figure following.
    spending, refunds not linked, unsorted redemptions, SIPs not linked to a bucket, balances that
    differ from the bank's own figure, accounts whose type looks wrong, merchant names spelled
    several ways, merchants filed under more than one category, long-overdue dues. A tidy score
-   sums it up. Rows open the screen that fixes them by hand; a bank-balance gap can be matched in
-   one tap.
+   sums it up. Rows open the screen that fixes them by hand; a bank-balance gap opens Update
+   balances.
 2. **Export.** One file with the whole history (every transaction with a reference, its account,
    payment mode, category, tags, links), Arth's own figures (balances by month, budgets, loans,
    investments, net worth, plan), the consistency tables Arth works out (merchant variants and the
@@ -58,7 +58,7 @@ by their `fix_ref` from `accounts_for_fixes`. Goals, buckets, categories and pay
 | `set_income_type` | `ref`, `date`, `amount`, `income_type` | `updateExpense` (credit_kind) |
 | `mark_redemption` | `ref`, `date`, `amount` | `setMoneyEvent('investment_withdrawal')` |
 | `link_to_bucket` | `ref`, `date`, `amount`, `bucket` | `linkExpenseToBucket` |
-| `adjust_balance` | `account`, `balance` | `adjustAccountAvailable` (a visible adjustment, this month) |
+| `adjust_balance` | | Retired: refused, pointing to Update balances. Only the user says what's in an account now |
 | `update_goal` | `goal`, `target_amount`?, `target_date`? | `updateLifeMilestone` |
 
 Also accepted, read and applied by the existing suggestions code: `add_category`, `fix_merchant`,
@@ -78,7 +78,7 @@ Each step can depend on the ones before it:
 4. Categories, merchant names, merchant categories, single re-categorisations
 5. Merchant, payment mode, spend type, income type on single entries
 6. Investment buckets, then redemptions and bucket links
-7. Balance adjustments (after every movement is in place, so the gap measured is the real one)
+7. (Balance adjustments: retired)
 8. Budgets, savings target, goals
 9. Rules (last, so they're about the corrected data and keep it that way)
 

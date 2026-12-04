@@ -1,3 +1,4 @@
+import { getComputedBalances } from "@/services/account-balance";
 import { useCallback, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -6,7 +7,6 @@ import { DEFAULT_USER_ID } from "@/constants/app";
 import { useTheme } from "@/hooks/use-theme";
 import { useAlert } from "@/hooks/use-alert";
 import { getIgnoredAccountIds } from "@/services/account-ignore";
-import { computeUnseededBalance, getEarliestAccountActivity } from "@/services/account-balance";
 import {
   getAccountTypeDoubts,
   getActiveAccounts,
@@ -17,8 +17,7 @@ import {
 } from "@/services/financial-account";
 import { getStartDate, saveBalanceToday } from "@/services/start-date";
 import { formatDisplayDate } from "@/utils/date";
-import { parseAmount } from "@/utils/expense-validation";
-import { todayIso } from "@/utils/local-date";
+import { parseBalance } from "@/utils/expense-validation";
 import { logger } from "@/utils/logger";
 import { isAiReadingOn } from "@/services/ai/ai-reading";
 import { getNanoStatus } from "@/services/ai/nano";
@@ -35,7 +34,7 @@ const asksBalance = (type: string) => type === "savings" || type === "bank" || t
 const TYPE_NAME: Record<string, string> = { savings: "a bank account", credit_card: "a credit card", wallet: "a wallet", loan: "a loan" };
 
 /** Where a prefilled balance came from, said under the box. */
-type Source = { kind: "sms"; date: string | null } | { kind: "worked_out" };
+type Source = { kind: "sms"; date: string | null };
 
 /**
  * Onboarding, after the accounts list: is each account the right kind, and what's in it today?
@@ -71,22 +70,17 @@ export default function OnboardingBalances() {
           // Unsure ones first, so they're seen.
           const list = [...kept].sort((a, b) => Number(unsure.has(b.id)) - Number(unsure.has(a.id)));
 
-          // Balances: the bank's own figure from SMS, else what the transactions add up to (only
-          // with history kept: started fresh, there's nothing to add up yet).
+          // Balances: the bank's own figure from its messages. Without one the box starts empty:
+          // adding up transactions from ₹0 would put a wrong figure in as if it were right.
+          const now = await getComputedBalances(list.map((a) => a.id)).catch((): Record<string, number | null> => ({}));
           const prefill: Record<string, string> = {};
           const from: Record<string, Source> = {};
-          const month = todayIso().slice(0, 7);
           for (const a of list) {
             if (!asksBalance(a.account_type as string)) continue;
             if (a.last_known_balance != null) {
-              prefill[a.id] = String(a.last_known_balance);
+              // Brought up to now with what Arth has seen since that message.
+              prefill[a.id] = String(now[a.id] ?? a.last_known_balance);
               from[a.id] = { kind: "sms", date: a.last_balance_date };
-            } else if (!fresh && (await getEarliestAccountActivity(a.id).catch(() => null))) {
-              const worked = await computeUnseededBalance(a.id, month).catch(() => null);
-              if (worked) {
-                prefill[a.id] = String(Math.round(worked.closing * 100) / 100);
-                from[a.id] = { kind: "worked_out" };
-              }
             }
           }
           if (!live) return;
@@ -149,12 +143,11 @@ export default function OnboardingBalances() {
 
   const save = async () => {
     setSaving(true);
-    const today = todayIso();
     try {
       for (const a of accounts) {
         if (!asksBalance(types[a.id])) continue;
-        const value = parseAmount(balances[a.id] ?? "");
-        if (value != null) await saveBalanceToday(a.id, value, today);
+        const value = parseBalance(balances[a.id] ?? "");
+        if (value != null) await saveBalanceToday(a.id, value);
       }
       goOn();
     } catch (e) {
@@ -233,7 +226,7 @@ export default function OnboardingBalances() {
                       <Input
                         value={balances[a.id] ?? ""}
                         onChangeText={(v) => setBalances((b) => ({ ...b, [a.id]: v }))}
-                        keyboardType="decimal-pad"
+                        keyboardType="numeric"
                         placeholder="Balance today"
                         containerClassName="mt-2"
                         accessibilityLabel={`Balance today in ${a.account_label || a.bank_name}`}
@@ -241,9 +234,7 @@ export default function OnboardingBalances() {
                       <Text className="text-xs text-muted-foreground mt-1">
                         {sources[a.id]?.kind === "sms"
                           ? `From your bank's message${(sources[a.id] as { date: string | null }).date ? ` on ${formatDisplayDate(((sources[a.id] as { date: string | null }).date ?? "").slice(0, 10))}` : ""}. Change it if it's moved since.`
-                          : sources[a.id]?.kind === "worked_out"
-                            ? "Worked out from your transactions; your bank didn't send a balance. Check it against your bank app."
-                            : "Your bank didn't send a balance. Enter what's in it today."}
+                          : "Your bank didn't send a balance. Enter what's in it today."}
                       </Text>
                     </>
                   ) : (

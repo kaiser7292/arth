@@ -26,6 +26,7 @@ const STORE_EXPORTS: Record<string, SettingsStoreId> = {
  * must then be covered by the registry. A NEW computed key fails the test until it's added here.
  */
 const DYNAMIC: Record<string, string[]> = {
+  "services/start-date.ts|START_DATE_KEY": ["ignore_before_date"], // shared with the balance book, in utils/start-date-marker.ts
   "services/broker-link.ts|KEY[broker]": ["angel_linked_account_id", "zebpay_linked_account_id"],
   "services/broker-vault.ts|ENTRY_KEY(broker)": ["broker_vault_entry__angel"],
   "services/broker-terms.ts|ACCEPTED_KEYS[id]": ["broker_terms_accepted_kite", "broker_terms_accepted_angel", "broker_terms_accepted_zebpay"],

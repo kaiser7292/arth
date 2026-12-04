@@ -116,10 +116,12 @@ export async function updateCredit(
   const db = getDatabase();
   await db.runAsync(
     `UPDATE expenses
-     SET amount = ?, description = ?, date = ?, updated_at = datetime('now')
+     SET amount = ?, description = ?, date = ?, updated_at = datetime('now'),
+         in_confirmed_balance = CASE WHEN date IS NOT ? THEN NULL ELSE in_confirmed_balance END
      WHERE id = ? AND nature = 'credit' AND deleted_at IS NULL;`,
     round2(params.amount),
     params.description,
+    params.date,
     params.date,
     creditId,
   );

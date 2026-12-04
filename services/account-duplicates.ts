@@ -200,6 +200,23 @@ export async function mergeAccounts(keepId: string, dropId: string): Promise<voi
     await move("account_transfers", "from_account_id");
     await move("account_transfers", "to_account_id");
 
+    // A balance given for the dropped account only held its own transactions, so where the kept account
+    // has one of its own, that says what's in it. (Cards keep using every saved month opening.)
+    const given = await db.getFirstAsync<{ n: number }>(
+      `SELECT (SELECT COUNT(*) FROM balance_checkpoints WHERE account_id = ? AND deleted_at IS NULL)
+            + (SELECT COUNT(*) FROM account_month_balances WHERE account_id = ? AND is_manual_override = 1) AS n;`,
+      keepId, keepId,
+    );
+    if ((given?.n ?? 0) > 0) {
+      await db.runAsync(`DELETE FROM balance_checkpoints WHERE account_id = ?;`, dropId);
+      await db.runAsync(
+        `DELETE FROM account_month_balances
+          WHERE account_id = ? AND (SELECT account_type FROM financial_accounts WHERE id = ?) <> 'credit_card';`,
+        dropId, keepId,
+      );
+    } else {
+      await move("balance_checkpoints", "account_id");
+    }
     // One row per account per month / day / mode: the kept account's own rows win.
     await db.runAsync(
       `UPDATE account_month_balances SET account_id = ?

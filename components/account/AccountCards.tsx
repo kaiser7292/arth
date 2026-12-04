@@ -12,6 +12,7 @@ import { Card, Text } from "@/components/ui";
 import { AccountTypeTile } from "@/components/ui/AccountTypeIcon";
 import { useTheme } from "@/hooks/use-theme";
 import { formatAmount } from "@/utils/format";
+import type { BalanceBasis } from "@/services/home-preload";
 
 /** "+₹1,200" / "−₹1,200" (a true minus sign, as on the rest of the app). */
 export function signed(n: number): string {
@@ -362,6 +363,24 @@ export function balancedFlows(
   if (rest > 0) inflow += rest;
   else outflow -= rest;
   return { inflow: Math.round(inflow * 100) / 100, outflow: Math.round(outflow * 100) / 100 };
+}
+
+/** balancedFlows, or just what moved when the account's balance isn't known. */
+export function monthFlows(
+  s: { opening: number; current: number; basis?: BalanceBasis },
+  baseIn: number,
+  baseOut: number,
+  adj: { up: number; down: number } | undefined,
+): { inflow: number; outflow: number } {
+  if (s.basis === "none") return { inflow: baseIn + (adj?.up ?? 0), outflow: baseOut + (adj?.down ?? 0) };
+  return balancedFlows(s.opening, s.current, baseIn, baseOut, adj);
+}
+
+/** Why an account's balance isn't one the user gave, and what to do about it. */
+export function balanceBasisNote(basis: BalanceBasis | undefined, messageDate: string | null | undefined): string {
+  return basis === "none"
+    ? "Balance not set. Enter it in Update balances."
+    : `Estimated from the bank's message${messageDate ? ` on ${shortDate(messageDate)}` : ""}. Confirm it in Update balances.`;
 }
 
 /** The uppercase label over the account cards. */

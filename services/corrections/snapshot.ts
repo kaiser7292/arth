@@ -7,7 +7,7 @@ import { settingsStorage } from "@/services/storage";
 /**
  * Fix my data's record of fixes, and Undo.
  *
- * History: every AI correction and every bank match, newest first, with what it changed and what
+ * History: every AI correction (and bank matches made in older versions), newest first, with what it changed and what
  * moved. Kept on this phone (the last 50).
  *
  * Undo: one full copy of all data (every backed-up table and setting), written right before an AI
@@ -15,7 +15,7 @@ import { settingsStorage } from "@/services/storage";
  *   - only the most recent AI correction can be undone; applying another replaces the copy,
  *   - there is no time limit, but undo puts back EVERYTHING as it was before that correction, so
  *     transactions and edits made since are lost too - undoChangesSince() counts them first,
- *   - a bank match isn't in the copy: it's a visible adjustment, deleted from the account's ledger.
+ *   - an old bank match has no Undo: the balance is put right in Update balances.
  */
 
 const FILE_NAME = "fix-my-data-undo.json";
@@ -110,17 +110,21 @@ function sqliteTime(iso: string): string {
   return new Date(iso).toISOString().replace("T", " ").slice(0, 19);
 }
 
-/** Transactions and transfers added or changed after a correction: what Undo would lose. */
-export async function undoChangesSince(at: string): Promise<{ added: number; changed: number }> {
+/** Transactions, transfers and confirmed balances added or changed after a correction: what Undo would lose. */
+export async function undoChangesSince(at: string): Promise<{ added: number; changed: number; balances: number }> {
   const db = getDatabase();
   const since = sqliteTime(at);
   const n = async (sql: string) => (await db.getFirstAsync<{ n: number }>(sql, since))?.n ?? 0;
-  const [addedTx, addedTr, changedTx] = await Promise.all([
+  const [addedTx, addedTr, changedTx, balances] = await Promise.all([
     n(`SELECT COUNT(*) AS n FROM expenses WHERE created_at > ?;`),
     n(`SELECT COUNT(*) AS n FROM account_transfers WHERE created_at > ?;`),
     n(`SELECT COUNT(*) AS n FROM expenses WHERE updated_at > ? AND created_at <= updated_at AND created_at <= '${since}';`),
+    // Its stamps can be ISO ("T…Z"): bring them to the same form. Removing one counts too;
+    // a figure the upgrade carried over and nobody has touched doesn't.
+    n(`SELECT COUNT(DISTINCT account_id) AS n FROM balance_checkpoints
+        WHERE REPLACE(SUBSTR(updated_at, 1, 19), 'T', ' ') > ? AND NOT (source = 'carried' AND deleted_at IS NULL);`),
   ]);
-  return { added: addedTx + addedTr, changed: changedTx };
+  return { added: addedTx + addedTr, changed: changedTx, balances };
 }
 
 /** Puts everything back as it was before the latest AI correction, and marks it undone. */

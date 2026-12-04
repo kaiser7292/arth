@@ -149,8 +149,13 @@ export interface AccountSummaryRow {
   transfersIn: number;
   current: number;
   seeded: boolean;
+  /** How far the balance can be trusted: counted from one given, the bank's message, or not known. */
+  basis?: BalanceBasis;
   autoDetectedStale: boolean;
 }
+
+/** "given": from a balance the user gave. "estimate": from the bank's message. "none": not known. */
+export type BalanceBasis = "given" | "estimate" | "none";
 
 export interface BankAccountsPreloadData {
   summaries: AccountSummaryRow[];
@@ -483,7 +488,8 @@ async function loadAccountGroupSection(
             transfersOut: txOut,
             transfersIn: txIn,
             current: summaryResult.closing_balance,
-            seeded: true,
+            seeded: !summaryResult.estimated,
+            basis: summaryResult.estimated ? "estimate" : "given",
             autoDetectedStale,
           };
         }
@@ -499,8 +505,9 @@ async function loadAccountGroupSection(
           credits,
           transfersOut: txOut,
           transfersIn: txIn,
-          current: 0 - expenses + credits + adjNet,
+          current: accountType === "pension" ? 0 - expenses + credits + adjNet : 0,
           seeded: false,
+          basis: accountType === "pension" ? "given" : "none",
           autoDetectedStale,
         };
       }),

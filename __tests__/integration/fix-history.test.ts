@@ -106,6 +106,16 @@ describe("fixes done", () => {
     add("old", "2026-10-01 09:00:00", "2026-10-01 09:00:00");
     add("edited", "2026-10-01 09:00:00", "2026-11-05 09:00:00");
     add("new", "2026-11-05 09:00:00", "2026-11-05 09:00:00");
-    expect(await undoChangesSince("2026-11-03T10:00:00.000Z")).toEqual({ added: 1, changed: 1 });
+    const confirm = (id: string, at: string, source = "confirmed", account = "a") =>
+      mockDb
+        .prepare(
+          "INSERT INTO balance_checkpoints (id, user_id, account_id, as_of_date, balance, source, created_at, updated_at) VALUES (?, 'u', ?, '2026-11-03', 10, ?, ?, ?)",
+        )
+        .run(id, account, source, at, at);
+    confirm("before", "2026-11-03T09:00:00.000Z"); // the same day, before the fix
+    confirm("after", "2026-11-03T11:00:00.000Z");
+    confirm("again", "2026-11-03T12:00:00.000Z"); // the same account: still one balance
+    confirm("upgrade", "2026-11-03T12:00:00.000Z", "carried", "b"); // not the user's doing
+    expect(await undoChangesSince("2026-11-03T10:00:00.000Z")).toEqual({ added: 1, changed: 1, balances: 1 });
   });
 });

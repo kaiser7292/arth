@@ -49,7 +49,7 @@ Change any option and Arth throws the old file away, so the file you share alway
 **Settings → AI → Ask your AI assistant.** Here the assistant doesn't only answer: it suggests changes, and you approve them. Pick what to ask for:
 
 - **Set up everything** - categories, a category for every merchant, budgets, templates for bank messages Arth couldn't read, and your income, savings target, investment buckets and goals. Goals and targets come only from what the file clearly shows; the assistant is told not to choose them for you.
-- **Fix my whole history** - duplicates, transfers between your own accounts, refunds, transactions on the wrong account, account types, payment modes, income types and balances that don't match your bank. Data health's findings go in the file too.
+- **Fix my whole history** - duplicates, transfers between your own accounts, refunds, transactions on the wrong account, account types, payment modes and income types. Data health's findings go in the file too, so the assistant can look for what explains a balance that doesn't match your bank.
 - **Or one thing** - tidy categories, suggest a budget, find missing payments, or read unread bank messages. (Read unread messages isn't offered while on-device AI reads them for you.)
 
 1. Pick a **period** (the last 12 months, or all of it), and whether to include people's names and your notes.
@@ -74,7 +74,7 @@ Nothing changes until you tap Apply. Arth keeps a copy of your data first, so **
 | Goal | A life milestone with an amount and a date |
 | SMS template | Built on your phone from the parts the assistant pointed out, and tested on your unread messages first. Arth shows how many it reads; one that reads none isn't offered |
 | Missing transaction | Sent to your review queue, never straight into your books |
-| Fixes | Duplicates go to the Recycle Bin; transfers, refunds, accounts, payment modes, income types and goals are changed the same way you'd change them by hand; a balance match adds an adjustment |
+| Fixes | Duplicates go to the Recycle Bin; transfers, refunds, accounts, payment modes, income types and goals are changed the same way you'd change them by hand. Balances are never set from a reply: check those in Settings → Update balances |
 
 Income, savings target, investment buckets and goals start **unticked**: they shape your whole plan, so each one is a deliberate yes. If one is already set, the row shows what it is now.
 

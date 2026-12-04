@@ -200,7 +200,12 @@ async function seriesFor(
         account.id,
       ),
       db.getAllAsync<{ month: string; opening: number }>(
-        `SELECT month, opening_balance AS opening FROM account_month_balances WHERE account_id = ?;`,
+        // The balances the user gave, as in services/balance-book.ts; rows Arth saved itself don't count.
+        `SELECT month, opening_balance AS opening FROM account_month_balances WHERE account_id = ? AND is_manual_override = 1
+         UNION ALL
+         SELECT SUBSTR(as_of_date, 1, 7), balance FROM balance_checkpoints
+          WHERE account_id = ? AND deleted_at IS NULL AND as_of_time IS NULL AND SUBSTR(as_of_date, 9, 2) = '01';`,
+        account.id,
         account.id,
       ),
     ]);

@@ -26,7 +26,10 @@ All business logic lives in `services/`. UI components call services; services c
 | File | Purpose |
 |------|---------|
 | `financial-account.ts` | CRUD for bank/CC/wallet/demat/loan accounts, account linking from SMS |
-| `account-balance.ts` | Computed balances, month summaries |
+| `balance-book.ts` | The one calculation for bank, wallet, pension and deposit balances, from confirmed balances forward. Read only |
+| `balance-checkpoints.ts` | Saving, removing and reviewing confirmed balances |
+| `balance-update.ts` | Update balances screen and the Home balance check |
+| `account-balance.ts` | Month summaries and computed balances (asks the book; cards use saved month openings) |
 | `account-credit.ts` | Credit entries (refunds, incoming SMS), settlement sync |
 | `account-transfer.ts` | Inter-account transfers, mark-as-transfer, CC bill payment |
 | `account-master.ts` | Account list/management |

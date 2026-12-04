@@ -1,6 +1,10 @@
 /**
  * Account Monthly Balance Service
  *
+ * Banks, wallets, pensions and deposits are worked out by services/balance-book.ts from the balances
+ * the user gave; the functions here hand out its answers. The saved month openings and the chain
+ * described below are only for credit cards now.
+ *
  * Manages the month-wise balance ledger for all account types.
  *
  * Savings: opening_balance - expenses + credits = closing_balance
@@ -13,6 +17,8 @@
  */
 
 import { getDatabase } from "@/database";
+import { getBalanceBook, getUnexplainedGaps, isBankType, isEstimated, monthOf, type BookAccount } from "@/services/balance-book";
+import { confirmBalance } from "@/services/balance-checkpoints";
 import { getTransfersInTotal, getTransfersOutTotal } from "@/services/account-transfer";
 import { bumpDataVersion } from "@/services/settings";
 import { round2 } from "@/utils/math";
@@ -64,10 +70,18 @@ export interface MonthBalanceSummary {
   transfers_in: number;  // money received from other owned accounts
   closing_balance: number; // computed: opening - expenses + credits - transfers_out + transfers_in
   is_manual_override: boolean;
+  /** Worked out from the bank's latest message: the user hasn't given this account a balance. */
+  estimated?: boolean;
 }
 
 /**
- * Get or create the opening balance record for an account+month.
+ * Whether the book answers for an account: banks and wallets always, others once they have a balance
+ * to count from (without one their callers add up from ₹0 with computeUnseededBalance).
+ */
+const inBook = (a: BookAccount | undefined): a is BookAccount => !!a && (!a.fromZero || a.anchors.length > 0);
+
+/**
+ * Credit cards only. Get or create the opening balance record for an account+month.
  * If no record exists, chains from the previous month's closing balance.
  * If no previous month exists, returns null (user must seed).
  */
@@ -154,6 +168,21 @@ export async function seedOpeningBalance(
   await bumpDataVersion();
 }
 
+async function accountTypeOf(accountId: string): Promise<string | null> {
+  const row = await getDatabase().getFirstAsync<{ account_type: string }>(
+    "SELECT account_type FROM financial_accounts WHERE id = ?;",
+    accountId,
+  );
+  return row?.account_type ?? null;
+}
+
+/** A bank or wallet whose opening for the month was typed, with another balance to go back to without it. */
+async function removableOpening(accountId: string, month: string): Promise<string | null> {
+  const a = (await getBalanceBook()).accounts.get(accountId);
+  if (!a || !isBankType(a.type) || a.anchors.length < 2) return null;
+  return a.anchors.find((x) => x.source === "month_opening" && x.date === `${month}-01`)?.id ?? null;
+}
+
 export const OPENING_ADJUSTMENT_MARKER_POS = "[Opening Adjustment +]";
 export const OPENING_ADJUSTMENT_MARKER_NEG = "[Opening Adjustment -]";
 
@@ -183,6 +212,18 @@ export async function adjustOpeningBalance(params: {
   description?: string;
 }): Promise<number> {
   const db = getDatabase();
+  // A bank or wallet counts from the figure itself, so a later change can't throw it off. An older
+  // correction entry for the same opening would be added on top of it.
+  const type = await accountTypeOf(params.accountId);
+  if (isBankType(type)) {
+    const book = await getBalanceBook();
+    const account = book.accounts.get(params.accountId);
+    const before = account ? monthOf(account, params.month)?.opening : null;
+    await deleteOpeningAdjustment(params.accountId, params.month);
+    await seedOpeningBalance(params.accountId, params.month, params.desiredOpening);
+    return before == null ? 0 : round2(params.desiredOpening - before);
+  }
+
   const existing = await db.getFirstAsync<AccountMonthBalance>(
     "SELECT * FROM account_month_balances WHERE account_id = ? AND month = ?;",
     params.accountId,
@@ -247,8 +288,11 @@ export async function deleteOpeningAdjustment(
     txDate,
     `[Opening Adjustment%`,
   );
-  if (result.changes > 0) await bumpDataVersion();
-  return result.changes;
+  // On a bank or wallet the typed opening itself is the override.
+  const typed = await removableOpening(accountId, month);
+  if (typed) await db.runAsync("UPDATE account_month_balances SET is_manual_override = 0, updated_at = datetime('now') WHERE id = ?;", typed);
+  if (result.changes > 0 || typed) await bumpDataVersion();
+  return result.changes + (typed ? 1 : 0);
 }
 
 /**
@@ -269,7 +313,7 @@ export async function hasOpeningAdjustment(
     txDate,
     `[Opening Adjustment%`,
   );
-  return (row?.count ?? 0) > 0;
+  return (row?.count ?? 0) > 0 || (await removableOpening(accountId, month)) != null;
 }
 
 /**
@@ -398,7 +442,16 @@ export async function getAccountAdjustmentAbsTotal(
     monthStart,
     monthEnd,
   );
-  return { total: row?.total ?? 0, count: row?.count ?? 0 };
+  const gaps = await getUnexplainedGaps(monthStart, monthEnd, [accountId]);
+  return withGaps(row, gaps);
+}
+
+/** Confirmed balances Arth's transactions don't explain count as corrections too (balance-book.ts). */
+function withGaps(row: { total: number | null; count: number } | null, gaps: { gap: number }[]): { total: number; count: number } {
+  return {
+    total: round2((row?.total ?? 0) + gaps.reduce((s, g) => s + Math.abs(g.gap), 0)),
+    count: (row?.count ?? 0) + gaps.length,
+  };
 }
 
 /**
@@ -433,7 +486,8 @@ export async function getAdjustmentAbsTotalByAccountType(
     monthEnd,
     ...(accountType === "pension" ? [] : [accountType]),
   );
-  return { total: row?.total ?? 0, count: row?.count ?? 0 };
+  const gaps = (await getUnexplainedGaps(monthStart, monthEnd)).filter((g) => g.accountType === accountType);
+  return withGaps(row, gaps);
 }
 
 /**
@@ -492,6 +546,23 @@ export async function getMonthBalanceSummary(
   accountId: string,
   month: string,
 ): Promise<MonthBalanceSummary | null> {
+  const inTheBook = (await getBalanceBook()).accounts.get(accountId);
+  if (inTheBook) {
+    const m = inBook(inTheBook) ? monthOf(inTheBook, month) : null;
+    if (!m) return null;
+    return {
+      month,
+      opening_balance: m.opening,
+      expenses: m.expenses,
+      credits: m.credits,
+      transfers_out: m.transfersOut,
+      transfers_in: m.transfersIn,
+      closing_balance: m.closing,
+      is_manual_override: inTheBook.anchors.some((x) => x.source === "month_opening" && x.date === `${month}-01`),
+      estimated: m.estimated,
+    };
+  }
+
   const record = await getOrCreateMonthBalance(accountId, month);
   if (!record) return null;
 
@@ -532,136 +603,20 @@ export async function getMonthBalanceSummary(
 }
 
 /**
- * Get computed current balances for multiple accounts at once.
- * Returns a map of accountId -> current balance.
- * Batched: 5 aggregate queries total (openings, expenses, credits, transfers out, transfers in)
- * instead of 5×N sequential queries. Falls back to individual lookup for accounts
- * that have no opening balance for the current month (getOrCreateMonthBalance has side effects).
+ * Get computed current balances for multiple accounts at once: accountId -> this month's closing, or
+ * null when it isn't known (a bank or wallet with no balance given and none in a bank message).
  */
 export async function getComputedBalances(
   accountIds: string[],
 ): Promise<Record<string, number | null>> {
-  const result: Record<string, number | null> = {};
-  if (accountIds.length === 0) return result;
+  const components = await getComputedBalanceComponents(accountIds);
+  return Object.fromEntries(accountIds.map((id) => [id, components[id]?.closing ?? null]));
+}
 
-  const db = getDatabase();
-  const month = getCurrentMonth();
-  const { startDate, endDate } = getMonthDateRange(month);
-  const placeholders = accountIds.map(() => "?").join(",");
-
-  // Auto-seed unseeded credit cards with opening = credit_limit (silent, idempotent).
-  await autoSeedCreditCards(accountIds, month);
-
-  // 1. Opening balances for current month (no side-effects — only reads existing rows)
-  const openings = await db.getAllAsync<{ account_id: string; opening_balance: number }>(
-    `SELECT account_id, opening_balance FROM account_month_balances
-     WHERE month = ? AND account_id IN (${placeholders});`,
-    month,
-    ...accountIds,
-  );
-  const openingMap = new Map(openings.map((r) => [r.account_id, r.opening_balance]));
-
-  // 2. Expense totals grouped by account
-  const expenseRows = await db.getAllAsync<{ account_id: string; total: number | null }>(
-    `SELECT account_id, SUM(COALESCE(split_original_amount, amount)) as total FROM expenses
-     WHERE account_id IN (${placeholders}) AND deleted_at IS NULL
-       AND nature = 'realized' AND status = 'approved'
-       AND (reclassified_as_transfer IS NULL OR reclassified_as_transfer = 0)
-       AND date >= ? AND date <= ?
-     GROUP BY account_id;`,
-    ...accountIds,
-    startDate,
-    endDate,
-  );
-  const expenseMap = new Map(expenseRows.map((r) => [r.account_id, r.total ?? 0]));
-
-  // 3. Credit totals grouped by account
-  const creditRows = await db.getAllAsync<{ account_id: string; total: number | null }>(
-    `SELECT account_id, SUM(amount) as total FROM expenses
-     WHERE account_id IN (${placeholders}) AND deleted_at IS NULL
-       AND nature = 'credit' AND status = 'approved'
-       AND (reclassified_as_transfer IS NULL OR reclassified_as_transfer = 0)
-       AND date >= ? AND date <= ?
-     GROUP BY account_id;`,
-    ...accountIds,
-    startDate,
-    endDate,
-  );
-  const creditMap = new Map(creditRows.map((r) => [r.account_id, r.total ?? 0]));
-
-  // 4. Transfers OUT grouped by from_account_id
-  const transfersOut = await db.getAllAsync<{ from_account_id: string; total: number | null }>(
-    `SELECT from_account_id, SUM(amount) as total FROM account_transfers
-     WHERE from_account_id IN (${placeholders}) AND deleted_at IS NULL
-       AND date >= ? AND date <= ?
-     GROUP BY from_account_id;`,
-    ...accountIds,
-    startDate,
-    endDate,
-  );
-  const transfersOutMap = new Map(transfersOut.map((r) => [r.from_account_id, r.total ?? 0]));
-
-  // 5. Transfers IN grouped by to_account_id
-  const transfersIn = await db.getAllAsync<{ to_account_id: string; total: number | null }>(
-    `SELECT to_account_id, SUM(amount) as total FROM account_transfers
-     WHERE to_account_id IN (${placeholders}) AND deleted_at IS NULL
-       AND date >= ? AND date <= ?
-     GROUP BY to_account_id;`,
-    ...accountIds,
-    startDate,
-    endDate,
-  );
-  const transfersInMap = new Map(transfersIn.map((r) => [r.to_account_id, r.total ?? 0]));
-
-  // 6. Ledger adjustments (net signed) grouped by account — direction parsed from description marker.
-  const adjustmentRows = await db.getAllAsync<{ account_id: string; amount: number; description: string | null }>(
-    `SELECT account_id, amount, description FROM expenses
-     WHERE account_id IN (${placeholders}) AND deleted_at IS NULL
-       AND nature = 'ledger_adjustment' AND status = 'approved'
-       AND date >= ? AND date <= ?;`,
-    ...accountIds,
-    startDate,
-    endDate,
-  );
-  const adjustmentMap = new Map<string, number>();
-  for (const r of adjustmentRows) {
-    const desc = r.description ?? "";
-    const isNeg = desc.includes(" -]");
-    const delta = isNeg ? -r.amount : r.amount;
-    adjustmentMap.set(r.account_id, (adjustmentMap.get(r.account_id) ?? 0) + delta);
-  }
-
-  // Load account types to pick the right sign convention per account.
-  const types = await db.getAllAsync<{ id: string; account_type: string }>(
-    `SELECT id, account_type FROM financial_accounts WHERE id IN (${placeholders});`,
-    ...accountIds,
-  );
-  const typeMap = new Map(types.map((r) => [r.id, r.account_type]));
-
-  for (const id of accountIds) {
-    const opening = openingMap.get(id);
-    if (opening === undefined) {
-      result[id] = null;
-      continue;
-    }
-    const expenses = expenseMap.get(id) ?? 0;
-    const credits = creditMap.get(id) ?? 0;
-    const tOut = transfersOutMap.get(id) ?? 0;
-    const tIn = transfersInMap.get(id) ?? 0;
-    const adjNet = adjustmentMap.get(id) ?? 0;
-    const isCC = typeMap.get(id) === "credit_card";
-    result[id] = computeClosing({
-      opening,
-      expenses,
-      credits,
-      transfersOut: tOut,
-      transfersIn: tIn,
-      adjustmentNet: adjNet,
-      isCC,
-    });
-  }
-
-  return result;
+/** Banks and wallets whose balance is only an estimate, from the bank's latest message. */
+export async function getEstimatedAccountIds(): Promise<Set<string>> {
+  const book = await getBalanceBook();
+  return new Set([...book.accounts.values()].filter(isEstimated).map((a) => a.id));
 }
 
 export interface BalanceComponents {
@@ -738,9 +693,32 @@ async function autoSeedCreditCards(accountIds: string[], month: string): Promise
  * to show the user *why* closing != sum of expenses.
  */
 export async function getComputedBalanceComponents(
-  accountIds: string[],
+  allIds: string[],
 ): Promise<Record<string, BalanceComponents | null>> {
   const result: Record<string, BalanceComponents | null> = {};
+  if (allIds.length === 0) return result;
+
+  // Everything but credit cards comes from the book.
+  const book = await getBalanceBook();
+  const accountIds: string[] = [];
+  for (const id of allIds) {
+    const a = book.accounts.get(id);
+    if (!a) {
+      accountIds.push(id);
+      continue;
+    }
+    const m = inBook(a) ? monthOf(a, getCurrentMonth()) : null;
+    result[id] = m && {
+      opening: m.opening,
+      expenses: m.expenses,
+      credits: m.credits,
+      transfersOut: m.transfersOut,
+      transfersIn: m.transfersIn,
+      // What the transactions don't explain belongs with the corrections, so the parts still add up.
+      adjustmentNet: round2(m.adjustments + m.unexplained),
+      closing: m.closing,
+    };
+  }
   if (accountIds.length === 0) return result;
 
   const db = getDatabase();
@@ -867,9 +845,11 @@ export async function getComputedBalanceComponents(
 }
 
 /**
- * Check if an account has been seeded (has at least one month balance record).
+ * Check if an account has a balance to count from: one the user gave, or (cards) a saved month.
  */
 export async function isAccountSeeded(accountId: string): Promise<boolean> {
+  const a = (await getBalanceBook()).accounts.get(accountId);
+  if (a) return a.anchors.length > 0;
   const db = getDatabase();
   const row = await db.getFirstAsync<{ count: number }>(
     "SELECT COUNT(*) as count FROM account_month_balances WHERE account_id = ?;",
@@ -965,6 +945,10 @@ export async function adjustAccountAvailable(params: {
   if (!account) throw new Error(`Account ${params.accountId} not found`);
 
   let relevantIds: string[] = [params.accountId];
+  // A bank or wallet: the figure is true from now on, and the difference is worked out, not posted.
+  if (isBankType(account.account_type)) {
+    return confirmBalance({ accountId: params.accountId, userId: params.userId, balance: params.actualAvailable, note: params.description });
+  }
   if (account.account_type === "credit_card" && account.bank_name) {
     const siblings = await db.getAllAsync<{ id: string }>(
       `SELECT id FROM financial_accounts
@@ -1054,6 +1038,10 @@ export async function clearAccountLedger(
   const db = getDatabase();
   await db.runAsync(
     "DELETE FROM account_month_balances WHERE account_id = ?;",
+    accountId,
+  );
+  await db.runAsync(
+    "UPDATE balance_checkpoints SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE account_id = ? AND deleted_at IS NULL;",
     accountId,
   );
   // Soft-delete manual credits (nature='credit' + source='manual') — SMS credits kept

@@ -4,7 +4,7 @@ import { monthsBetween } from "@/services/cash-flow";
 import { effectiveAmountSql } from "@/services/expense-effective-amount";
 import type { Expense } from "@/services/expense-types";
 import { MONEY_IN_FROM } from "@/services/money-in-sql";
-import { LINKED_PART, NOT_PUT_AWAY, REAL_DEBIT, BALANCE_ADJUSTMENTS_FROM, isAdjustmentMoneyIn } from "@/services/my-month";
+import { LINKED_PART, NOT_PUT_AWAY, REAL_DEBIT, BALANCE_ADJUSTMENTS_FROM, getBalanceGapsBetween, isAdjustmentMoneyIn } from "@/services/my-month";
 import { TRANSFERS_TO_INVESTMENTS_FROM } from "@/services/reports/year-review";
 import { getSalaryCreditIdsForMonth } from "@/services/salary-periods";
 import { getMonthDateRange } from "@/utils/budget-helpers";
@@ -34,7 +34,25 @@ export type MyMonthSection =
   | "adjustedIn"
   | "adjustedOut";
 
-export type MyMonthRow = { kind: "expense"; expense: Expense } | { kind: "transfer"; transfer: AccountTransfer };
+/** A confirmed balance's unexplained part: not a transaction, so it opens the account's ledger. */
+export interface GapRow {
+  id: string;
+  accountId: string;
+  date: string;
+  /** Always positive; `isIn` says which way. */
+  amount: number;
+  isIn: boolean;
+  confirmed: number;
+  note: string | null;
+}
+
+export type MyMonthRow =
+  | { kind: "expense"; expense: Expense }
+  | { kind: "transfer"; transfer: AccountTransfer }
+  | { kind: "gap"; gap: GapRow };
+
+export const rowAmount = (r: MyMonthRow): number => (r.kind === "expense" ? r.expense.amount : r.kind === "transfer" ? r.transfer.amount : r.gap.amount);
+export const rowDate = (r: MyMonthRow): string => (r.kind === "expense" ? r.expense.date : r.kind === "transfer" ? r.transfer.date : r.gap.date);
 
 export interface MyMonthGroup {
   title: string;
@@ -46,7 +64,7 @@ const expenses = (list: Expense[]): MyMonthRow[] => list.map((expense) => ({ kin
 const group = (title: string, rows: MyMonthRow[]): MyMonthGroup => ({
   title,
   rows,
-  total: rows.reduce((s, r) => s + (r.kind === "expense" ? r.expense.amount : r.transfer.amount), 0),
+  total: rows.reduce((s, r) => s + rowAmount(r), 0),
 });
 
 export async function getMyMonthGroups(
@@ -159,9 +177,17 @@ export async function getMyMonthGroups(
       `SELECT e.*, fa.account_type AS adj_account_type ${BALANCE_ADJUSTMENTS_FROM} ORDER BY e.date DESC;`,
       ...range,
     );
+    const gaps: MyMonthRow[] = (await getBalanceGapsBetween(startDate, endDate))
+      .filter((g) => g.gap > 0 === wantIn)
+      .map((g) => ({
+        kind: "gap",
+        gap: { id: g.checkpointId, accountId: g.accountId, date: g.date, amount: Math.abs(g.gap), isIn: wantIn, confirmed: g.confirmed, note: g.note },
+      }));
     return group(
       wantIn ? "Balance adjustments in" : "Balance adjustments out",
-      expenses(rows.filter((r) => isAdjustmentMoneyIn(r.description ?? null, r.adj_account_type) === wantIn)),
+      [...gaps, ...expenses(rows.filter((r) => isAdjustmentMoneyIn(r.description ?? null, r.adj_account_type) === wantIn))].sort((x, y) =>
+        rowDate(y).localeCompare(rowDate(x)),
+      ),
     );
   };
   const saved = () => Promise.all([fd(), sip(), linked(), transfers()]);

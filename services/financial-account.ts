@@ -889,6 +889,7 @@ export async function hardDeleteAccount(accountId: string): Promise<boolean> {
     // Delete related data
     await db.runAsync("DELETE FROM account_credits WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM account_month_balances WHERE account_id = ?;", accountId);
+    await db.runAsync("DELETE FROM balance_checkpoints WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM account_payment_modes WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM demat_portfolio_snapshots WHERE account_id = ?;", accountId);
     // Unlink expenses (don't delete them)

@@ -604,6 +604,7 @@ export async function cleanupData(
       for (const acct of accounts) {
         // Delete ledger + snapshot data
         await db.runAsync("DELETE FROM account_month_balances WHERE account_id = ?;", acct.id);
+        await db.runAsync("DELETE FROM balance_checkpoints WHERE account_id = ?;", acct.id);
         await db.runAsync("DELETE FROM account_credits WHERE account_id = ?;", acct.id);
         await db.runAsync("DELETE FROM account_payment_modes WHERE account_id = ?;", acct.id);
         await db.runAsync("DELETE FROM account_transfers WHERE from_account_id = ? OR to_account_id = ?;", acct.id, acct.id);

@@ -10,6 +10,7 @@ import {
   SPENT_WHERE,
   SPOTTED_WHERE,
   WAITING_WHERE,
+  getBalanceGapsBetween,
   isAdjustmentMoneyIn,
 } from "@/services/my-month";
 import {
@@ -190,6 +191,12 @@ async function monthFigures(userId: string, months: string[]): Promise<Map<strin
     if (!f) continue;
     if (isAdjustmentMoneyIn(a.description, a.account_type)) f.adjustedIn += a.amount;
     else f.adjustedOut += a.amount;
+  }
+  for (const g of await getBalanceGapsBetween(startDate, endDate)) {
+    const f = out.get(g.date.slice(0, 7));
+    if (!f) continue;
+    if (g.gap > 0) f.adjustedIn += g.gap;
+    else f.adjustedOut -= g.gap;
   }
   return out;
 }

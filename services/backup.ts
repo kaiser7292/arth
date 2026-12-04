@@ -1,5 +1,6 @@
 import { clearHealthSnapshot } from "@/services/reports/health-snapshot";
 import { backfillCreditKinds, reconcileSettlementKinds } from "@/database/credit-kind-backfill";
+import { carryOverOldBalances } from "@/database/carry-over-balances";
 import { repairSlidReminderDates } from "@/database/reminder-date-repair";
 import { exportSettings, importSettings, type SettingValue } from "@/services/backup-settings";
 import { getDatabase } from "@/database";
@@ -96,6 +97,7 @@ export const BACKUP_TABLES = [
   "hisaab_entries",
   "account_payment_modes",
   "account_month_balances",
+  "balance_checkpoints",
   "account_credits",
   // investment_contributions moved here (was Level 3) so it precedes
   // account_transfers — account_transfers.linked_contribution_id FKs into
@@ -758,6 +760,16 @@ export async function restoreFromData(
           WHERE account_type IN ('demat', 'pension');
         `);
       } catch { /* investment_products may not exist on a very old backup — fine, next app-open pass catches it once the schema migration has run */ }
+
+      // Post-restore: a backup from before balance checkpoints (migration 102) holds the old saved
+      // month openings. Keep the figures it showed where working them out afresh gives another one.
+      if (!data.balance_checkpoints) {
+        try {
+          await carryOverOldBalances(db);
+        } catch (e) {
+          console.warn("[backup] restore: couldn't carry the old balances over", e);
+        }
+      }
     });
   } finally {
     await db.execAsync("PRAGMA foreign_keys = ON;");
