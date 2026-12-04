@@ -72,7 +72,7 @@ My Month keeps money with other people apart from income and spending. On a bill
 
 ## Common situations
 
-**Pull down to refresh.** On the Home tab and most account screens (Bank Accounts, Credit Cards, Wallets, Account Ledger, Account Detail, Demat Account Details), pull down to reload all data.
+**Pull down to refresh.** On the Home tab and most account screens (Bank Accounts, Credit Cards, Wallets, Account Ledger, Account Detail, a demat account), pull down to reload all data.
 
 **Review Queue shows 20+ items from old SMS.** Arth scans the last 180 days by default. Tap **Catch up** to swipe through them quickly, or go to Review Queue → filter to **Auto-Detected** → **Reject all** / **Approve all**.
 

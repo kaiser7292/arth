@@ -202,6 +202,16 @@ const FILES = [
   "app/settings/voice-input.tsx",
   "app/settings/zebpay-connect.tsx",
   "components/settings/AppUpdateRow.tsx",
+  "app/demat/snapshots/[id].tsx",
+  "app/demat/gains.tsx",
+  "components/demat/AccountTop.tsx",
+  "components/demat/DematParts.tsx",
+  "components/demat/HistoryTab.tsx",
+  "components/demat/HoldingTab.tsx",
+  "components/demat/SalesList.tsx",
+  "components/demat/SimpleMoneyTab.tsx",
+  "components/demat/SnapshotMonths.tsx",
+  "components/demat/SnapshotSheet.tsx",
 ];
 
 const DIRS = ["components/expense", "components/expense/catch-up"];

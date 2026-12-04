@@ -84,14 +84,13 @@ Opening balance (start of month)
 - **Fixed deposit** - the principal, until it matures and closes. See [Investments and fixed deposits](investments).
 - **Demat** - shows **fund** (idle cash with broker) + **portfolio** (invested value). Each account card displays the combined total when both fund and portfolio exist, with a breakdown subtitle. The portfolio trend chart is interactive - tap any data point to see exact values and dates. Move money in/out via transfers. When you transfer money **out** of a demat account (demat as the "From Account"), the idle fund is automatically reduced.
 
-## Demat Account Details
+## A demat account's page
 
-Tap the **Investments** card on Home, then tap a demat account to open the **Demat Account Details** screen. It shows:
+Tap the **Investments** card on Home, then tap a demat account. The top shows what it's worth now, made up of **Holdings** and **Idle cash**, and how much you've **Added** and **Withdrawn** in all. Below are three pages:
 
-- **Portfolio Summary** - total portfolio value, idle cash/fund, and combined total across all demat accounts.
-- **Deposited / Withdrawn / Net Invested** - running totals computed from all transfers into and out of the demat account. Deposited = transfers in (fund + portfolio). Withdrawn = transfers out. Net Invested = Deposited − Withdrawn.
-- **Trend chart** - last 12 weeks of portfolio + fund, plotted per-account with a combined "Total" line when you have multiple accounts. **Tap any point** on the chart to see the exact value and date in a tooltip. A dashed vertical line highlights the selected week.
-- **Per-account breakdown** - each account shows its combined total (portfolio + fund) as the primary number, with a subtitle breaking down the two components.
+- **Snapshot** - what the account was worth each day, month by month. The latest month is open; tap another to open it. Beside a month is what the market made or lost you in it, and beside each day the same for that day. Money you added or withdrew is listed under its day and never counted as a gain. Tap a day to change or delete what's saved for it. Tap **+ Snapshot** to add one.
+- **Holding** - what your linked broker held at its last sync, with what you paid and the profit or loss on each. Search by name or amount (like >5000), or sort. **Sync** opens the broker's page.
+- **History** - gains and money in and out for each financial year, by quarter. Tap a quarter to see its sales, grouped into long-term and short-term. Tap a sale from a broker report to correct what it cost or how it's taxed. This needs **Broker historic records** on in Settings > Customise Arth; without it, History shows only money in and out.
 
 ## Common situations
 

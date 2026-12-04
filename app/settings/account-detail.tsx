@@ -746,7 +746,7 @@ export default function AccountDetailScreen() {
               </View>
               <View className="flex-1">
                 <Text className="text-body font-semibold text-foreground">
-                  Demat Account Details
+                  Snapshots, holdings and history
                 </Text>
                 <Text className="text-label text-muted-foreground mt-0.5">
                   {dematSnapshotCount > 0 ? `${dematSnapshotCount} snapshots recorded` : "No snapshots yet"}

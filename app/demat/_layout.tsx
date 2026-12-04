@@ -8,7 +8,7 @@ export default function DematStackLayout() {
     <Stack
       screenOptions={screenOptions}
     >
-      <Stack.Screen name="snapshots/[id]" options={{ title: "Demat Account Details" }} />
+      <Stack.Screen name="snapshots/[id]" options={{ title: "" }} />
       <Stack.Screen name="import" options={{ title: "Upload historic records" }} />
       <Stack.Screen name="gains" options={{ title: "Sales" }} />
     </Stack>

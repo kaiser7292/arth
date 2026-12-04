@@ -200,6 +200,8 @@
 
 **Lists of things you keep** (Accounts, Reminders, Vault) look like Transactions: `GroupHeading`/`DrawerCell` with `flat`, rows from `components/ui/EntryRow.tsx`, no cards. They pass `startOpen` so every group starts open; elsewhere only the first does. On every grouped list a search opens all groups, so a match is never hidden (`hooks/use-group-drawers.ts`). `groupSequence` on a `ListField` fixes the order of its groups.
 
+**A demat account's page** (`app/demat/snapshots/[id].tsx`) uses the same look, with pieces in `components/demat/`: `AccountTop` (value, figures, tabs), `SnapshotMonths` and `SnapshotSheet` (the days, and adding, changing or deleting one), `HoldingTab`, `HistoryTab` (or `SimpleMoneyTab` with broker records off), and `SalesList` in `app/demat/gains.tsx`. Each day's value and gain come from `buildDematMonths` in `services/demat-statement.ts`. See it with invented data at `preview/demat.tsx`.
+
 ## Row dividers
 
 Lines go between rows only. `Card` and `Rows` run `trimEdgeDividers` (`utils/row-dividers.ts`) over their children, removing `border-t border-border` from the first row and `border-b border-border` from the last. A row component that draws its own line reads a `lastRow` prop and registers with `drawsOwnDivider`. Use `Rows` for any box of rows that isn't a Card.
