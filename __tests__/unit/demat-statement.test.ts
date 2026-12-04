@@ -129,4 +129,14 @@ describe("buildDematMonths", () => {
     );
     expect(list[0]).toMatchObject({ month: "2026-10", gain: 1000 });
   });
+
+  it("measures a gain from the last snapshot, not from a day money moved", () => {
+    const list = months(
+      [{ date: "2026-09-10", value: 50000 }, { date: "2026-10-05", value: 61000 }],
+      [],
+      [t("in1", "2026-10-04", 10000)],
+      "2026-10-31",
+    );
+    expect(list[0].days[0]).toMatchObject({ date: "2026-10-05", gain: 1000, gainSince: "2026-09-10" });
+  });
 });

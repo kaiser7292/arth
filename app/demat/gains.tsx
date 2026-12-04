@@ -30,6 +30,7 @@ export default function DematGainsScreen() {
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<HistorySale | null>(null);
   const [cost, setCost] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
   const [assetClass, setAssetClass] = useState<Exclude<AssetClass, "crypto">>("equity");
 
   const load = useCallback(async () => {
@@ -51,18 +52,24 @@ export default function DematGainsScreen() {
   const open = (s: HistorySale) => {
     setCost(s.buyValue > 0 ? String(s.buyValue) : "");
     setAssetClass(s.assetClass === "crypto" ? "equity" : s.assetClass);
+    setSaveFailed(false);
     setEditing(s);
   };
 
   const save = async () => {
     if (!editing?.id) return;
     const parsed = parseFloat(cost.replace(/,/g, ""));
-    await correctGain(editing.id, {
-      ...(Number.isFinite(parsed) && parsed >= 0 && parsed !== editing.buyValue ? { cost: parsed } : {}),
-      ...(isCapitalGain(editing) && assetClass !== editing.assetClass ? { assetClass } : {}),
-      ...(isCapitalGain(editing) && editing.checkReason && !/₹0 cost/.test(editing.checkReason) ? { assetClass } : {}),
-    });
-    setEditing(null);
+    setSaveFailed(false);
+    try {
+      await correctGain(editing.id, {
+        ...(Number.isFinite(parsed) && parsed >= 0 && parsed !== editing.buyValue ? { cost: parsed } : {}),
+        ...(isCapitalGain(editing) && assetClass !== editing.assetClass ? { assetClass } : {}),
+        ...(isCapitalGain(editing) && editing.checkReason && !/₹0 cost/.test(editing.checkReason) ? { assetClass } : {}),
+      });
+      setEditing(null);
+    } catch {
+      setSaveFailed(true);
+    }
   };
 
   const inQuarter = QUARTERS.find((x) => String(x.q) === quarter);
@@ -93,6 +100,7 @@ export default function DematGainsScreen() {
               <SegmentedControl accessibilityLabel="Taxed as" options={CLASSES} value={assetClass} onChange={setAssetClass} className="mb-4" />
             </>
           ) : null}
+          {saveFailed ? <Text className="text-meta mb-3" style={{ color: theme.danger }}>Couldn&apos;t save. Try again.</Text> : null}
           <Button title="Save" onPress={() => void save()} />
         </ScrollView>
       </Sheet>

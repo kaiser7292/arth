@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { Text } from "@/components/ui";
@@ -12,16 +12,21 @@ import { FlatGroup, FyStepper, GroupNote, MoneyQuarters } from "./DematParts";
 export function SimpleMoneyTab({ accountId }: { accountId: string }) {
   const currentFy = fyOf(todayIso());
   const [fy, setFy] = useState(currentFy);
-  const [money, setMoney] = useState<DetectedMoney | null>(null);
+  const [money, setMoney] = useState<(DetectedMoney & { fy: number }) | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(true);
 
+  // Stepping through years quickly: only the last one asked for is shown.
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++request.current;
     try {
-      setMoney(await getDetectedMoney(accountId, fy));
+      const next = await getDetectedMoney(accountId, fy);
+      if (mine !== request.current) return;
+      setMoney({ ...next, fy });
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (mine === request.current) setFailed(true);
     }
   }, [accountId, fy]);
   useDataRefresh(load);
@@ -31,7 +36,7 @@ export function SimpleMoneyTab({ accountId }: { accountId: string }) {
 
   return (
     <View>
-      <FyStepper fy={fy} currentFy={currentFy} onChange={setFy} />
+      <FyStepper fy={money.fy} currentFy={currentFy} onChange={setFy} />
       {money.count === 0 ? (
         <Text className="text-body text-muted-foreground text-center px-8 py-8">No transfers detected for this year.</Text>
       ) : (

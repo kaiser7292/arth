@@ -5,7 +5,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useAlert } from "@/hooks/use-alert";
 import { useTheme } from "@/hooks/use-theme";
 import { addOrUpdateFundSnapshot, addOrUpdateSnapshot, deleteFundSnapshot, deleteSnapshot } from "@/services/financial-account";
-import type { DematDay } from "@/services/demat-statement";
+import { cashAsOf, type DematDay, type DematMonth } from "@/services/demat-statement";
 import { formatDisplayDate } from "@/utils/date";
 import { formatAmount } from "@/utils/format";
 import { todayIso } from "@/utils/local-date";
@@ -21,12 +21,12 @@ const readAmount = (text: string): number | null => {
 export function SnapshotSheet({
   accountId,
   target,
-  latestCash,
+  months,
   onClose,
 }: {
   accountId: string;
   target: SnapshotTarget | null;
-  latestCash: number | null;
+  months: DematMonth[];
   onClose: () => void;
 }) {
   const theme = useTheme();
@@ -54,6 +54,8 @@ export function SnapshotSheet({
   const hasCash = !day || day.cashSnap != null;
   const holdingsValue = readAmount(holdings);
   const cashValue = readAmount(cash);
+  // What a blank cash box stands for: the cash as it was on the chosen day, not today's.
+  const known = cashAsOf(months, date);
 
   const save = async () => {
     if (saving) return;
@@ -68,15 +70,17 @@ export function SnapshotSheet({
     }
     // A withdrawal can leave idle cash below zero (it's taken off cash even when holdings were
     // sold). Carrying that forward would read as a loss on this snapshot - ask instead.
-    if (!day && cashBlank && latestCash != null && latestCash < 0) {
-      setError({ field: "cash", text: "Enter today's idle cash - it went below zero after a withdrawal" });
+    if (!day && cashBlank && known.value != null && known.value < 0) {
+      setError({ field: "cash", text: "Enter that day's idle cash - it went below zero after a withdrawal" });
       return;
     }
     setSaving(true);
     try {
       if (hasHoldings) await addOrUpdateSnapshot(accountId, date, holdingsValue as number);
-      // Left blank, the last known cash is carried forward as a saved figure, so it can be edited later.
-      const cashToSave = hasCash ? (cashBlank ? latestCash : cashValue) : null;
+      // Left blank, the last known cash is carried forward as a saved figure, so it can be edited
+      // later. A day that already has its own keeps it.
+      const carried = known.savedThatDay ? null : known.value;
+      const cashToSave = hasCash ? (cashBlank ? carried : cashValue) : null;
       if (cashToSave != null) await addOrUpdateFundSnapshot(accountId, date, cashToSave);
       onClose();
     } catch {
@@ -145,7 +149,7 @@ export function SnapshotSheet({
             autoFocus={!hasHoldings}
             error={error?.field === "cash" ? error.text : undefined}
             placeholder={
-              day || latestCash == null ? "e.g. 5,000" : latestCash >= 0 ? `Leave blank to carry ${formatAmount(latestCash)}` : "Idle cash today (needed)"
+              day || known.value == null ? "e.g. 5,000" : known.value >= 0 ? `Leave blank for ${formatAmount(known.value)}` : "Idle cash that day (needed)"
             }
             containerClassName="mb-4"
           />

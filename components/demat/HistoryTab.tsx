@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { Button, Text } from "@/components/ui";
@@ -22,12 +22,17 @@ export function HistoryTab({ accountId }: { accountId: string }) {
   const [history, setHistory] = useState<AccountHistory | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // Stepping through years quickly: only the last one asked for is shown.
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++request.current;
     try {
-      setHistory(await getAccountHistory(accountId, fy));
+      const next = await getAccountHistory(accountId, fy);
+      if (mine !== request.current) return;
+      setHistory(next);
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (mine === request.current) setFailed(true);
     }
   }, [accountId, fy]);
   useDataRefresh(load);
@@ -37,10 +42,11 @@ export function HistoryTab({ accountId }: { accountId: string }) {
   return (
     <HistoryView
       history={history}
-      fy={fy}
+      // The year the figures are for, until the next one is ready.
+      fy={history.fy}
       currentFy={currentFy}
       onFy={setFy}
-      onSales={(params) => router.push({ pathname: "/demat/gains", params: { accountId, fy: String(fy), ...params } })}
+      onSales={(params) => router.push({ pathname: "/demat/gains", params: { accountId, fy: String(history.fy), ...params } })}
       onImport={() => router.push({ pathname: "/demat/import", params: { accountId } })}
     />
   );

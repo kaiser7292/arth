@@ -102,6 +102,7 @@ export function buildDematMonths(
   let holdings = 0;
   let idle: number | null = null;
   let prev = 0;
+  // The last snapshot: a gain covers everything since it, money-only days in between included.
   let prevDate: string | null = null;
   let tracking = false;
   for (const date of dates) {
@@ -150,11 +151,25 @@ export function buildDematMonths(
     bucket.days.push(day);
     bucket.gain = round2(bucket.gain + gain);
     prev = value;
-    prevDate = date;
-    if (hasSnapshot) tracking = true;
+    if (hasSnapshot) {
+      tracking = true;
+      prevDate = date;
+    }
   }
   for (const m of months) m.days.reverse();
   return months.reverse();
+}
+
+/**
+ * Idle cash as it stood on a day, and whether that day has a figure of its own. For a snapshot
+ * added for a past day, whose cash isn't today's.
+ */
+export function cashAsOf(months: readonly DematMonth[], date: string): { value: number | null; savedThatDay: boolean } {
+  for (const m of months) {
+    const day = m.days.find((d) => d.date <= date);
+    if (day) return { value: day.cash, savedThatDay: day.date === date && day.cashSnap != null };
+  }
+  return { value: null, savedThatDay: false };
 }
 
 export async function getDematStatement(accountId: string): Promise<DematMonth[]> {

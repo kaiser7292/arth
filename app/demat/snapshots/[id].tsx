@@ -108,7 +108,7 @@ export default function DematAccountScreen() {
       {page && tab === "snapshot" && (
         <FAB icon="add" label="Snapshot" onPress={() => setTarget({ kind: "add" })} accessibilityLabel="Add snapshot" />
       )}
-      <SnapshotSheet accountId={id} target={target} latestCash={page?.cash ?? null} onClose={() => setTarget(null)} />
+      <SnapshotSheet accountId={id} target={target} months={page?.months ?? []} onClose={() => setTarget(null)} />
     </ScreenContainer>
   );
 }
