@@ -12,6 +12,7 @@
  * but never logged or transmitted.
  */
 
+import { claimSmsForUpiPayment, withUpiPaymentsHeld } from "@/services/upi-pay";
 import { isBeforeStartDate } from "@/services/start-date";
 import { cleanDueLabel } from "@/services/sms/due-description";
 import { FILL_MODE_FROM_ACCOUNT_SQL } from "@/services/expense-defaults";
@@ -57,6 +58,17 @@ export interface SmsExpenseResult {
  * @param rawBody - Original SMS text
  */
 export async function createExpenseFromSms(
+  userId: string,
+  pendingSmsId: string,
+  parsed: ParsedSMS,
+  rawBody: string,
+  smsDate?: number,
+): Promise<SmsExpenseResult> {
+  // While a "Pay by UPI" payment is open, its answer and its SMS must not be recorded at once.
+  return withUpiPaymentsHeld(() => createFromSms(userId, pendingSmsId, parsed, rawBody, smsDate));
+}
+
+async function createFromSms(
   userId: string,
   pendingSmsId: string,
   parsed: ParsedSMS,
@@ -504,6 +516,31 @@ export async function createExpenseFromSms(
     // For realized transactions, check if a matching forecast exists
     if (isRealized) {
       const date = parsed.date ?? fallbackDate;
+
+      // A Hisaab payment made through "Pay by UPI" and already recorded: this is the bank's message
+      // about it, so it fills that one in instead of adding a second.
+      const settled = await claimSmsForUpiPayment({
+        userId,
+        type: parsed.type,
+        amount: parsed.amount,
+        accountId: accountId ?? null,
+        accountType: parsed.accountType ?? null,
+        paymentMode: parsed.paymentMode ?? null,
+        smsDate,
+        rawBody,
+        rawMerchant: rawMerchantName,
+        transactionTime,
+      });
+      if (settled) {
+        // A wallet or a nickname template has no digits to find the account by; this also tries the name.
+        if (!settled.hasAccount) {
+          await linkExpenseToAccount(userId, settled.expenseId, parsed.cardLast4, parsed.bank, parsed.accountNickname);
+        }
+        await markSmsProcessed(pendingSmsId, settled.expenseId);
+        await bumpDataVersion();
+        // Nothing new to review or alert about.
+        return { success: true, expenseId: null, isCredit: false, error: null };
+      }
 
       // Discover the account first so we can use account_id for matching
       const matchAccountId = accountId ?? null;

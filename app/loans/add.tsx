@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useRef, useState, useCallback, useMemo } from "react";
 import { ChoiceField } from "@/components/ui/ChoiceField";
 import { View, ScrollView, KeyboardAvoidingView, Pressable, Platform } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -96,6 +96,8 @@ export default function AddLoanScreen() {
 
   // v17.5.0 — historical state (backfill when adding a loan already in progress)
   const [emisAlreadyPaid, setEmisAlreadyPaid] = useState("0");
+  /** How many were paid when the loan was opened for editing. */
+  const paidAtOpen = useRef(0);
 
   const [saving, setSaving] = useState(false);
 
@@ -162,6 +164,7 @@ export default function AddLoanScreen() {
         (e) => e.status === "paid" || e.status === "prepaid",
       ).length;
       setEmisAlreadyPaid(String(paid));
+      paidAtOpen.current = paid;
     })();
   }, [loanId]);
 
@@ -246,11 +249,10 @@ export default function AddLoanScreen() {
         savedLoanId = await createLoan(payload);
       }
 
-      // v17.5.0 — apply backfill. updateLoan already preserved paid_count
-      // from existing schedule; for edit, we still re-backfill to honor any
-      // user-tweaked value. For add, this marks the first N installments paid.
+      // Mark the first N paid, for a loan added part-way. On an edit only when N was changed: it's a
+      // count, so marking the first N again would mark a missed EMI as paid.
       const backfill = parseInt(emisAlreadyPaid, 10);
-      if (!isNaN(backfill) && backfill > 0) {
+      if (!isNaN(backfill) && backfill > 0 && !(isEdit && backfill === paidAtOpen.current)) {
         await backfillPaidInstallments(savedLoanId, backfill);
       }
 

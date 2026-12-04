@@ -1,11 +1,14 @@
-import { FormulaTextInput, ReportAmount } from "@/components/ui";
-import { useState } from "react";
+import { ReportAmount } from "@/components/ui";
+import { useCallback, useRef, useState } from "react";
+import { useRouter } from "expo-router";
 
-import { View, ScrollView, Pressable, TextInput } from "react-native";
+import { View, ScrollView, Pressable } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
-import { Card, EmptyState, LoadingState, ScreenContainer, SectionHeader, Text } from "@/components/ui";
+import { Card, EmptyState, Input, LoadingState, ScreenContainer, SectionHeader, Text } from "@/components/ui";
+import { LumpSumCard } from "@/components/loans/LumpSumCard";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useDataRefresh } from "@/hooks/use-data-refresh";
 
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { settingsStorage } from "@/services/storage";
@@ -15,12 +18,16 @@ import {
   type LoanPayoffInputs,
   type LoanPayoffReport,
 } from "@/services/reports/loan-payoff-report";
+import { bestSaving } from "@/services/reports/loan-lump-sum";
 import {
   exportLoanPayoffPDF,
   sharePDF,
 } from "@/services/reports/report-pdf-export";
 import { useTheme } from "@/hooks/use-theme";
 import { useAlert } from "@/hooks/use-alert";
+
+/** What was typed, as a whole amount; empty or not a number = none. */
+const amountOf = (text: string) => Math.max(0, Math.round(Number(text.replace(/,/g, "")) || 0));
 
 const INPUTS_KEY = "report_loan_payoff_inputs";
 
@@ -102,34 +109,60 @@ function StrategyCard({
 
 export default function LoanPayoffReportScreen() {
   const alert = useAlert();
+  const router = useRouter();
   const { colorScheme, colors } = useColorScheme();
   const theme = useTheme();
   const tint = theme.primary;
 
-  const [inputs, setInputs] = useState<LoanPayoffInputs>(loadSavedInputs);
+  const [inputs] = useState<LoanPayoffInputs>(loadSavedInputs);
   const [report, setReport] = useState<LoanPayoffReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [showSheet, setShowSheet] = useState(true);
   const [noLoans, setNoLoans] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [extraText, setExtraText] = useState(String(inputs.extraMonthlyAmount));
+  const [oneTimeText, setOneTimeText] = useState(inputs.oneTimeAmount > 0 ? String(inputs.oneTimeAmount) : "");
+  const [extraText, setExtraText] = useState(inputs.extraMonthlyAmount > 0 ? String(inputs.extraMonthlyAmount) : "");
+  const nothingEntered = amountOf(oneTimeText) === 0 && amountOf(extraText) === 0;
 
-  async function generate() {
-    const amount = parseInt(extraText, 10) || DEFAULT_LOAN_PAYOFF_INPUTS.extraMonthlyAmount;
-    const finalInputs = { extraMonthlyAmount: amount };
-    setInputs(finalInputs);
-    settingsStorage.set(INPUTS_KEY, JSON.stringify(finalInputs));
+  /** What the open report was worked out for; null while the questions show. */
+  const openInputs = useRef<LoanPayoffInputs | null>(null);
+  const loadSeq = useRef(0);
+
+  // Only the latest load may change the screen.
+  const load = useCallback(async (forInputs: LoanPayoffInputs) => {
+    const seq = ++loadSeq.current;
+    try {
+      const data = await generateLoanPayoffReport(DEFAULT_USER_ID, forInputs);
+      if (seq !== loadSeq.current) return;
+      setReport(data);
+      setNoLoans(!data);
+    } catch {
+      // Already logged. A report that's open stays; a new one shows "Could not generate report".
+    }
+    if (seq === loadSeq.current) setLoading(false);
+  }, []);
+
+  // Back from recording a prepayment: work the open report out again on the loan as it is now.
+  useDataRefresh(
+    useCallback(async () => {
+      if (openInputs.current) await load(openInputs.current);
+    }, [load]),
+  );
+
+  function generate() {
+    const next = { oneTimeAmount: amountOf(oneTimeText), extraMonthlyAmount: amountOf(extraText) };
+    settingsStorage.set(INPUTS_KEY, JSON.stringify(next));
+    openInputs.current = next;
+    setReport(null);
     setShowSheet(false);
     setLoading(true);
-    try {
-      const data = await generateLoanPayoffReport(DEFAULT_USER_ID, finalInputs);
-      if (!data) {
-        setNoLoans(true);
-      } else {
-        setReport(data);
-      }
-    } catch {}
-    setLoading(false);
+    void load(next);
+  }
+
+  function reconfigure() {
+    openInputs.current = null;
+    loadSeq.current++;
+    setShowSheet(true);
   }
 
   async function handleExportPDF() {
@@ -162,28 +195,33 @@ export default function LoanPayoffReportScreen() {
       <ScreenContainer padTop={false}>
         <View className="px-4 pt-4 flex-1">
           <Text className="text-body font-bold text-foreground mb-1">
-            Extra monthly payment
+            What could you pay beyond your EMIs?
           </Text>
           <Text className="text-label text-muted-foreground mb-6">
-            How much extra can you put toward debt each month, beyond your regular EMIs?
+            Fill in either or both. Each is worked out on its own, and nothing is saved to your loans.
           </Text>
 
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-            Extra amount per month
-          </Text>
-          <FormulaTextInput
-            className="bg-card border border-border rounded-card px-4 py-3 text-body text-foreground"
+          <Input
+            label="One-time payment"
+            value={oneTimeText}
+            onChangeText={setOneTimeText}
+            formula
+            placeholder="200000"
+            containerClassName="mb-4"
+          />
+          <Input
+            label="Extra every month"
             value={extraText}
             onChangeText={setExtraText}
-            keyboardType="numeric"
+            formula
             placeholder="10000"
-            placeholderTextColor={theme.mutedForeground}
           />
 
           <Pressable
             onPress={generate}
+            disabled={nothingEntered}
             className="rounded-card p-3.5 items-center mt-6"
-            style={{ backgroundColor: tint }}
+            style={{ backgroundColor: tint, opacity: nothingEntered ? 0.5 : 1 }}
             accessibilityRole="button"
           >
             <Text className="text-body font-semibold text-primary-foreground">Generate report</Text>
@@ -209,7 +247,7 @@ export default function LoanPayoffReportScreen() {
           <Text className="text-heading font-medium text-foreground mt-4">
             Could not generate report
           </Text>
-          <Pressable onPress={() => setShowSheet(true)} className="mt-4">
+          <Pressable onPress={reconfigure} className="mt-4">
             <Text className="text-body font-medium" style={{ color: tint }}>Try again</Text>
           </Pressable>
         </View>
@@ -228,7 +266,7 @@ export default function LoanPayoffReportScreen() {
           <Text className="text-label text-muted-foreground opacity-60">
             Generated {new Date(report.generatedAt).toLocaleDateString()}
           </Text>
-          <Pressable onPress={() => setShowSheet(true)} hitSlop={8}>
+          <Pressable onPress={reconfigure} hitSlop={8}>
             <Text className="text-label font-medium" style={{ color: tint }}>Reconfigure</Text>
           </Pressable>
         </View>
@@ -252,8 +290,8 @@ export default function LoanPayoffReportScreen() {
               <Text className="text-body font-bold text-foreground">{report.weightedAvgRate.toFixed(1)}%</Text>
             </View>
             <View className="flex-1 bg-card rounded-card p-3 border border-border">
-              <Text className="text-label text-muted-foreground">Extra/mo</Text>
-              <Text className="text-body font-bold text-foreground" style={{ color: theme.success }}><ReportAmount value={report.inputs.extraMonthlyAmount} /></Text>
+              <Text className="text-label text-muted-foreground">{report.inputs.extraMonthlyAmount > 0 ? "Extra/mo" : "One-time"}</Text>
+              <Text className="text-body font-bold text-foreground" style={{ color: theme.success }}><ReportAmount value={report.inputs.extraMonthlyAmount || report.inputs.oneTimeAmount} /></Text>
             </View>
           </View>
         </View>
@@ -275,9 +313,40 @@ export default function LoanPayoffReportScreen() {
                   EMI <ReportAmount value={loan.emiAmount} />
                 </Text>
               </View>
+              {loan.unmarked > 0 && (
+                <Text className="text-label text-muted-foreground mt-1">
+                  {loan.unmarked === 1 ? "1 EMI due before today isn't marked paid. It's" : `${loan.unmarked} EMIs due before today aren't marked paid. They're`} counted as paid here.
+                </Text>
+              )}
             </Card>
           ))}
         </View>
+
+        {/* One payment now */}
+        {report.inputs.oneTimeAmount > 0 && (
+          <View className="px-4 mt-4">
+            <SectionHeader title="If You Pay Once, Now" />
+            <Text className="text-label text-muted-foreground mb-2">
+              What <ReportAmount value={report.inputs.oneTimeAmount} /> does{report.lumpSums.length > 1 ? " on each loan, if all of it goes there" : ""}.
+            </Text>
+            {report.lumpSums.map((r, i) => (
+              <LumpSumCard
+                key={r.loanId}
+                r={r}
+                best={i === 0 && report.lumpSums.length > 1 && bestSaving(r) > 0}
+                onRecord={(strategy) =>
+                  router.push({ pathname: "/loans/[id]/prepayment", params: { id: r.loanId, amount: String(r.amount), strategy } })
+                }
+                onOpenLoan={() => router.push({ pathname: "/loans/[id]", params: { id: r.loanId } })}
+              />
+            ))}
+            {report.lumpSumSkipped.length > 0 && (
+              <Text className="text-label text-muted-foreground">
+                Not compared, as they're in another currency: {report.lumpSumSkipped.join(", ")}.
+              </Text>
+            )}
+          </View>
+        )}
 
         {/* Natural vs Optimized */}
         <View className="px-4 mt-4">
@@ -296,9 +365,10 @@ export default function LoanPayoffReportScreen() {
           </Card>
         </View>
 
-        {/* Strategies */}
+        {/* Strategies: only with something extra every month. */}
+        {report.inputs.extraMonthlyAmount > 0 && (
         <View className="px-4 mt-4">
-          <SectionHeader title="With Extra Payments" />
+          <SectionHeader title="With Extra Every Month" />
           <View className="mb-3">
             <StrategyCard
               strategy={report.avalanche}
@@ -312,6 +382,7 @@ export default function LoanPayoffReportScreen() {
             colorScheme={colorScheme}
           />
         </View>
+        )}
 
         {/* After debt-free */}
         <View className="px-4 mt-4">

@@ -100,6 +100,9 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("rule_suggestions_dismissed", "string"),
   P("subscription_reviewed__", "number"),
   P("hisaab_reminded__", "number"),
+  S("upi_receive_id", "string"),
+  S("upi_pay_pending", "string", DEVICE("a UPI payment being made on this phone right now; expires in 3 days")),
+  S("upi_pay_awaiting_sms", "string", DEVICE("recorded UPI payments whose bank SMS is due on this phone; expires in 3 days")),
   P("month_end_confirmed__", "string"),
   // Broker links point at Arth accounts (restored with the database)
   S("kite_linked_account_id", "string"),

@@ -36,10 +36,10 @@ export function needsNudge(personId: string, now: number): boolean {
   return last == null || now - last > REMIND_QUIET_DAYS * 86400000;
 }
 
-export function reminderMessage(name: string, balance: number, lastEntryDate: string | null): string {
+export function reminderMessage(name: string, balance: number, lastEntryDate: string | null, upiId?: string | null): string {
   const firstName = name.trim().split(/\s+/)[0] || name;
   const since = lastEntryDate ? ` (last entry ${lastEntryDate})` : "";
-  return `Hi ${firstName}, a quick reminder about ${formatAmount(balance)} pending on our hisaab${since}. Thanks!`;
+  return `Hi ${firstName}, a quick reminder about ${formatAmount(balance)} pending on our hisaab${since}.${upiId ? ` You can pay me on UPI: ${upiId}.` : ""} Thanks!`;
 }
 
 /** Full settlement of the current balance, not linked to any account. */

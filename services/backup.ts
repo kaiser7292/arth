@@ -812,6 +812,14 @@ export async function restoreFromData(
 
   invalidateTemplateCache(); // restored templates replace the cached ones
   clearHealthSnapshot(); // the saved Financial Health was this phone's old data
+  // Loan schedules in an older backup can miss a prepayment or correction.
+  try {
+    const { repairLoanSchedules } = await import("./loan-accounts");
+    await repairLoanSchedules();
+  } catch (e) {
+    console.warn("[backup] restore: couldn't check loan schedules", e);
+  }
+
   await bumpDataVersion();
   return { success: true, tablesRestored, totalRows, failedRows, error: null };
 }

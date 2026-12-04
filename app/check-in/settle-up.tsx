@@ -12,6 +12,7 @@ import {
   markSettled,
   reminderMessage,
 } from "@/services/settle-up-check";
+import { getMyUpiIds } from "@/services/upi-pay";
 import { formatDateForDisplay } from "@/utils/expense-validation";
 import { formatAmount } from "@/utils/format";
 
@@ -52,7 +53,8 @@ export default function SettleUpScreen() {
           // Opening the share sheet can't be taken back, so no Undo for this one.
           undoable: false,
           run: async () => {
-            await Share.share({ message: reminderMessage(p.name, p.balance, p.lastEntryDate) });
+            const [upiId] = await getMyUpiIds(DEFAULT_USER_ID).catch(() => []);
+            await Share.share({ message: reminderMessage(p.name, p.balance, p.lastEntryDate, upiId) });
             markReminded(p.id);
           },
           message: `Reminder ready for ${p.name}`,

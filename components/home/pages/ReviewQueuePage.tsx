@@ -622,25 +622,15 @@ export function ReviewQueuePage({ showHeader = false }: { showHeader?: boolean }
 
   const renderExpenseActions = useCallback(
     (expense: Expense) => {
-      const isForecast = expense.nature === "forecast";
-      const isOverdue = isForecast && expense.due_date != null && expense.due_date < today;
-
       return (
-        <View className="flex-row items-center ml-2">
-          {isForecast && (
-            <View className="px-1.5 py-0.5 rounded mr-2" style={{ backgroundColor: isOverdue ? theme.alpha("danger", 0.08) : theme.alpha("warning", 0.08) }}>
-              <Text
-                className="text-label font-semibold"
-                style={{ color: isOverdue ? theme.danger : theme.warning }}
-              >
-                {isOverdue ? "OVERDUE" : "FORECAST"}
-              </Text>
-            </View>
-          )}
+        <View className="flex-row items-center shrink-0" style={{ gap: 12 }}>
           <Pressable
             onPress={() => handleApprove(expense.id)}
-            className="w-9 h-9 rounded-full items-center justify-center mr-2"
+            className="w-9 h-9 rounded-full items-center justify-center"
             style={{ backgroundColor: theme.alpha("success", 0.08) }}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Approve"
           >
             <Ionicons name="checkmark" size={18} color={theme.success} />
           </Pressable>
@@ -648,13 +638,16 @@ export function ReviewQueuePage({ showHeader = false }: { showHeader?: boolean }
             onPress={() => handleReject(expense.id)}
             className="w-9 h-9 rounded-full items-center justify-center"
             style={{ backgroundColor: theme.alpha("danger", 0.08) }}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Reject"
           >
             <Ionicons name="close" size={18} color={theme.danger} />
           </Pressable>
         </View>
       );
     },
-    [handleApprove, handleReject, colorScheme, today],
+    [handleApprove, handleReject, colorScheme],
   );
 
   const totalItems = counts.all;
@@ -1038,7 +1031,14 @@ export function ReviewQueuePage({ showHeader = false }: { showHeader?: boolean }
               paymentMode={paymentMode}
               account={account}
               onPress={() => handleTap(exp.id)}
-              rightElement={renderExpenseActions(exp)}
+              statusOverride={
+                exp.nature !== "forecast"
+                  ? undefined
+                  : exp.due_date != null && exp.due_date < today
+                    ? { label: "Overdue", tone: "danger" }
+                    : { label: "Forecast", tone: "warning" }
+              }
+              actions={renderExpenseActions(exp)}
             />
           );
         }}

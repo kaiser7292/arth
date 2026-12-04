@@ -582,6 +582,7 @@ export default function LoanDetailScreen() {
         loan={loan}
         schedule={schedule}
         prepayments={prepayments}
+        corrections={corrections}
         onClose={() => setForeclosureSheetVisible(false)}
         onForeclose={async (payload) => {
           setForeclosureSheetVisible(false);

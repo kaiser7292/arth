@@ -220,7 +220,7 @@ describe("applyPrepayment (reduce_tenure)", () => {
 
   it("reduce_tenure: shortens schedule while keeping EMI", () => {
     const schedule = generateSchedule(axisParams);
-    for (let i = 0; i < 5; i++) schedule[i].status = "paid";
+    for (let i = 0; i < 6; i++) schedule[i].status = "paid";
 
     const newSchedule = applyPrepayment(schedule, axisParams, {
       prepayment_date: "2024-10-01",
@@ -241,7 +241,7 @@ describe("applyPrepayment (reduce_tenure)", () => {
 
   it("reduce_emi: keeps remaining months, reduces EMI", () => {
     const schedule = generateSchedule(axisParams);
-    for (let i = 0; i < 5; i++) schedule[i].status = "paid";
+    for (let i = 0; i < 6; i++) schedule[i].status = "paid";
 
     const newSchedule = applyPrepayment(schedule, axisParams, {
       prepayment_date: "2024-10-01",
@@ -253,7 +253,7 @@ describe("applyPrepayment (reduce_tenure)", () => {
     });
 
     const newScheduled = newSchedule.filter((e) => e.status === "scheduled");
-    // Should have ≈ 55 remaining (60 - 5 paid)
+    // Should have ≈ 54 remaining (60 - 6 paid)
     expect(newScheduled.length).toBeGreaterThanOrEqual(50);
     expect(newScheduled.length).toBeLessThanOrEqual(56);
     // New EMI should be less than original 22317

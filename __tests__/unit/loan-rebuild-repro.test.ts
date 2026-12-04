@@ -27,8 +27,8 @@ const loan: LoanParams = {
 describe("rebuild repro — prepayment updates amortization", () => {
   it("reduce_tenure: prepayment shortens tail and shifts principal/interest", () => {
     const original = generateSchedule(loan);
-    // Simulate 3 EMIs paid
-    for (let i = 0; i < 3; i++) original[i].status = "paid";
+    // Simulate 4 EMIs paid (the 4th fell due the day before the prepayment)
+    for (let i = 0; i < 4; i++) original[i].status = "paid";
 
     const afterPrepay = applyPrepayment(original, loan, {
       prepayment_date: "2026-05-02",
@@ -43,22 +43,22 @@ describe("rebuild repro — prepayment updates amortization", () => {
     // 1. Total installments should be less than 60 (tail shortened)
     expect(afterPrepay.length).toBeLessThan(60);
 
-    // 2. First unpaid installment (#4) should have the SAME EMI as original
+    // 2. First unpaid installment (#5) should have the SAME EMI as original
     //    but a LOWER opening_principal (because prepayment reduced it).
-    const originalInst4 = original[3];
-    const newInst4 = afterPrepay.find((e) => e.installment_num === 4)!;
+    const originalInst4 = original[4];
+    const newInst4 = afterPrepay.find((e) => e.installment_num === 5)!;
     expect(newInst4).toBeDefined();
     expect(newInst4.emi_amount).toBe(loan.emi_amount); // EMI unchanged
     expect(newInst4.opening_principal).toBeLessThan(originalInst4.opening_principal);
 
-    // 3. Principal component on #4 should be GREATER than original
+    // 3. Principal component on #5 should be GREATER than original
     //    (less interest → more principal eaten per EMI)
     expect(newInst4.principal_component).toBeGreaterThan(originalInst4.principal_component);
   });
 
   it("reduce_emi: prepayment lowers EMI on future installments", () => {
     const original = generateSchedule(loan);
-    for (let i = 0; i < 3; i++) original[i].status = "paid";
+    for (let i = 0; i < 4; i++) original[i].status = "paid";
 
     const afterPrepay = applyPrepayment(original, loan, {
       prepayment_date: "2026-05-02",
@@ -75,7 +75,7 @@ describe("rebuild repro — prepayment updates amortization", () => {
     expect(newScheduled.length).toBeLessThanOrEqual(58);
 
     // First unpaid installment should have a LOWER EMI than original
-    const newInst4 = afterPrepay.find((e) => e.installment_num === 4)!;
+    const newInst4 = afterPrepay.find((e) => e.installment_num === 5)!;
     expect(newInst4).toBeDefined();
     expect(newInst4.emi_amount).toBeLessThan(loan.emi_amount);
   });
@@ -88,7 +88,7 @@ describe("rebuild repro — prepayment updates amortization", () => {
     // against the sanctioned ₹21,247.
     const fresh = generateSchedule(loan);
     // Stamp first 3 paid.
-    for (let i = 0; i < 3; i++) fresh[i].status = "paid";
+    for (let i = 0; i < 4; i++) fresh[i].status = "paid";
     const afterFirst = applyPrepayment(fresh, loan, {
       prepayment_date: "2026-05-02",
       amount: 100000,
@@ -98,7 +98,7 @@ describe("rebuild repro — prepayment updates amortization", () => {
       strategy: "reduce_emi",
     });
     // Tail EMI after first reduce_emi prepayment.
-    const firstTail = afterFirst.find((e) => e.installment_num === 4)!;
+    const firstTail = afterFirst.find((e) => e.installment_num === 5)!;
     const newCurrentEmi = firstTail.emi_amount;
     expect(newCurrentEmi).toBeLessThan(loan.emi_amount);
 
@@ -108,9 +108,9 @@ describe("rebuild repro — prepayment updates amortization", () => {
     // v17.5.13+: gate is `< currentEmi`, so this prepayment respects the
     // reduce_emi strategy and further reduces the tail EMI.
     //
-    // Stamp installment #4 as paid so the second prepayment lands after
+    // Stamp installment #5 as paid so the second prepayment lands after
     // the fresh batch of "scheduled" entries in afterFirst.
-    afterFirst[3].status = "paid";
+    afterFirst[4].status = "paid";
     const afterSecond = applyPrepayment(afterFirst, loan, {
       prepayment_date: "2026-06-02",
       amount: newCurrentEmi,
@@ -119,7 +119,7 @@ describe("rebuild repro — prepayment updates amortization", () => {
       kind: "part_payment",
       strategy: "reduce_emi",
     });
-    const secondTail = afterSecond.find((e) => e.installment_num === 5);
+    const secondTail = afterSecond.find((e) => e.installment_num === 6);
     expect(secondTail).toBeDefined();
     // Tail EMI should drop further — strictly less than newCurrentEmi.
     expect(secondTail!.emi_amount).toBeLessThan(newCurrentEmi);
@@ -131,7 +131,7 @@ describe("rebuild repro — prepayment updates amortization", () => {
     // amount equalled currentEmi. Pre-v17.5.14 engine used `net < currentEmi`
     // as the gate, so strategy pick was silently ignored.
     const fresh = generateSchedule(loan);
-    for (let i = 0; i < 3; i++) fresh[i].status = "paid";
+    for (let i = 0; i < 4; i++) fresh[i].status = "paid";
 
     // Gross = exactly one EMI (21,247). Charge + GST = 250 + 45 = 295.
     // net = 21,247 − 295 = 20,952 < 21,247. Pre-v17.5.14 gate fires, trivial
@@ -146,7 +146,7 @@ describe("rebuild repro — prepayment updates amortization", () => {
       strategy: "reduce_emi",
     });
 
-    const newInst4 = afterPrepay.find((e) => e.installment_num === 4)!;
+    const newInst4 = afterPrepay.find((e) => e.installment_num === 5)!;
     expect(newInst4).toBeDefined();
     // Tail EMI should drop — strictly less than sanctioned.
     expect(newInst4.emi_amount).toBeLessThan(loan.emi_amount);
@@ -156,7 +156,7 @@ describe("rebuild repro — prepayment updates amortization", () => {
     // Mirrors what rebuildLoanSchedule does: generate fresh, stamp N paid,
     // replay prepayment via applyPrepayment.
     const fresh = generateSchedule(loan);
-    const paidCount = 3;
+    const paidCount = 4;
     const schedule = fresh.map((e) => ({
       ...e,
       status: (e.installment_num <= paidCount ? "paid" : "scheduled") as
@@ -172,11 +172,11 @@ describe("rebuild repro — prepayment updates amortization", () => {
       strategy: "reduce_tenure",
     });
 
-    // The rebuilt schedule's first scheduled installment (#4) should have
-    // different opening_principal than the original #4 (because prepayment
+    // The rebuilt schedule's first scheduled installment (#5) should have
+    // different opening_principal than the original #5 (because prepayment
     // reduced it).
-    const orig4 = fresh.find((e) => e.installment_num === 4)!;
-    const new4 = afterRebuild.find((e) => e.installment_num === 4)!;
+    const orig4 = fresh.find((e) => e.installment_num === 5)!;
+    const new4 = afterRebuild.find((e) => e.installment_num === 5)!;
     expect(new4).toBeDefined();
     expect(new4.opening_principal).not.toBe(orig4.opening_principal);
     expect(afterRebuild.length).toBeLessThan(fresh.length);

@@ -80,6 +80,8 @@ Tap **Record prepayment** on loan detail. Enter:
   - **Reduce Tenure** - EMI stays the same, loan ends earlier (you save more interest this way)
   - **Reduce EMI** - tenure stays the same, every future EMI is smaller
 
+To compare the two before you pay, use **Goals → Loans & debt → Payoff plan** and fill in **One-time payment** (see [Reports](reports)).
+
 ### Small prepayments (≤ one EMI)
 
 When you pay anything up to exactly one EMI extra, Arth uses the **trivial path**: the money just reduces principal, and no strategy choice is offered. The tenure and EMI stay unchanged; the last installment will absorb a small saving. This matches how banks actually process sub-EMI part-payments on statements.
@@ -102,7 +104,7 @@ Sometimes the bank's actual outstanding doesn't exactly match Arth's formula - r
 - **Remaining EMIs** (optional - inferred if blank)
 - **Reason** (free-text note to yourself)
 
-From the correction forward, Arth regenerates the amortization using your overridden numbers. Prepayments recorded after a correction apply on top of the corrected baseline. You can edit or delete a correction later; the schedule rebuilds cleanly either way.
+From the correction forward, Arth regenerates the amortization using your overridden numbers. Prepayments recorded after a correction apply on top of the corrected baseline. If both have the same date, the bank's balance is taken to include the prepayment, unless you entered both that day with the correction first. You can edit or delete a correction later; the schedule rebuilds cleanly either way.
 
 ## Foreclose quote
 

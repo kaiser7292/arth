@@ -21,6 +21,7 @@ When you split an expense with someone (e.g. you paid ₹1000 for a dinner, ₹4
 - `services/expense-splits.ts` (single-person split) / `services/expense-multi-split.ts` (multi-person, per-leg amounts) — create/edit/remove the split + its linked hisaab entry together.
 - `services/hisaab-export-pdf.ts` / `hisaab-export-excel.ts` — export.
 - `services/hisaab-import.ts` — bulk import.
+- `services/upi-pay.ts` — Pay / Ask by UPI (`app/hisaab/pay.tsx`, `app/hisaab/request.tsx`): builds the `upi://pay` link, keeps the unanswered payment in MMKV, records it on the user's yes, and keeps the bank SMS from adding a second transaction in either order (`claimSmsForUpiPayment` is called by `sms-to-expense.ts`). UPI IDs: `hisaab_persons.upi_id` (theirs), `financial_accounts.upi_ids` (yours).
 
 **Tables:** `hisaab_persons`, `hisaab_entries` (has `linked_expense_id`), `expense_splits` (the bridge: maps one expense → one-or-more persons + each one's share + the resulting `hisaab_entry_id`).
 

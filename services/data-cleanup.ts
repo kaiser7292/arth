@@ -9,6 +9,7 @@
 
 import { clearHealthSnapshot } from "@/services/reports/health-snapshot";
 import { getDatabase } from "@/database";
+import { dropBinnedPaybackEntries } from "@/services/hisaab-payback";
 import { bumpDataVersion } from "@/services/settings";
 import { formatLocalDate } from "@/utils/fiscal-year";
 
@@ -364,16 +365,24 @@ export async function cleanupData(
         ...params,
       );
 
+      // The same for a spend split between several people. The split rows point at the entries, so they go first.
+      const splitEntries = await db.getAllAsync<{ id: string }>(
+        `SELECT hisaab_entry_id AS id FROM expense_splits
+         WHERE hisaab_entry_id IS NOT NULL AND expense_id IN (SELECT id FROM expenses WHERE ${condition});`,
+        ...params,
+      );
+      await db.runAsync(`DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
+      for (const s of splitEntries) await db.runAsync("DELETE FROM hisaab_entries WHERE id = ?;", s.id);
+
       // Clear FK references pointing to expenses we're about to delete
       await db.runAsync(`UPDATE expenses SET refund_of_expense_id = NULL WHERE refund_of_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
       await db.runAsync(`UPDATE expenses SET matched_forecast_id = NULL WHERE matched_forecast_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
       // Delete (not just unlink) pending_sms records so a rescan can re-detect the same SMS
       await db.runAsync(`DELETE FROM pending_sms WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
+      await dropBinnedPaybackEntries(db, condition, params);
       await db.runAsync(`UPDATE hisaab_entries SET linked_expense_id = NULL WHERE linked_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
       // Legacy column: pre-migration-005 hisaab entries may still reference these via linked_account_credit_id.
       await db.runAsync(`UPDATE hisaab_entries SET linked_account_credit_id = NULL WHERE linked_account_credit_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
-      // Delete expense splits referencing these expenses
-      await db.runAsync(`DELETE FROM expense_splits WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
       await db.runAsync(`DELETE FROM household_expense_shares WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
       await db.runAsync(`DELETE FROM ai_jobs WHERE kind IN ('category', 'context') AND ref_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
 

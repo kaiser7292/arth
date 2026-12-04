@@ -1,18 +1,26 @@
 import {
-  getLoanOutstandingAt,
+  getCorrections,
   getSchedule,
   listAllLoansWithBankName,
+  loanRateAt,
+  loanToTerms,
 } from "@/services/loan-accounts";
+import { getCurrency } from "@/services/locale-preferences";
+import { bestSaving, loanPosition, lumpSumOnLoan, type LumpSumResult } from "./loan-lump-sum";
 import { toIsoDate } from "@/utils/date";
 import { logger } from "@/utils/logger";
 
 // ─── Public types ────────────────────────────────────────
 
 export interface LoanPayoffInputs {
+  /** One payment made now; 0 = none. */
+  oneTimeAmount: number;
+  /** 0 = none. */
   extraMonthlyAmount: number;
 }
 
 export const DEFAULT_LOAN_PAYOFF_INPUTS: LoanPayoffInputs = {
+  oneTimeAmount: 0,
   extraMonthlyAmount: 10000,
 };
 
@@ -25,6 +33,8 @@ export interface LoanDetail {
   emiAmount: number;
   remainingMonths: number;
   naturalEndDate: string;
+  /** EMIs due before today that aren't marked paid; the report counts them as paid. */
+  unmarked: number;
 }
 
 export interface PayoffStep {
@@ -65,6 +75,11 @@ export interface LoanPayoffReport {
   totalMonthlyEMI: number;
   weightedAvgRate: number;
 
+  /** The one-time payment on each loan, the one it saves most on first. Empty when there's none. */
+  lumpSums: LumpSumResult[];
+  /** Loans in another currency, left out of the one-time payment. */
+  lumpSumSkipped: string[];
+
   naturalTotalInterest: number;
   naturalEndDate: string;
   naturalMonths: number;
@@ -95,6 +110,7 @@ interface LoanSimState {
 
 // ─── Main entry point ────────────────────────────────────
 
+/** Null when there are no active loans; throws when it can't be worked out. */
 export async function generateLoanPayoffReport(
   userId: string,
   inputs: LoanPayoffInputs,
@@ -107,6 +123,9 @@ export async function generateLoanPayoffReport(
     if (activeLoans.length === 0) return null;
 
     const loanDetails: LoanDetail[] = [];
+    const lumpSums: LumpSumResult[] = [];
+    const lumpSumSkipped: string[] = [];
+    const home = getCurrency();
     let totalOutstanding = 0;
     let totalMonthlyEMI = 0;
     let weightedRateSum = 0;
@@ -115,35 +134,58 @@ export async function generateLoanPayoffReport(
     let naturalMaxMonths = 0;
 
     for (const loan of activeLoans) {
-      const outstanding = await getLoanOutstandingAt(loan.id, today);
-      if (outstanding <= 0) continue;
-
-      const schedule = await getSchedule(loan.id);
-      const remaining = schedule.filter((e) => e.status === "scheduled");
+      const [schedule, corrections] = await Promise.all([
+        getSchedule(loan.id),
+        getCorrections(loan.id),
+      ]);
+      // As it stands now: prepayments and corrections may have changed the balance, EMI and rate.
+      const rate = loanRateAt(loan, corrections, today);
+      const position = loanPosition(schedule, rate, corrections, today);
+      if (!position) continue;
+      const { outstanding, emi, remaining } = position;
+      const name = `${loan.bank_name} ${capitalize(loan.loan_type)} Loan`;
       const remainingMonths = remaining.length;
       const remainingInterest = remaining.reduce(
         (sum, e) => sum + e.interest_component,
         0,
       );
-      const naturalEnd =
-        remaining.length > 0
-          ? remaining[remaining.length - 1].due_date
-          : today;
+      const naturalEnd = remaining[remaining.length - 1].due_date;
+
+      if (inputs.oneTimeAmount > 0) {
+        if (home !== "NONE" && loan.currency !== home) {
+          lumpSumSkipped.push(name);
+        } else {
+          lumpSums.push(
+            lumpSumOnLoan({
+              loanId: loan.id,
+              loanName: name,
+              amount: inputs.oneTimeAmount,
+              position,
+              terms: loanToTerms(loan),
+              schedule,
+              corrections,
+              today,
+              roundMode: loan.round_mode ?? "rupee",
+            }),
+          );
+        }
+      }
 
       loanDetails.push({
         id: loan.id,
-        name: `${loan.bank_name} ${capitalize(loan.loan_type)} Loan`,
+        name,
         bankName: loan.bank_name,
         outstanding,
-        interestRate: loan.interest_rate_pa,
-        emiAmount: loan.emi_amount,
+        interestRate: rate,
+        emiAmount: emi,
         remainingMonths,
         naturalEndDate: naturalEnd,
+        unmarked: position.unmarked,
       });
 
       totalOutstanding += outstanding;
-      totalMonthlyEMI += loan.emi_amount;
-      weightedRateSum += outstanding * loan.interest_rate_pa;
+      totalMonthlyEMI += emi;
+      weightedRateSum += outstanding * rate;
       naturalTotalInterest += remainingInterest;
 
       if (naturalEnd > naturalMaxEndDate) naturalMaxEndDate = naturalEnd;
@@ -152,6 +194,7 @@ export async function generateLoanPayoffReport(
     }
 
     if (loanDetails.length === 0) return null;
+    lumpSums.sort((a, b) => bestSaving(b) - bestSaving(a));
 
     const weightedAvgRate = weightedRateSum / totalOutstanding;
 
@@ -184,6 +227,9 @@ export async function generateLoanPayoffReport(
       totalMonthlyEMI: round2(totalMonthlyEMI),
       weightedAvgRate: round2(weightedAvgRate),
 
+      lumpSums,
+      lumpSumSkipped,
+
       naturalTotalInterest: round2(naturalTotalInterest),
       naturalEndDate: naturalMaxEndDate,
       naturalMonths: naturalMaxMonths,
@@ -202,7 +248,7 @@ export async function generateLoanPayoffReport(
     };
   } catch (err) {
     logger.error("generateLoanPayoffReport failed", err);
-    return null;
+    throw err;
   }
 }
 

@@ -16,6 +16,7 @@ import { createManualAccount, closeAccount, reopenAccount } from "@/services/fin
 import {
     applyPrepayment,
     computeEMI,
+    compareLoanEvents,
     computeOutstandingAt,
     generateSchedule,
     type Correction,
@@ -1062,6 +1063,19 @@ export async function updateLoan(
     );
   }
 
+  // A correction sets the EMI and rate from its date on. One that only repeated the loan's old figure
+  // follows the new one, or the edit would change nothing after it. EMIs are compared in whole rupees:
+  // one Arth worked out is saved in paise, and the correction form rounds it.
+  for (const f of ["emi_amount", "interest_rate_pa"] as const) {
+    const v = input[f];
+    if (v === undefined || v === existing[f]) continue;
+    await db.runAsync(
+      `UPDATE loan_corrections SET ${f} = ?, updated_at = datetime('now')
+        WHERE loan_account_id = ? AND deleted_at IS NULL AND ${f === "emi_amount" ? "ROUND(emi_amount) = ROUND(?)" : `${f} = ?`};`,
+      v, loanId, existing[f],
+    );
+  }
+
   // Mirror bank_name + account_label + account_identifier onto financial_accounts.
   // v17.6.0 — account_identifier now takes precedence over agreement_id for
   // the FA's identifier (SMS matching uses it). Only fall back to agreement_id
@@ -1106,27 +1120,8 @@ export async function updateLoan(
 
   // Regenerate schedule if amortization-affecting fields changed
   if (scheduleAffected) {
-    const updated = await getLoanById(loanId);
-    if (!updated) throw new Error(`Loan ${loanId} vanished mid-update`);
-    const currentSchedule = await getSchedule(loanId);
-    const paidCount = currentSchedule.filter(
-      (e) => e.status === "paid" || e.status === "prepaid",
-    ).length;
-
-    const newSchedule = generateSchedule(loanToParams(updated));
-
-    await db.withTransactionAsync(async () => {
-      await db.runAsync(
-        "DELETE FROM loan_schedule_entries WHERE loan_account_id = ?;",
-        loanId,
-      );
-      await batchInsertScheduleEntries(db, loanId, newSchedule);
-    });
-
-    // Restore paid status on the first `paidCount` installments
-    if (paidCount > 0) {
-      await backfillPaidInstallments(loanId, paidCount);
-    }
+    // The same instalments stay paid, and recorded prepayments and corrections are replayed.
+    await rebuildLoanSchedule(loanId);
   }
 
   bumpDataVersion();
@@ -1380,180 +1375,192 @@ export async function deletePrepayment(prepaymentId: string): Promise<void> {
 }
 
 /**
- * Rebuild a loan's schedule from scratch. Respects the full stack of
- * adjustments in the correct chronological order:
- *
- *   1. Generate a fresh amortization schedule from loan params.
- *   2. Restore paid/prepaid status on the first N installments.
- *   3. For every (correction | prepayment) event in date order:
- *      - Correction: truncate the tail, replace it with a regen based on
- *        (corrected outstanding, corrected EMI, corrected tenure).
- *      - Prepayment: apply via the engine's applyPrepayment helper.
- *   4. Preserve paid/prepaid status on any regenerated installment whose
- *      due_date matches an installment that was paid/prepaid in the
- *      previous schedule (so a correction dated before the last paid EMI
- *      doesn't silently wipe paid state on later installments).
+ * A loan's schedule worked out from its terms, with every prepayment and correction replayed in the
+ * order they happened (compareLoanEvents). Instalments keep the row they have in `previous` (found
+ * by number): its id, status and linked expense. One marked paid is never dropped: if the loan now
+ * ends before it, it stays with nothing in it to pay off. Pure.
  */
-async function rebuildLoanSchedule(loanId: string): Promise<void> {
-  const db = getDatabase();
-  const loan = await getLoanById(loanId);
-  if (!loan) throw new Error("Loan not found");
+export function replayLoanSchedule(
+  loan: LoanAccount,
+  previous: LoanScheduleEntry[],
+  prepayments: LoanPrepaymentRow[],
+  corrections: LoanCorrectionRow[],
+): LoanScheduleEntry[] {
+  const before = new Map(previous.map((e) => [e.installment_num, e]));
+  const withStatus = (list: ScheduleEntry[]) => list.map((e) => ({ ...e, status: before.get(e.installment_num)?.status ?? ("scheduled" as const) }));
+  let schedule = withStatus(generateSchedule(loanToParams(loan)));
 
-  const previous = await getSchedule(loanId);
-  const paidCount = previous.filter(
-    (e) => e.status === "paid" || e.status === "prepaid",
-  ).length;
+  const events = [
+    ...prepayments.map((p) => ({ kind: "prepayment" as const, date: p.prepayment_date, created_at: p.created_at, foreclosure: p.kind === "foreclosure", row: p })),
+    ...corrections.map((c) => ({ kind: "correction" as const, date: c.effective_date, created_at: c.created_at, row: c })),
+  ].sort(compareLoanEvents);
 
-  // Capture paid/prepaid metadata by due_date from the previous schedule so
-  // we can re-stamp them onto the regenerated tail if a correction moves
-  // things around.
-  const paidByDate = new Map<
-    string,
-    {
-      status: "paid" | "prepaid";
-      linked_expense_id: string | null;
-      paid_date: string | null;
-      paid_amount: number | null;
-    }
-  >();
-  for (const e of previous) {
-    if (e.status === "paid" || e.status === "prepaid") {
-      paidByDate.set(e.due_date, {
-        status: e.status,
-        linked_expense_id: e.linked_expense_id,
-        paid_date: e.paid_date,
-        paid_amount: e.paid_amount,
-      });
-    }
-  }
-
-  // Fresh base schedule
-  const freshSchedule = generateSchedule(loanToParams(loan));
-
-  let schedule: ScheduleEntry[] = freshSchedule.map((e) => ({
-    ...e,
-    status: e.installment_num <= paidCount ? "paid" : "scheduled",
-  }));
-
-  // Collect and interleave corrections + prepayments by date. On ties,
-  // prepayments process first so the correction reflects the post-prepay
-  // baseline (matches user mental model: "I prepaid, then the bank sent
-  // me this corrected outstanding").
-  const prepayments = await getPrepayments(loanId);
-  const corrections = await getCorrections(loanId);
-
-  type Event =
-    | { kind: "prepayment"; date: string; row: LoanPrepaymentRow }
-    | { kind: "correction"; date: string; row: LoanCorrectionRow };
-
-  const events: Event[] = [
-    ...prepayments.map((p) => ({ kind: "prepayment" as const, date: p.prepayment_date, row: p })),
-    ...corrections.map((c) => ({ kind: "correction" as const, date: c.effective_date, row: c })),
-  ].sort((a, b) => {
-    if (a.date !== b.date) return a.date.localeCompare(b.date);
-    // Same date: prepayment first, then correction
-    return a.kind === "prepayment" ? -1 : 1;
-  });
-
-  let engineParams = loanToParams(loan);
   let runningLoan = loan;
   for (const evt of events) {
     if (evt.kind === "prepayment") {
-      const p = evt.row;
-      schedule = applyPrepayment(schedule, engineParams, {
-        prepayment_date: p.prepayment_date,
-        amount: p.amount,
-        prepayment_charge: p.prepayment_charge,
-        gst_on_charge: p.gst_on_charge,
-        kind: p.kind,
-        strategy: p.strategy ?? undefined,
-      });
+      schedule = withStatus(applyPrepayment(schedule, loanToParams(runningLoan), toPrepaymentEngineType([evt.row])[0]));
     } else {
-      schedule = applyCorrection(schedule, runningLoan, evt.row);
+      schedule = withStatus(applyCorrection(schedule, runningLoan, evt.row));
       // v1.2.0 — if correction carried a rate override, propagate it so
       // subsequent prepayments and corrections use the new rate.
       if (evt.row.interest_rate_pa != null) {
         runningLoan = { ...runningLoan, interest_rate_pa: evt.row.interest_rate_pa };
-        engineParams = { ...engineParams, interest_rate_pa: evt.row.interest_rate_pa };
       }
     }
   }
 
-  // Re-stamp paid/prepaid status on any regenerated installment whose due_date
-  // was paid in the previous schedule but got overwritten as "scheduled" by a
-  // tail regeneration (e.g., a correction dated before the last paid EMI).
-  const stamped: Array<ScheduleEntry & {
-    linked_expense_id?: string | null;
-    paid_date?: string | null;
-    paid_amount?: number | null;
-  }> = schedule.map((e) => {
-    if (e.status === "scheduled") {
-      const prior = paidByDate.get(e.due_date);
-      if (prior) {
-        return {
-          ...e,
-          status: prior.status,
-          linked_expense_id: prior.linked_expense_id,
-          paid_date: prior.paid_date,
-          paid_amount: prior.paid_amount,
-        };
-      }
-    }
-    return e;
+  const rows: LoanScheduleEntry[] = schedule.map((e) => {
+    const old = before.get(e.installment_num);
+    // Only marked paid, with no expense behind it: the paid date and amount were the schedule's own, so they follow it.
+    const assumed = old != null && !old.linked_expense_id && old.paid_date === old.due_date && old.paid_amount === old.emi_amount;
+    return {
+      ...e,
+      id: old?.id ?? e.id,
+      loan_account_id: loan.id,
+      linked_expense_id: old?.linked_expense_id ?? null,
+      paid_date: assumed ? e.due_date : (old?.paid_date ?? null),
+      paid_amount: assumed ? e.emi_amount : (old?.paid_amount ?? null),
+    };
   });
+  const inSchedule = new Set(rows.map((e) => e.installment_num));
+  const paidBeyond = previous
+    .filter((e) => isPaidEntry(e) && !inSchedule.has(e.installment_num))
+    .map((e) => ({ ...e, opening_principal: 0, principal_component: 0, interest_component: 0, closing_principal: 0 }));
+  return [...rows, ...paidBeyond].sort((a, b) => a.installment_num - b.installment_num);
+}
 
-  // Dedup safety-net: guard against duplicate installment_num slipping through
-  // (would crash the INSERT with UNIQUE(loan_account_id, installment_num)).
-  // Keep the last occurrence per installment_num, then renumber from 1.
-  const byNum = new Map<number, typeof stamped[number]>();
-  for (const e of stamped.sort((a, b) => a.installment_num - b.installment_num)) {
-    byNum.set(e.installment_num, e);
+const isPaidEntry = (e: { status: string }) => e.status === "paid" || e.status === "prepaid";
+
+/**
+ * Work a loan's schedule out again (replayLoanSchedule) and save it. `repair` writes only when
+ * something changed, and leaves the loan alone if an instalment marked paid would end up beyond
+ * the loan's end. Returns whether it wrote.
+ */
+async function rebuildLoanSchedule(loanId: string, repair = false): Promise<boolean> {
+  const db = getDatabase();
+  const loan = await getLoanById(loanId);
+  if (!loan) throw new Error("Loan not found");
+
+  const [previous, prepayments, corrections] = await Promise.all([
+    getSchedule(loanId),
+    getPrepayments(loanId),
+    getCorrections(loanId),
+  ]);
+  const before = new Map(previous.map((e) => [e.installment_num, e]));
+  const rows = replayLoanSchedule(loan, previous, prepayments, corrections);
+  const keptIds = new Set(rows.map((e) => e.id));
+  const gone = previous.filter((e) => !keptIds.has(e.id));
+
+  if (repair) {
+    const same = (a: number, b: number) => Math.abs(a - b) < 0.005;
+    const unchanged =
+      gone.length === 0 &&
+      rows.every((e) => {
+        const old = before.get(e.installment_num);
+        return (
+          !!old &&
+          old.due_date === e.due_date &&
+          same(old.opening_principal, e.opening_principal) &&
+          same(old.emi_amount, e.emi_amount) &&
+          same(old.principal_component, e.principal_component) &&
+          same(old.interest_component, e.interest_component) &&
+          same(old.closing_principal, e.closing_principal)
+        );
+      });
+    if (unchanged) return false;
+    if (rows.some((e) => isPaidEntry(e) && e.opening_principal === 0 && (before.get(e.installment_num)?.opening_principal ?? 0) > 0)) {
+      logger.warn("Loan schedule repair skipped: an instalment marked paid would be beyond the loan's end");
+      return false;
+    }
   }
-  const deduped = Array.from(byNum.values()).sort(
-    (a, b) => a.installment_num - b.installment_num,
-  );
 
-  // Persist: wipe and reinsert inside a single transaction. Batch INSERTs via
-  // multi-row VALUES to amortize fsync cost (120 serial inserts → 3 chunks).
+  // Rows are updated in place, never deleted and put back: deleting one would cut the link from
+  // the expense that paid it. Batched, to amortize fsync cost.
   const CHUNK = 50;
   await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      "DELETE FROM loan_schedule_entries WHERE loan_account_id = ?;",
-      loanId,
-    );
-    for (let i = 0; i < deduped.length; i += CHUNK) {
-      const chunk = deduped.slice(i, i + CHUNK);
-      const placeholders = chunk
-        .map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .join(", ");
-      const values: (string | number | null)[] = [];
-      for (const entry of chunk) {
-        values.push(
-          entry.id,
-          loanId,
-          entry.installment_num,
-          entry.due_date,
-          entry.opening_principal,
-          entry.emi_amount,
-          entry.principal_component,
-          entry.interest_component,
-          entry.closing_principal,
-          entry.status,
-          entry.linked_expense_id ?? null,
-          entry.paid_date ?? null,
-          entry.paid_amount ?? null,
-        );
-      }
+    for (let i = 0; i < gone.length; i += CHUNK) {
+      const ids = gone.slice(i, i + CHUNK).map((e) => e.id);
+      await db.runAsync(`DELETE FROM loan_schedule_entries WHERE id IN (${ids.map(() => "?").join(", ")});`, ...ids);
+    }
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const chunk = rows.slice(i, i + CHUNK);
       await db.runAsync(
         `INSERT INTO loan_schedule_entries (
           id, loan_account_id, installment_num, due_date, opening_principal, emi_amount,
           principal_component, interest_component, closing_principal, status,
           linked_expense_id, paid_date, paid_amount
-        ) VALUES ${placeholders};`,
-        ...values,
+        ) VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}
+        ON CONFLICT(id) DO UPDATE SET
+          due_date = excluded.due_date,
+          opening_principal = excluded.opening_principal,
+          emi_amount = excluded.emi_amount,
+          principal_component = excluded.principal_component,
+          interest_component = excluded.interest_component,
+          closing_principal = excluded.closing_principal,
+          paid_date = CASE WHEN linked_expense_id IS NULL THEN COALESCE(excluded.paid_date, paid_date) ELSE paid_date END,
+          paid_amount = CASE WHEN linked_expense_id IS NULL THEN COALESCE(excluded.paid_amount, paid_amount) ELSE paid_amount END;`,
+        ...chunk.flatMap((e) => [
+          e.id,
+          loanId,
+          e.installment_num,
+          e.due_date,
+          e.opening_principal,
+          e.emi_amount,
+          e.principal_component,
+          e.interest_component,
+          e.closing_principal,
+          e.status,
+          e.linked_expense_id,
+          e.paid_date,
+          e.paid_amount,
+        ]),
       );
     }
   });
+  return true;
+}
+
+/**
+ * Schedules saved before 5.5 could miss a prepayment or a correction (a second prepayment before
+ * the next EMI, one soon after a correction, a loan edited after one). Works each loan that has any
+ * out again and saves it only if it differs. Idempotent: runs at start-up and after a restore.
+ * Loans whose only event is migration 051's correction keep the bank's own rows they were imported with.
+ * Also cuts a last EMI saved at the full amount, when the loan ends before its term, to what's left.
+ * Returns how many loans changed.
+ */
+export async function repairLoanSchedules(): Promise<number> {
+  const db = getDatabase();
+  const tooMuch = "closing_principal = 0 AND opening_principal > 0 AND principal_component > opening_principal";
+  const lastEmis = await db.getAllAsync<{ id: string }>(
+    `SELECT DISTINCT loan_account_id AS id FROM loan_schedule_entries WHERE ${tooMuch};`,
+  );
+  if (lastEmis.length > 0) {
+    await db.runAsync(
+      `UPDATE loan_schedule_entries
+          SET emi_amount = ROUND(opening_principal + interest_component, 2), principal_component = opening_principal,
+              paid_amount = CASE WHEN linked_expense_id IS NULL AND paid_amount = emi_amount
+                                 THEN ROUND(opening_principal + interest_component, 2) ELSE paid_amount END
+        WHERE ${tooMuch};`,
+    );
+  }
+  const loans = await db.getAllAsync<{ id: string }>(
+    `SELECT id FROM loan_accounts
+      WHERE id IN (SELECT loan_account_id FROM loan_prepayments)
+         OR id IN (SELECT loan_account_id FROM loan_corrections WHERE deleted_at IS NULL AND id NOT LIKE 'mig051-%');`,
+  );
+  const changedIds = new Set(lastEmis.map((l) => l.id));
+  for (const { id } of loans) {
+    try {
+      if (!(await rebuildLoanSchedule(id, true))) continue;
+      changedIds.add(id);
+      const { onLoanPrepayment } = await import("./yearly-plan");
+      await onLoanPrepayment(id);
+    } catch (e) {
+      logger.warn("Loan schedule repair failed for one loan (non-fatal)", e);
+    }
+  }
+  if (changedIds.size > 0) bumpDataVersion();
+  return changedIds.size;
 }
 
 /**
@@ -1572,6 +1579,7 @@ function applyCorrection(
   correction: LoanCorrectionRow,
 ): ScheduleEntry[] {
   const sorted = [...schedule].sort((a, b) => a.installment_num - b.installment_num);
+  const dueDates = new Map(sorted.map((e) => [e.installment_num, e.due_date]));
   const kept = sorted.filter((e) => e.due_date <= correction.effective_date);
   const lastKept = kept[kept.length - 1];
   const startNum = lastKept ? lastKept.installment_num + 1 : 1;
@@ -1598,11 +1606,8 @@ function applyCorrection(
   while (opening > 0.01 && iters < maxIters) {
     iters++;
     // Due-date follows the loan's emi cadence
-    const dueDate = addMonthsFromStart(
-      loan.emi_start_date,
-      num - 1,
-      loan.emi_day_of_month,
-    );
+    // The same dates as before; past the old end, the loan's monthly rhythm.
+    const dueDate = dueDates.get(num) ?? addMonthsFromStart(loan.emi_start_date, num - 1, loan.emi_day_of_month);
     const interest = Math.round(opening * monthlyRate * 100) / 100;
     let principalComp = Math.round((emi - interest) * 100) / 100;
     let thisEmi = emi;
@@ -1756,10 +1761,13 @@ export async function updateCorrection(
 
   await validateCorrection(existing.loan_account_id, params);
 
+  // A new balance or date is a new reading of the bank's figure: it counts as entered now, so it
+  // includes any prepayment already made that day (compareLoanEvents).
+  const newReading = params.effective_date !== existing.effective_date || params.outstanding_principal !== existing.outstanding_principal;
   try {
     await db.runAsync(
       `UPDATE loan_corrections
-       SET effective_date = ?, outstanding_principal = ?, emi_amount = ?,
+       SET ${newReading ? "created_at = datetime('now'), " : ""}effective_date = ?, outstanding_principal = ?, emi_amount = ?,
            tenure_remaining_months = ?, interest_rate_pa = ?, reason = ?, updated_at = datetime('now')
        WHERE id = ?;`,
       params.effective_date,
@@ -1960,6 +1968,7 @@ function toPrepaymentEngineType(rows: LoanPrepaymentRow[]): Prepayment[] {
     gst_on_charge: r.gst_on_charge,
     kind: r.kind,
     strategy: r.strategy ?? undefined,
+    created_at: r.created_at,
   }));
 }
 
@@ -1967,6 +1976,7 @@ function toCorrectionEngineType(rows: LoanCorrectionRow[]): Correction[] {
   return rows.map((r) => ({
     effective_date: r.effective_date,
     outstanding_principal: r.outstanding_principal,
+    created_at: r.created_at,
   }));
 }
 
@@ -1982,6 +1992,22 @@ export function loanToTerms(loan: LoanAccount): LoanTerms {
     disbursement_date: loan.disbursement_date,
     tenure_months: loan.tenure_months,
   };
+}
+
+/** The rate a loan is on at a date: the latest correction that changed it, else the original. Pure. */
+export function loanRateAt(
+  loan: Pick<LoanAccount, "interest_rate_pa">,
+  corrections: Pick<LoanCorrectionRow, "effective_date" | "interest_rate_pa">[],
+  date: string,
+): number {
+  let from = "";
+  let rate = loan.interest_rate_pa;
+  for (const c of corrections) {
+    if (c.interest_rate_pa == null || c.effective_date > date || c.effective_date < from) continue;
+    from = c.effective_date;
+    rate = c.interest_rate_pa;
+  }
+  return rate;
 }
 
 export function loanToParams(loan: LoanAccount): LoanParams {

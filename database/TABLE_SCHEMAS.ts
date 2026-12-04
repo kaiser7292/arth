@@ -340,6 +340,7 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "created_at",
     "updated_at",
     "exclude_from_net_worth", // 078
+    "upi_id", // 101
   ] as const,
 
   hisaab_entries: [

@@ -18,6 +18,8 @@ export default function HisaabLayout() {
         name="ledger"
         options={{ title: "Ledger" }}
       />
+      <Stack.Screen name="pay" options={{ title: "Pay by UPI" }} />
+      <Stack.Screen name="request" options={{ title: "Ask by UPI" }} />
     </Stack>
     </FeatureGate>
   );

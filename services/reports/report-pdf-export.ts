@@ -8,6 +8,7 @@ import { getCurrencyDef } from "@/constants/currencies";
 import type { FinancialHealthReport } from "./financial-health-report";
 import type { RetirementReport } from "./retirement-report";
 import type { LoanPayoffReport } from "./loan-payoff-report";
+import { monthsText, type LumpSumResult } from "./loan-lump-sum";
 import { buildShareLines, monthName, type YearReview } from "./year-review";
 import { shareFile } from "@/services/share-file";
 
@@ -767,11 +768,63 @@ export async function exportLoanPayoffPDF(
     `;
   }
 
+  const whole = (n: number) => fmtAmt(Math.round(n));
+
+  function lumpSumSection(r: LumpSumResult): string {
+    const now = r.today;
+    const fees = r.charge + r.gst;
+    const line = (text: string) => `<div style="font-size: 10px; color: #64748B; margin-top: 6px;">${text}</div>`;
+    let inner = "";
+    const savedText = (n: number) => (n >= 0 ? `Interest saved: ${whole(n)}.` : `The bank's charge costs ${whole(-n)} more than the interest it saves.`);
+    if (r.kind === "options") {
+      const opts = [{ title: "Finish sooner", ...r.sooner }, ...(r.lowerEmi ? [{ title: "Lower EMI", ...r.lowerEmi }] : [])];
+      const cells = (f: (o: (typeof opts)[number]) => string) => opts.map((o) => `<td class="amount">${f(o)}</td>`).join("");
+      inner = `
+        <table class="data-table" style="margin-bottom: 0;">
+          <thead><tr><th></th><th style="text-align: right;">Today</th>${opts.map((o) => `<th style="text-align: right;">${o.title}</th>`).join("")}</tr></thead>
+          <tbody>
+            <tr><td>Loan left</td><td class="amount">${whole(now.outstanding)}</td>${cells(() => whole(r.newOutstanding))}</tr>
+            <tr><td>EMI</td><td class="amount">${whole(now.emi)}</td>${cells((o) => whole(o.emi))}</tr>
+            <tr><td>Time left</td><td class="amount">${monthsText(now.months)}</td>${cells((o) => monthsText(o.months))}</tr>
+            <tr><td>Last EMI</td><td class="amount">${fmtDate(now.endDate)}</td>${cells((o) => fmtDate(o.endDate))}</tr>
+            <tr><td>Interest saved</td><td class="amount">-</td>${cells((o) => (o.saved >= 0 ? whole(o.saved) : `None: costs ${whole(-o.saved)} more`))}</tr>
+          </tbody>
+        </table>`;
+    } else if (r.kind === "small") {
+      inner = line(`Less than one EMI: it comes off the loan, the EMI stays the same and the last instalment gets smaller. ${savedText(r.saved)}`);
+    } else if (r.kind === "clears") {
+      inner = line(`This closes the loan. Cost to close today: about ${whole(r.closeCost)}. Left over: ${whole(r.leftOver)}. ${savedText(r.saved)}`);
+    } else {
+      inner = line(`This nearly closes the loan. Cost to close today: about ${whole(r.closeCost)}, ${whole(r.short)} more than this payment.`);
+    }
+    return `
+      <div class="card">
+        <div class="card-title">${htmlEscape(r.loanName)}</div>
+        ${inner}
+        ${fees > 0 && r.kind !== "almost" ? line(`Savings are after the bank's charge and tax of ${whole(fees)}.`) : ""}
+      </div>`;
+  }
+
+  const lumpSums =
+    report.inputs.oneTimeAmount > 0
+      ? `
+      <div class="section-title">If You Pay ${whole(report.inputs.oneTimeAmount)} Once, Now</div>
+      ${report.lumpSums.map(lumpSumSection).join("")}
+      ${report.lumpSumSkipped.length > 0 ? `<div style="font-size: 10px; color: #64748B;">Not compared, as they're in another currency: ${htmlEscape(report.lumpSumSkipped.join(", "))}.</div>` : ""}`
+      : "";
+
+  const paying = [
+    report.inputs.oneTimeAmount > 0 ? `One-time payment: ${fmtAmt(report.inputs.oneTimeAmount)}` : "",
+    report.inputs.extraMonthlyAmount > 0 ? `Extra payment: ${fmtAmt(report.inputs.extraMonthlyAmount)}/month` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   const recommended = report.recommended === "avalanche" ? report.avalanche : report.snowball;
 
   const body = `
     <div style="padding: 16px 0;">
-      ${reportHeaderHtml("Loan Payoff Strategy", `Extra payment: ${fmtAmt(report.inputs.extraMonthlyAmount)}/month`, logoBase64, [
+      ${reportHeaderHtml("Loan Payoff Strategy", paying, logoBase64, [
         { label: "Data As Of", value: fmtDate(report.dataAsOf) },
         { label: "Generated", value: today },
       ])}
@@ -801,6 +854,9 @@ export async function exportLoanPayoffPDF(
         <tbody>${loanRows}</tbody>
       </table>
 
+      ${lumpSums}
+
+      ${report.inputs.extraMonthlyAmount > 0 ? `
       <div class="section-title">Avalanche Strategy</div>
       ${strategySection(report.avalanche)}
 
@@ -828,6 +884,7 @@ export async function exportLoanPayoffPDF(
           ${report.interestDifference > 0 ? ` Saves ${fmtAmt(report.interestDifference)} more in interest vs the alternative.` : ""}
         </div>
       </div>
+      ` : ""}
 
       ${disclaimerHtml()}
     </div>

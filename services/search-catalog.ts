@@ -258,7 +258,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("merchant-insights", "Where it goes", "storefront-outline", "/insights/where-it-goes", "merchants top where", { tab: "merchants" }),
   go("year-review", "Year in Review", "ribbon-outline", "/insights/year-review", "wrapped annual"),
   go("r-retire", "Retirement readiness", "umbrella-outline", "/goals/retirement", "pension corpus"),
-  go("r-loan", "Loan payoff plan", "trending-down-outline", "/goals/loan-payoff", "emi prepay"),
+  go("r-loan", "Loan payoff plan", "trending-down-outline", "/goals/loan-payoff", "emi prepay lump sum one time payment reduce tenure"),
   go("r-persona", "Spending personality", "happy-outline", "/insights/spending-personality", "spender type weekend warrior personality"),
   go("r-health", "Financial Health report", "fitness-outline", "/goals/financial-health", "grade"),
   // ── People ──

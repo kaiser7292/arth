@@ -46,7 +46,12 @@ It uses your [insurance policies](risk-coverage) too - adequate health cover imp
 
 ### Loan payoff strategy
 
-Compares paying off your loans **avalanche** style (highest interest first) against **snowball** (smallest balance first), with and without extra payments. You see the interest saved, the payoff timeline and the best order to clear your loans. Needs at least one active loan - see [Loans and EMI tracking](loans).
+Fill in a **one-time payment**, an **extra amount every month**, or both. Each is worked out on its own.
+
+- **One-time payment** - for each loan, **Finish sooner** (same EMI, fewer months) next to **Lower EMI** (same months, smaller EMI), with the interest each saves after your bank's charge and tax. The loan it saves most on comes first. If the payment is enough to close a loan, you see about what that costs and what's left over. **Record this** opens the prepayment form filled in; nothing is saved until you save it there.
+- **Extra every month** - as below.
+
+The monthly part compares paying off your loans **avalanche** style (highest interest first) against **snowball** (smallest balance first). You see the interest saved, the payoff timeline and the best order to clear your loans. Needs at least one active loan - see [Loans and EMI tracking](loans).
 
 ### Spending personality
 
