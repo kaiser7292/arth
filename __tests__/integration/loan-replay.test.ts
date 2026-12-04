@@ -222,6 +222,7 @@ describe("the schedule", () => {
     const id = await newLoan();
     pay(id, 3);
     const c = await correct(id, "2026-03-15", 1800000);
+    run("UPDATE loan_accounts SET emi_amount = 25334.77"); // worked out by Arth; the correction form rounds it
     await updateLoan(id, { emi_amount: 30000 } as never);
     expect((await row(id, 4)).emi_amount).toBe(30000);
     await updateCorrection(c, { effective_date: "2026-03-15", outstanding_principal: 1800000, emi_amount: 28000 });

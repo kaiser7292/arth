@@ -1064,13 +1064,14 @@ export async function updateLoan(
   }
 
   // A correction sets the EMI and rate from its date on. One that only repeated the loan's old figure
-  // follows the new one, or the edit would change nothing after it.
+  // follows the new one, or the edit would change nothing after it. EMIs are compared in whole rupees:
+  // one Arth worked out is saved in paise, and the correction form rounds it.
   for (const f of ["emi_amount", "interest_rate_pa"] as const) {
     const v = input[f];
     if (v === undefined || v === existing[f]) continue;
     await db.runAsync(
       `UPDATE loan_corrections SET ${f} = ?, updated_at = datetime('now')
-        WHERE loan_account_id = ? AND deleted_at IS NULL AND ${f} = ?;`,
+        WHERE loan_account_id = ? AND deleted_at IS NULL AND ${f === "emi_amount" ? "ROUND(emi_amount) = ROUND(?)" : `${f} = ?`};`,
       v, loanId, existing[f],
     );
   }
