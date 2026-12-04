@@ -28,6 +28,7 @@ export { FieldRow } from "./FieldRow";
 export { Input, FormulaTextInput, FORMULA_KEYBOARD } from "./Input";
 export { LearnMoreChip, LearnMoreRow } from "./LearnMoreChip";
 export { ListRow } from "./ListRow";
+export { EntryRow } from "./EntryRow";
 export { ListSeparator } from "./ListSeparator";
 export { SimpleMarkdown } from "./SimpleMarkdown";
 export { LoadingState } from "./LoadingState";

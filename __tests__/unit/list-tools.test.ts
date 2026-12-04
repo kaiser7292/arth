@@ -79,3 +79,17 @@ describe("filterOptions", () => {
     expect(filterOptions(rows, shop, ["Gone"]).map((o) => o.id)).toContain("Gone");
   });
 });
+
+describe("groupSequence", () => {
+  it("keeps the groups in the given order whatever the rows are sorted by", () => {
+    const rows = [
+      { id: "1", state: "upcoming" },
+      { id: "2", state: "other" },
+      { id: "3", state: "overdue" },
+      { id: "4", state: "upcoming" },
+    ];
+    const field: ListField<(typeof rows)[number]> = { id: "state", label: "Status", keyOf: (r) => r.state, groupSequence: ["overdue", "upcoming"] };
+    const out = groupListRows(rows, field, () => -1000);
+    expect(out.map((r) => (r.type === "heading" ? r.key : r.item.id))).toEqual(["overdue", "3", "upcoming", "1", "4", "other", "2"]);
+  });
+});

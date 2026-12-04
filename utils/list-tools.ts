@@ -24,6 +24,8 @@ export interface ListField<T> {
   group?: boolean;
   /** "first" keeps groups in the order rows come, for dates; otherwise biggest first. */
   groupOrder?: "size" | "first";
+  /** A fixed order for the groups, by key, whatever the rows are sorted by. Others follow. */
+  groupSequence?: readonly string[];
 }
 
 export interface ListSort<T> {
@@ -68,11 +70,19 @@ export function groupListRows<T>(
   amountOf: (row: T) => number,
 ): GroupedRow<T>[] {
   if (!field) return ungrouped(rows);
+  const seq = field.groupSequence;
+  if (seq) {
+    const place = (row: T) => {
+      const i = seq.indexOf(field.keyOf(row) ?? "");
+      return i < 0 ? seq.length : i;
+    };
+    rows = [...rows].sort((a, b) => place(a) - place(b));
+  }
   return groupRows(rows, {
     keyOf: field.keyOf,
     labelOf: (key) => fieldLabel(field, key),
     amountOf,
-    order: field.groupOrder ?? "size",
+    order: seq ? "first" : (field.groupOrder ?? "size"),
   });
 }
 

@@ -35,7 +35,7 @@ Reminders track bills that come back regularly - Netflix, rent, EMIs, insurance 
 ## Where to find reminders
 
 - **Home tab → Reminders card** - what's due soon or overdue.
-- **Settings tab → Automation → Reminders** - the full list of active reminders.
+- **Settings tab → Automation → Reminders** - the full list of active reminders, under Overdue, Due soon and Upcoming. Each shows its amount and how many days are left. Tap one to edit or stop it.
 
 ## Create a reminder
 

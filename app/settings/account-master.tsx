@@ -1,16 +1,16 @@
-import { useState, useCallback, useMemo, useRef } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { DEFAULT_USER_ID } from "@/constants/app";
-import { View, ScrollView, Pressable } from "react-native";
+import { View, Pressable } from "react-native";
+import Animated from "react-native-reanimated";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { HeaderGlobalActions } from "@/components/ui/HeaderGlobalActions";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Chip, FAB, GroupHeading, ListToolbar, ScreenContainer, Text } from "@/components/ui";
+import { listLayout } from "@/components/motion/motion";
+import { Chip, DrawerCell, EntryRow, FAB, GroupHeading, ListToolbar, ScreenContainer, Text } from "@/components/ui";
 import { tint } from "@/constants/brand";
-import { AccountTypeIcon, AccountTypeTile } from "@/components/ui/AccountTypeIcon";
-import { FastScrollRail, type RailItem } from "@/components/ui/FastScrollRail";
+import { AccountTypeTile } from "@/components/ui/AccountTypeIcon";
 import { useListTools } from "@/hooks/use-list-tools";
 import type { ListField, ListSort } from "@/utils/list-tools";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { getAllAccountsWithModes } from "@/services/account-master";
 import type { AccountWithModes } from "@/services/account-master";
 import { getDematAccountsWithSummary } from "@/services/financial-account";
@@ -28,7 +28,7 @@ import {
 import { useTheme } from "@/hooks/use-theme";
 import { LoadFailedBanner } from "@/components/ui/ListToolbar";
 import { getBalanceSheetColumn } from "@/services/balance-sheet";
-import { formatAmount, formatCompact } from "@/utils/format";
+import { formatAmount, formatShortAmount } from "@/utils/format";
 import { formatLocalDate } from "@/utils/fiscal-year";
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -45,6 +45,19 @@ const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   fd: "Deposit",
 };
 
+/** Headings name the group; a row names the one account. */
+const ACCOUNT_GROUP_LABELS: Record<string, string> = {
+  savings: "Savings",
+  credit_card: "Credit cards",
+  loan: "Loans",
+  wallet: "Wallets",
+  fd: "Deposits",
+  investment: "Investments",
+  demat: "Demat",
+  pension: "Pension",
+};
+const ACCOUNT_GROUP_ORDER = ["savings", "bank", "credit_card", "loan", "wallet", "fd", "investment", "demat", "pension"];
+
 const ACCOUNT_SORTS: ListSort<AccountWithModes>[] = [
   { id: "default", label: "As listed" },
   { id: "name", label: "Name (A–Z)", compare: (a, b) => (a.account.account_label ?? a.account.bank_name).localeCompare(b.account.account_label ?? b.account.bank_name) },
@@ -56,7 +69,6 @@ const accountSearch = ({ account: a }: AccountWithModes) => ({
 
 export default function AccountMasterScreen() {
   const router = useRouter();
-  const { colors } = useColorScheme();
   const theme = useTheme();
   const [accounts, setAccounts] = useState<AccountWithModes[]>(preloaded?.accounts ?? []);
   const [dematSummaries, setDematSummaries] = useState<Map<string, DematAccountSummary>>(() => {
@@ -66,7 +78,7 @@ export default function AccountMasterScreen() {
   });
   const [investmentProducts, setInvestmentProducts] = useState<Map<string, InvestmentProduct>>(new Map());
   /** Each account's balance today (what it holds, or what you owe on it), from the Net worth sum. */
-  const [balances, setBalances] = useState<Map<string, number>>(new Map());
+  const [balances, setBalances] = useState<Map<string, number> | null>(null);
 
   /** "demat"/"pension"/"fd" resolved through the Phase-2 alias, else the raw account_type. */
   const resolvedType = useCallback(
@@ -87,19 +99,20 @@ export default function AccountMasterScreen() {
         getAllAccountsWithModes(DEFAULT_USER_ID),
         getDematAccountsWithSummary(DEFAULT_USER_ID),
       ]);
-      setAccounts(accts);
       // Build a lookup for demat snapshot info by account ID
       const dematMap = new Map<string, DematAccountSummary>();
       for (const d of demats) {
         dematMap.set(d.account.id, d);
       }
-      setDematSummaries(dematMap);
-
       // Phase 2 (docs/INVESTMENT_ACCOUNTS_PROPOSAL.md section 4) — needed to
       // tell a converted demat/pension account apart from a plain FD when
       // filtering/labeling by type below (all three share account_type='investment').
       const investmentIds = accts.filter((a) => a.account.account_type === "investment").map((a) => a.account.id);
-      setInvestmentProducts(await batchInvestmentProducts(investmentIds));
+      const products = await batchInvestmentProducts(investmentIds);
+      // Together, so an account never shows under one type and then jumps to another.
+      setAccounts(accts);
+      setDematSummaries(dematMap);
+      setInvestmentProducts(products);
       setLoadFailed(false);
       // Balances are extra: a failure leaves the rows without them, never the list empty.
       try {
@@ -149,7 +162,8 @@ export default function AccountMasterScreen() {
         id: "type",
         label: "Type",
         keyOf: (item) => resolvedType(item.account),
-        labelOf: (k) => ACCOUNT_TYPE_LABELS[k] ?? k,
+        labelOf: (k) => ACCOUNT_GROUP_LABELS[k] ?? ACCOUNT_TYPE_LABELS[k] ?? k,
+        groupSequence: ACCOUNT_GROUP_ORDER,
         group: true,
         filter: true,
       },
@@ -165,44 +179,64 @@ export default function AccountMasterScreen() {
     search: accountSearch,
     searchPlaceholder: "Search accounts",
     sorts: ACCOUNT_SORTS,
+    defaultGroup: "type",
+    startOpen: true,
   });
-  const filteredAccounts = tools.rows;
   const nameOf = (item: AccountWithModes) => {
     const { account } = item;
     return account.account_label ?? (dematSummaries.has(account.id) ? account.bank_name : `${account.bank_name} ****${account.account_identifier}`);
   };
 
-  const renderAccount = (item: AccountWithModes, divider = false) => {
+  const owes = (type: string) => type === "credit_card" || type === "loan";
+
+  /** A type's total beside its heading, only when two or more figures add up and none is missing. */
+  const groupTag = (type: string): { label: string; color?: string } | null => {
+    if (!balances || tools.groupBy !== "type") return null;
+    const open = tools.rows.filter((r) => resolvedType(r.account) === type && !r.account.closed_at);
+    if (!owes(type) && open.some((r) => !balances.has(r.account.id))) return null;
+    const figures = open.map((r) => balances.get(r.account.id) ?? 0).filter((v) => Math.abs(v) >= 1);
+    if (figures.length < 2) return null;
+    const label = formatShortAmount(figures.reduce((a, b) => a + b, 0));
+    return owes(type) ? { label: `${label} ${type === "loan" ? "left" : "owed"}`, color: theme.danger } : { label };
+  };
+
+  const renderAccount = (item: AccountWithModes) => {
     const { account, linkedModes } = item;
     // dematSummaries is already the alias-aware set (getDematAccountsWithSummary
     // includes Phase-2-converted investment+valuation='market' accounts too —
     // see docs/INVESTMENT_ACCOUNTS_PROPOSAL.md section 4), so membership here
     // is a cheap, correct stand-in for a fresh account_type check.
     const isDemat = dematSummaries.has(account.id);
-
-    const displayName = nameOf(item);
-
-    const typeLabel =
-      ACCOUNT_TYPE_LABELS[resolvedType(account)] ?? account.account_type;
+    const type = resolvedType(account);
 
     // Type shows only when the list isn't grouped by type; the bank when the name doesn't say it.
     const subtitleParts: string[] = [];
-    if (tools.groupBy !== "type") subtitleParts.push(typeLabel);
+    if (tools.groupBy !== "type") subtitleParts.push(ACCOUNT_TYPE_LABELS[type] ?? account.account_type);
     if (account.account_label && account.account_type !== "wallet" && !isDemat) subtitleParts.push(account.bank_name);
-    const bal = balances.get(account.id);
-    const typeNow = resolvedType(account);
+
+    // The balance on the right, and under it what it is. Balances load after the list: until they
+    // do (or if they can't) the right side is blank, never "not set".
+    let amount: string | null = null;
+    let amountColor: string | undefined;
+    let note: string | null = null;
+    const bal = balances?.get(account.id);
     if (account.closed_at) {
       const d = new Date(account.closed_at);
-      subtitleParts.push(isNaN(d.getTime()) ? "Closed" : `Closed ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}`);
-    } else if (typeNow === "credit_card") {
-      subtitleParts.push(bal != null && bal >= 1 ? `Owes ${formatAmount(Math.round(bal))}` : "Nothing due");
-    } else if (typeNow === "loan") {
-      if (bal != null && bal >= 1) subtitleParts.push(`₹${formatCompact(bal)} left`);
-    } else if (bal != null) {
-      subtitleParts.push(formatAmount(Math.round(bal)));
-    } else if (isDemat) {
-      const dematInfo = dematSummaries.get(account.id);
-      subtitleParts.push(dematInfo && dematInfo.snapshotCount > 0 ? `${dematInfo.snapshotCount} snapshot${dematInfo.snapshotCount !== 1 ? "s" : ""}` : "No snapshot yet");
+      if (!isNaN(d.getTime())) subtitleParts.push(`Closed ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}`);
+    } else if (balances) {
+      if (owes(type)) {
+        if (bal != null && bal >= 1) {
+          amount = formatAmount(Math.round(bal));
+          amountColor = theme.danger;
+          note = type === "loan" ? "left to pay" : "owed";
+        } else if (type === "credit_card") note = "Nothing due";
+      } else if (bal != null) {
+        amount = formatAmount(Math.round(bal));
+        note = type === "demat" || type === "fd" ? "value" : "balance";
+      } else if (isDemat) {
+        const count = dematSummaries.get(account.id)?.snapshotCount ?? 0;
+        note = count > 0 ? `${count} snapshot${count !== 1 ? "s" : ""}` : "No snapshot yet";
+      } else note = "Balance not set";
     }
     if (linkedModes.length > 0) {
       subtitleParts.push(`${linkedModes.length} mode${linkedModes.length !== 1 ? "s" : ""}`);
@@ -228,90 +262,26 @@ export default function AccountMasterScreen() {
       });
     };
 
-    const typeKey = resolvedType(account);
     return (
-      <Pressable
-        key={account.id}
-        onLayout={(e) => {
-          rowY.current[account.id] = e.nativeEvent.layout.y;
-        }}
+      <EntryRow
         onPress={handleTap}
-        className={`flex-row items-center px-3.5 ${divider ? "border-t border-border" : ""}`}
-        style={{ minHeight: 64, gap: 12, opacity: account.closed_at ? 0.7 : 1 }}
-        accessibilityRole="button"
-        accessibilityLabel={`${displayName}, ${account.closed_at ? "closed" : "open"}`}
-      >
-        <AccountTypeTile type={typeKey} size={36} />
-        <View className="flex-1" style={{ minWidth: 0 }}>
-          <Text className="text-body font-semibold text-foreground" numberOfLines={1}>
-            {displayName}
-          </Text>
-          <Text className="text-meta text-muted-foreground" numberOfLines={1}>
-            {account.account_type === "loan" ? ["Opens loan details", ...subtitleParts].join(" · ") : subtitleParts.join(" · ")}
-          </Text>
-        </View>
-        {/* Open or closed at a glance. */}
-        <Chip variant="status" className="self-center" tone={account.closed_at ? "neutral" : "success"} label={account.closed_at ? "Closed" : "Open"} />
-      </Pressable>
+        leading={<AccountTypeTile type={type} size={40} radius={10} />}
+        title={nameOf(item)}
+        subtitle={subtitleParts.join(" · ")}
+        amount={amount}
+        amountColor={amountColor}
+        note={note}
+        // Open is the normal case, so only a closed account says so.
+        status={account.closed_at ? { label: "Closed" } : null}
+        dimmed={!!account.closed_at}
+      />
     );
-  };
-
-  const isEmpty = filteredAccounts.length === 0;
-
-  // One card per group: the rows between two headings sit together.
-  const blocks: { heading: (typeof tools.grouped)[number] | null; rows: AccountWithModes[] }[] = [];
-  for (const row of tools.grouped) {
-    if (row.type === "heading") blocks.push({ heading: row, rows: [] });
-    else {
-      if (blocks.length === 0) blocks.push({ heading: null, rows: [] });
-      blocks[blocks.length - 1].rows.push(row.item);
-    }
-  }
-
-  // The thumb rail, as in the Vault: one mark per account type (owner, Nov 2026), drawn with the
-  // type's icon; the bubble names the type in full. Grouped by type, a mark goes to the type's
-  // heading; otherwise to the first account of that type in the list.
-  const scrollRef = useRef<ScrollView>(null);
-  const blockY = useRef<Record<number, number>>({});
-  const cardY = useRef<Record<number, number>>({});
-  const rowY = useRef<Record<string, number>>({});
-  const railTargets: { type: string; bi: number; firstId: string | null; count: number }[] = [];
-  if (tools.groupBy === "type") {
-    blocks.forEach((b, bi) => {
-      if (b.heading && b.heading.type === "heading") railTargets.push({ type: b.heading.key, bi, firstId: null, count: b.heading.count ?? b.rows.length });
-    });
-  } else {
-    const seen = new Map<string, (typeof railTargets)[number]>();
-    blocks.forEach((b, bi) =>
-      b.rows.forEach((r) => {
-        const t = resolvedType(r.account);
-        const hit = seen.get(t);
-        if (hit) hit.count += 1;
-        else {
-          const target = { type: t, bi, firstId: r.account.id, count: 1 };
-          seen.set(t, target);
-          railTargets.push(target);
-        }
-      }),
-    );
-  }
-  const railItems: RailItem[] = railTargets.map((t) => ({
-    key: t.type,
-    label: `${ACCOUNT_TYPE_LABELS[t.type] ?? t.type} · ${t.count}`,
-    glyph: (color: string, size: number) => <AccountTypeIcon type={t.type} size={size} color={color} />,
-  }));
-  const showRail = railItems.length >= 2;
-  const jumpToType = (i: number) => {
-    const t = railTargets[i];
-    if (!t) return;
-    const y = (blockY.current[t.bi] ?? 0) + (t.firstId ? (cardY.current[t.bi] ?? 0) + (rowY.current[t.firstId] ?? 0) : 0);
-    scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: false });
   };
 
   const banner = (icon: keyof typeof Ionicons.glyphMap, fg: string, bg: string, title: string, sub: string, onPress: () => void) => (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center rounded-card px-3.5 py-3 mb-3"
+      className="flex-row items-center px-4 py-3 border-b border-border"
       style={{ backgroundColor: bg, gap: 12 }}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${sub}`}
@@ -348,112 +318,89 @@ export default function AccountMasterScreen() {
         }}
       />
       {loadFailed && <LoadFailedBanner onRetry={loadData} />}
-      <View className="flex-1">
-        <ListToolbar {...tools.toolbar} />
-        {tools.filterSheet}
-        <View className="flex-1">
-        <ScrollView
-          ref={scrollRef}
-          showsVerticalScrollIndicator={false}
-          // Room on the right for the thumb rail, so it never sits on a row's chip.
-          contentContainerStyle={{ paddingBottom: 96, paddingLeft: 16, paddingRight: showRail ? 38 : 16, paddingTop: 4 }}
-        >
-          {duplicateGroups > 0 &&
-            banner(
-              "copy-outline",
-              theme.warning,
-              theme.alpha("warning", 0.08),
-              `${duplicateGroups} account${duplicateGroups === 1 ? " looks" : "s look"} recorded twice`,
-              "Same bank and last digits · review and merge",
-              () => router.push("/settings/duplicate-accounts"),
-            )}
-          {transferFixes > 0 &&
-            banner(
-              "swap-horizontal-outline",
-              theme.data.transfer,
-              tint(theme.data.transfer, 0.08),
-              `${transferFixes} payment${transferFixes === 1 ? "" : "s"} between your accounts counted as spending`,
-              "Make them transfers",
-              () => router.push("/settings/transfer-review"),
-            )}
-
-
-          {isEmpty ? (
-            <View className="items-center py-16">
-              <Ionicons name="business-outline" size={48} color={theme.faintForeground} />
-              <Text className="text-heading font-semibold text-foreground mt-4">{accounts.length > 0 ? "Nothing matches" : "No accounts yet"}</Text>
-              <Text className="text-meta text-muted-foreground mt-1 text-center px-8">
-                {accounts.length > 0
-                  ? "Try another search or filter."
-                  : "Tap + Account to add one. Supports savings, credit cards, loans, wallets, and demat accounts."}
-              </Text>
-            </View>
+      <ListToolbar {...tools.toolbar} />
+      {tools.filterSheet}
+      <Animated.FlatList
+        itemLayoutAnimation={listLayout()}
+        style={{ flex: 1 }}
+        data={tools.grouped}
+        keyExtractor={(row) => (row.type === "heading" ? `heading-${row.key}` : row.item.account.id)}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={14}
+        windowSize={7}
+        contentContainerStyle={{ paddingBottom: 96 }}
+        ListHeaderComponent={
+          <>
+            {duplicateGroups > 0 &&
+              banner(
+                "copy-outline",
+                theme.warning,
+                theme.alpha("warning", 0.08),
+                `${duplicateGroups} account${duplicateGroups === 1 ? " looks" : "s look"} recorded twice`,
+                "Same bank and last digits · review and merge",
+                () => router.push("/settings/duplicate-accounts"),
+              )}
+            {transferFixes > 0 &&
+              banner(
+                "swap-horizontal-outline",
+                theme.data.transfer,
+                tint(theme.data.transfer, 0.08),
+                `${transferFixes} payment${transferFixes === 1 ? "" : "s"} between your accounts counted as spending`,
+                "Make them transfers",
+                () => router.push("/settings/transfer-review"),
+              )}
+          </>
+        }
+        ListEmptyComponent={
+          <View className="items-center py-16">
+            <Ionicons name="business-outline" size={48} color={theme.faintForeground} />
+            <Text className="text-heading font-semibold text-foreground mt-4">{accounts.length > 0 ? "Nothing matches" : "No accounts yet"}</Text>
+            <Text className="text-meta text-muted-foreground mt-1 text-center px-8">
+              {accounts.length > 0
+                ? "Try another search or filter."
+                : "Tap + Account to add one. Supports savings, credit cards, loans, wallets, and demat accounts."}
+            </Text>
+          </View>
+        }
+        renderItem={({ item: row }) =>
+          row.type === "heading" ? (
+            <GroupHeading label={row.label} count={row.count} total={0} open={row.open} onToggle={row.onToggle} noun={row.noun} flat tag={groupTag(row.key)} />
           ) : (
-            blocks.map((b, bi) => (
-              <View
-                key={b.heading && b.heading.type === "heading" ? `g-${b.heading.key}` : `b-${bi}`}
-                className="mb-3"
-                onLayout={(e) => {
-                  blockY.current[bi] = e.nativeEvent.layout.y;
-                }}
-              >
-                {b.heading && b.heading.type === "heading" && (
-                  <GroupHeading
-                    label={b.heading.label}
-                    count={b.heading.count}
-                    total={0}
-                    inset={false}
-                    open={b.heading.open}
-                    onToggle={b.heading.onToggle}
-                    noun={b.heading.noun}
-                  />
-                )}
-                {b.rows.length > 0 && (
-                  // Under a group heading the rows continue its card; without grouping they are one card.
-                  <View
-                    onLayout={(e) => {
-                      cardY.current[bi] = e.nativeEvent.layout.y;
+            <DrawerCell row={row} flat>
+              {renderAccount(row.item)}
+            </DrawerCell>
+          )
+        }
+        ListFooterComponent={
+          ignoredAccounts.length > 0 ? (
+            <View className="mt-4">
+              <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground px-4 pb-2 border-b border-border">
+                Ignored · {ignoredAccounts.length}
+              </Text>
+              {ignoredAccounts.map((a) => (
+                <View key={a.id} className="flex-row items-center px-4 border-b border-border" style={{ minHeight: 66, gap: 12 }}>
+                  <View className="flex-1">
+                    <Text className="text-body font-semibold text-foreground">
+                      {a.name} ····{a.digits.slice(-4)}
+                    </Text>
+                    <Text className="text-meta text-muted-foreground">Its messages are skipped</Text>
+                  </View>
+                  <Chip
+                    label="Track again"
+                    on
+                    onPress={async () => {
+                      await keepAccount(a.id);
+                      setIgnoredAccounts((list) => list.filter((x) => x.id !== a.id));
+                      loadData();
                     }}
-                    className={b.heading ? "bg-card border-x border-b border-border overflow-hidden" : "rounded-card bg-card border border-border overflow-hidden"}
-                    style={b.heading ? { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 } : undefined}
-                  >
-                    {b.rows.map((r, i) => renderAccount(r, i > 0))}
-                  </View>
-                )}
-              </View>
-            ))
-          )}
-
-          {ignoredAccounts.length > 0 && (
-            <View className="mt-1">
-              <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground px-1 mb-2">Ignored · {ignoredAccounts.length}</Text>
-              <View className="rounded-card bg-card border border-border overflow-hidden">
-                {ignoredAccounts.map((a, i) => (
-                  <View key={a.id} className={`flex-row items-center px-3.5 ${i > 0 ? "border-t border-border" : ""}`} style={{ minHeight: 60, gap: 12 }}>
-                    <View className="flex-1">
-                      <Text className="text-body font-semibold text-foreground">
-                        {a.name} ····{a.digits.slice(-4)}
-                      </Text>
-                      <Text className="text-meta text-muted-foreground">Its messages are skipped</Text>
-                    </View>
-                    <Chip
-                      label="Track again"
-                      on
-                      onPress={async () => {
-                        await keepAccount(a.id);
-                        setIgnoredAccounts((list) => list.filter((x) => x.id !== a.id));
-                        loadData();
-                      }}
-                    />
-                  </View>
-                ))}
-              </View>
+                  />
+                </View>
+              ))}
             </View>
-          )}
-        </ScrollView>
-        {showRail && <FastScrollRail items={railItems} onSelect={jumpToType} bottomInset={88} />}
-        </View>
-      </View>
+          ) : null
+        }
+      />
 
       <FAB icon="add" label="Account" onPress={() => router.push("/settings/account-add")} accessibilityLabel="Add new account" />
     </ScreenContainer>

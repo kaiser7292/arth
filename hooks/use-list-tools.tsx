@@ -42,6 +42,7 @@ export function useListTools<T>({
   sort: outsideSort,
   defaultGroup = NONE,
   noGrouping = true,
+  startOpen = false,
   amountOf,
   extraFilter,
   noun,
@@ -58,6 +59,8 @@ export function useListTools<T>({
   defaultGroup?: string;
   /** Offer "None" as a way to group. */
   noGrouping?: boolean;
+  /** Every group starts open, for short lists you look things up in. Otherwise only the first does. */
+  startOpen?: boolean;
   amountOf?: (row: T) => number;
   extraFilter?: ExtraFilter;
   /** What the rows are called, for the filter sheet's "Show 24 merchants". */
@@ -91,6 +94,8 @@ export function useListTools<T>({
     isHeading: (r) => r.type === "heading",
     keyOf: (r) => (r.type === "heading" ? r.key : ""),
     resetKey: groupBy,
+    startOpen,
+    search: query,
   });
   const grouped = useMemo(
     () => (noun ? drawerRows.map((r) => (r.type === "heading" ? { ...r, noun } : r)) : drawerRows),

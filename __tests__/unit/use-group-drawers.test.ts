@@ -36,4 +36,23 @@ describe("useGroupDrawers", () => {
     const { result } = renderHook(() => useGroupDrawers(flat, opts));
     expect(result.current).toBe(flat);
   });
+
+  it("startOpen opens every group, and a tap still folds one", () => {
+    const { result } = renderHook(() => useGroupDrawers(rows, { ...opts, startOpen: true }));
+    expect(result.current.filter((r) => r.type === "item")).toHaveLength(3);
+    act(() => result.current[0].onToggle!());
+    expect(result.current.filter((r) => r.type === "item").map((r) => (r as { id: string }).id)).toEqual(["3"]);
+  });
+
+  it("a search opens every group; clearing it brings back what was folded", () => {
+    const { result, rerender } = renderHook(({ search }: { search: string }) => useGroupDrawers(rows, { ...opts, search }), {
+      initialProps: { search: "" },
+    });
+    act(() => result.current[0].onToggle!()); // fold "a"; "b" is closed already
+    expect(result.current.filter((r) => r.type === "item")).toHaveLength(0);
+    rerender({ search: "coffee" });
+    expect(result.current.filter((r) => r.type === "item")).toHaveLength(3);
+    rerender({ search: " " });
+    expect(result.current.filter((r) => r.type === "item")).toHaveLength(0);
+  });
 });

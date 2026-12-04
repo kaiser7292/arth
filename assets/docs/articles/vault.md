@@ -80,9 +80,9 @@ When you add a savings, credit card or loan account, Arth also offers **Add cred
 
 ## Finding a saved entry
 
-Entries sit in closed drawers, one for each category, with a count on each. Tap a drawer to open it, then tap an entry.
+Entries are listed by category, with a count on each. Every category starts open; tap its heading to fold it away, or tap an entry to open it. **Not linked** means the entry isn't connected to one of your accounts yet.
 
-The **search bar** at the top looks through names, usernames, emails, phone numbers, websites and notes, and you can also search for a category or login type. Only drawers with matches stay, opened to show just those matches. Search never looks inside passwords or other secret fields.
+The **search bar** at the top looks through names, usernames, emails, phone numbers, websites and notes, and you can also search for a category or login type. Only categories with matches stay, opened to show just those matches. Search never looks inside passwords or other secret fields.
 
 ## Changing a password
 

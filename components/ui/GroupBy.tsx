@@ -37,6 +37,7 @@ export function GroupHeading({
   flat = false,
   inflow,
   outflow,
+  tag,
 }: {
   label: string;
   count?: number;
@@ -51,6 +52,8 @@ export function GroupHeading({
   /** With `flat`: show money in and money out side by side instead of one net figure. */
   inflow?: number;
   outflow?: number;
+  /** With `flat`: a figure in words beside the name ("₹18.2K owed"), where in and out don't apply. */
+  tag?: { label: string; color?: string } | null;
 }) {
   const theme = useTheme();
   if (onToggle && flat) {
@@ -62,13 +65,20 @@ export function GroupHeading({
         style={{ minHeight: 52, paddingHorizontal: inset ? MX : 0, paddingVertical: 8, gap: 10 }}
         accessibilityRole="button"
         accessibilityState={{ expanded: !!open }}
-        accessibilityLabel={count != null ? `${label}, ${count}` : label}
+        accessibilityLabel={[label, count, tag?.label].filter((x) => x != null).join(", ")}
       >
-        <View className="flex-1 flex-row items-baseline" style={{ minWidth: 0, gap: 8 }}>
+        <View className="flex-1 flex-row items-center" style={{ minWidth: 0, gap: 8 }}>
           <Text className="text-body font-bold text-foreground" numberOfLines={1} style={{ flexShrink: 1 }}>
             {label}
           </Text>
           {count != null ? <Text className="text-meta text-muted-foreground">{count}</Text> : null}
+          {tag ? (
+            <View className="rounded-pill border border-border" style={{ paddingHorizontal: 8, paddingVertical: 3, flexShrink: 0 }}>
+              <Text className="text-label font-semibold" style={{ color: tag.color ?? theme.foreground }} numberOfLines={1}>
+                {tag.label}
+              </Text>
+            </View>
+          ) : null}
         </View>
         {inflow != null || outflow != null ? (
           <TotalsPill

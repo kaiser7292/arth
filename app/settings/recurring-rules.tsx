@@ -1,26 +1,22 @@
 import { listLayout } from "@/components/motion/motion";
 import Animated from "react-native-reanimated";
-import { useCallback, useEffect, useState } from "react";
-import { formatAmount } from "@/utils/format";
-import { View, Pressable, FlatList } from "react-native";
+import { useCallback, useState } from "react";
+import { formatAmount, formatShortAmount } from "@/utils/format";
+import { View } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ScreenContainer, Text } from "@/components/ui";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useAlert } from "@/hooks/use-alert";
 import { DEFAULT_USER_ID } from "@/constants/app";
-import {
-  getRecurringReminders,
-  stopRecurringRule,
-} from "@/services/expense";
+import { getRecurringReminders } from "@/services/expense";
 import type { ReminderWithSource } from "@/services/expense";
 
-import { formatDate } from "@/utils/date";
+import { daysBetween, formatDate, todayIso } from "@/utils/date";
 import { getErrorMessage } from "@/utils/error-message";
 import { ruleFrequencyLabel } from "@/utils/recurrence";
 import { useTheme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
-import { DrawerCell, GroupHeading, ListToolbar } from "@/components/ui";
+import { DrawerCell, EntryRow, GroupHeading, ListToolbar } from "@/components/ui";
 import { useListTools } from "@/hooks/use-list-tools";
 import type { ListField, ListSort } from "@/utils/list-tools";
 import { tint } from "@/constants/brand";
@@ -30,14 +26,24 @@ import { tint } from "@/constants/brand";
  *
  * v14.7.0 model: rules are reminders, not forecast templates. The list
  * shows description-first (what the reminder is for), with the next due
- * date and last fulfillment amount/date. Tap a row → opens the source
- * expense detail for editing. Pause button stops the rule.
+ * date and last fulfillment date. Tap a row → the reminder's own page, where it is edited or
+ * stopped. Drawn like Transactions: plain rows, every group open (owner, Dec 2026).
  */
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Under the amount: "4 days late", "today", "tomorrow", "in 8 days". */
+function dueNote(due: string | null | undefined): string | null {
+  if (!due) return null;
+  const days = daysBetween(todayIso(), due);
+  if (days < 0) return days === -1 ? "1 day late" : `${-days} days late`;
+  return days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+}
 
 const STATE_LABELS: Record<string, string> = { overdue: "Overdue", due_soon: "Due soon", upcoming: "Upcoming" };
 const reminderName = (r: ReminderWithSource) => r.source?.description ?? r.source?.merchant_name ?? "Recurring expense";
 const REMINDER_FIELDS: ListField<ReminderWithSource>[] = [
-  { id: "state", label: "Status", keyOf: (r) => r.state, labelOf: (k) => STATE_LABELS[k] ?? k, filter: true, group: true },
+  { id: "state", label: "Status", keyOf: (r) => r.state, labelOf: (k) => STATE_LABELS[k] ?? k, groupSequence: ["overdue", "due_soon", "upcoming"], filter: true, group: true },
 ];
 const REMINDER_SORTS: ListSort<ReminderWithSource>[] = [
   { id: "due", label: "Due soonest" , compare: (a, b) => (a.rule.next_due_date ?? "").localeCompare(b.rule.next_due_date ?? "") },
@@ -52,7 +58,6 @@ const reminderSearch = (r: ReminderWithSource) => ({
 export default function RecurringRulesScreen() {
   const router = useRouter();
   const alert = useAlert();
-  const { colors } = useColorScheme();
   const theme = useTheme();
   const [reminders, setReminders] = useState<ReminderWithSource[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,40 +73,10 @@ export default function RecurringRulesScreen() {
     }
   }, [alert]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
       load();
     }, [load]),
-  );
-
-  const handleStop = useCallback(
-    (reminder: ReminderWithSource) => {
-      alert(
-        "Stop reminder?",
-        "Future cycles won't be created. Already-materialized upcoming reminders stay - you can delete them individually if needed.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Stop",
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await stopRecurringRule(reminder.rule.id);
-                setReminders((prev) => prev.filter((r) => r.rule.id !== reminder.rule.id));
-              } catch (e) {
-                alert("Couldn't stop", getErrorMessage(e));
-              }
-            },
-          },
-        ],
-      );
-    },
-    [alert],
   );
 
   const tools = useListTools<ReminderWithSource>({
@@ -115,6 +90,7 @@ export default function RecurringRulesScreen() {
     amountOf: (r) => -(r.source?.amount ?? 0),
     // Overdue, Due soon, Upcoming (board "Reminders").
     defaultGroup: "state",
+    startOpen: true,
   });
 
   if (loading) {
@@ -143,11 +119,6 @@ export default function RecurringRulesScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <View className="px-4 py-2 border-b border-border">
-        <Text className="text-label text-faint-foreground">
-          {reminders.length} active reminder{reminders.length !== 1 ? "s" : ""}
-        </Text>
-      </View>
       <ListToolbar {...tools.toolbar} />
       {tools.filterSheet}
       <Animated.FlatList
@@ -160,107 +131,64 @@ export default function RecurringRulesScreen() {
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={<Text className="text-meta text-muted-foreground text-center px-8 py-8">Nothing matches.</Text>}
         renderItem={({ item: row }) => {
-          if (row.type === "heading") return <GroupHeading label={row.label} count={row.count} total={row.total} open={row.open} onToggle={row.onToggle} noun={row.noun} />;
+          if (row.type === "heading") {
+            return (
+              <GroupHeading
+                label={row.label}
+                count={row.count}
+                total={0}
+                open={row.open}
+                onToggle={row.onToggle}
+                noun={row.noun}
+                flat
+                tag={row.count > 1 && row.total !== 0 ? { label: formatShortAmount(Math.abs(row.total)) } : null}
+              />
+            );
+          }
           const item = row.item;
-          const description =
-            item.source?.description ??
-            item.source?.merchant_name ??
-            "Recurring expense";
-          const secondary = item.source?.merchant_name ?? null;
-          const repeats = ruleFrequencyLabel(item.rule.frequency, item.rule.repeat_ordinal, item.rule.repeat_weekday);
-          const stateStyle =
-            item.state === "overdue"
-              ? { color: theme.danger, label: "Overdue" }
-              : item.state === "due_soon"
-                ? { color: theme.warning, label: "Due soon" }
-                : { color: theme.mutedForeground, label: "Upcoming" };
-
+          const name = reminderName(item);
+          const merchant = item.source?.merchant_name;
+          const color = item.state === "overdue" ? theme.danger : item.state === "due_soon" ? theme.warning : theme.mutedForeground;
+          const due = item.rule.next_due_date;
+          const d = due ? new Date(due + "T00:00:00") : null;
           return (
-    <DrawerCell row={row}>
-            <View className="flex-row items-center px-4 py-3 border-b border-border">
-              {/* The next due date as a little calendar leaf, in the status colour */}
-              {(() => {
-                const d = item.rule.next_due_date ? new Date(item.rule.next_due_date + "T00:00:00") : null;
-                const ok = d && !isNaN(d.getTime());
-                return (
-                  <View
-                    className="rounded-control items-center justify-center mr-3"
-                    style={{ width: 44, height: 46, backgroundColor: tint(stateStyle.color, 0.1) }}
-                    accessibilityLabel={ok ? `Due ${formatDate(item.rule.next_due_date!)}` : "No due date"}
-                  >
-                    {ok ? (
+            <DrawerCell row={row} flat>
+              <EntryRow
+                onPress={() => router.push(`/settings/recurring-rule-detail?ruleId=${item.rule.id}`)}
+                // The next due date as a little calendar leaf, in the status colour
+                leading={
+                  <View className="rounded-control items-center justify-center" style={{ width: 44, height: 46, backgroundColor: tint(color, 0.1) }}>
+                    {d && !isNaN(d.getTime()) ? (
                       <>
-                        <Text className="text-heading font-bold" style={{ color: stateStyle.color, lineHeight: 22 }}>
-                          {d!.getDate()}
+                        <Text className="text-heading font-bold" style={{ color, lineHeight: 22 }}>
+                          {d.getDate()}
                         </Text>
-                        <Text className="text-label font-semibold uppercase" style={{ color: stateStyle.color }}>
-                          {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d!.getMonth()]}
+                        <Text className="text-label font-semibold uppercase" style={{ color }}>
+                          {MONTHS[d.getMonth()]}
                         </Text>
                       </>
                     ) : (
-                      <Ionicons name="repeat-outline" size={18} color={stateStyle.color} />
+                      <Ionicons name="repeat-outline" size={18} color={color} />
                     )}
                   </View>
-                );
-              })()}
-              <Pressable
-                className="flex-1"
-                onPress={() => router.push(`/settings/recurring-rule-detail?ruleId=${item.rule.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`View ${description}`}
-              >
-                <Text
-                  className="text-body font-semibold text-foreground"
-                  numberOfLines={1}
-                >
-                  {description}
-                </Text>
-                {secondary && secondary !== description && (
-                  <Text
-                    className="text-label text-muted-foreground"
-                    numberOfLines={2}
-                  >
-                    {secondary} · {repeats}
-                  </Text>
-                )}
-                {!secondary && (
-                  <Text className="text-label text-muted-foreground">
-                    {repeats}
-                  </Text>
-                )}
-                {item.lastFulfillment ? (
-                  <Text className="text-label text-faint-foreground mt-0.5">
-                    Last paid on {formatDate(item.lastFulfillment.cycle_due_date)}
-                  </Text>
-                ) : (
-                  <Text className="text-label text-faint-foreground mt-0.5">
-                    Not linked to any expense yet
-                  </Text>
-                )}
-                {tools.groupBy !== "state" && (
-                  <Text className="text-label font-semibold mt-0.5" style={{ color: stateStyle.color }}>
-                    {stateStyle.label}
-                  </Text>
-                )}
-              </Pressable>
-              {item.source?.amount ? (
-                <Text className="text-body font-bold text-foreground ml-2" style={{ fontVariant: ["tabular-nums"] }}>
-                  {formatAmount(item.source.amount)}
-                </Text>
-              ) : null}
-              <Pressable
-                onPress={() => handleStop(item)}
-                className="w-9 h-9 rounded-full items-center justify-center ml-2"
-                style={{ backgroundColor: tint(theme.mutedForeground, 0.08) }}
-                accessibilityRole="button"
-                accessibilityLabel="Stop reminder"
-              >
-                <Ionicons name="pause-outline" size={18} color={theme.mutedForeground} />
-              </Pressable>
-            </View>
-          </DrawerCell>
-);
+                }
+                title={name}
+                subtitle={[
+                  merchant && merchant !== name ? merchant : null,
+                  ruleFrequencyLabel(item.rule.frequency, item.rule.repeat_ordinal, item.rule.repeat_weekday),
+                  item.lastFulfillment ? `Last paid ${formatDate(item.lastFulfillment.cycle_due_date)}` : "No payment linked yet",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                subtitleLines={2}
+                amount={item.source?.amount ? formatAmount(item.source.amount) : null}
+                note={dueNote(due)}
+                noteColor={color}
+              />
+            </DrawerCell>
+          );
         }}
+        contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       />
     </ScreenContainer>

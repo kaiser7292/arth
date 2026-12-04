@@ -1,10 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
-import { FAB, LoadingState, Text } from "@/components/ui";
-import { FastScrollRail } from "@/components/ui/FastScrollRail";
+import { useCallback, useMemo, useState } from "react";
+import { View } from "react-native";
+import Animated from "react-native-reanimated";
+import { listLayout } from "@/components/motion/motion";
+import { DrawerCell, EntryRow, FAB, GroupHeading, LoadingState, Text } from "@/components/ui";
+import { useGroupDrawers } from "@/hooks/use-group-drawers";
 import { VaultIcon } from "@/components/ui/VaultIcon";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 
@@ -24,6 +26,8 @@ import { ListToolbar } from "@/components/ui/ListToolbar";
 import { tint } from "@/constants/brand";
 
 const LINK_CATEGORIES = ["banking", "card", "demat", "statement_pwd"];
+type VaultRow = { type: "heading"; category: VaultCategory; count: number } | { type: "item"; item: VaultEntry };
+
 // statement_pwd isn't offered for new entries, but older ones still need to be reachable.
 const ALL_CATEGORIES: VaultCategory[] = [...VAULT_CATEGORY_GROUPS.flatMap((g) => g.categories), "statement_pwd"];
 
@@ -43,9 +47,6 @@ export function VaultPage({ showInlineAdd = false }: { showInlineAdd?: boolean }
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
-  /** Where each type's heading sits in the list, for the thumb rail. */
-  const groupY = useRef<Record<string, number>>({});
 
   const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
@@ -65,46 +66,37 @@ export function VaultPage({ showInlineAdd = false }: { showInlineAdd?: boolean }
 
   // Always grouped by type (owner, Nov 2026), in the order the add form lists them; search keeps
   // only the types with a match.
-  const groups = useMemo(
+  const flat = useMemo<VaultRow[]>(
     () =>
-      ALL_CATEGORIES.map((category) => ({
-        category,
-        items: entries.filter((e) => e.category === category && vaultEntryMatches(e, query)),
-      })).filter((g) => g.items.length > 0),
+      ALL_CATEGORIES.flatMap((category): VaultRow[] => {
+        const items = entries.filter((e) => e.category === category && vaultEntryMatches(e, query));
+        if (items.length === 0) return [];
+        return [{ type: "heading", category, count: items.length }, ...items.map((item): VaultRow => ({ type: "item", item }))];
+      }),
     [entries, query],
   );
+  const rows = useGroupDrawers(flat, {
+    isHeading: (r) => r.type === "heading",
+    keyOf: (r) => (r.type === "heading" ? r.category : ""),
+    resetKey: "type",
+    startOpen: true,
+    search: query,
+  });
 
-  const jumpTo = (index: number) => {
-    const g = groups[index];
-    const y = g ? groupY.current[g.category] : undefined;
-    if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 4), animated: false });
-  };
-
-  const renderEntry = ({ item, index }: { item: VaultEntry; index: number }) => {
+  const renderEntry = (item: VaultEntry) => {
     const needsLink = LINK_CATEGORIES.includes(item.category) && !item.linked_account_id;
     return (
-      <Pressable
+      <EntryRow
         onPress={() => router.push(`/vault/${item.id}`)}
-        className={`flex-row items-center px-3.5 bg-card ${index > 0 ? "border-t border-border" : ""}`}
-        style={{ minHeight: 64, gap: 12 }}
-        accessibilityRole="button"
-        accessibilityLabel={`${item.title}, ${VAULT_CATEGORY_LABELS[item.category]}${needsLink ? ", not linked to an account yet" : ""}`}
-      >
-        <View className="w-10 h-10 rounded-control items-center justify-center" style={{ backgroundColor: tint(theme.primary, 0.1) }}>
-          <Ionicons name={VAULT_CATEGORY_ICONS[item.category] as keyof typeof Ionicons.glyphMap} size={18} color={theme.primary} />
-        </View>
-        <View className="flex-1 min-w-0">
-          <Text className="text-body font-semibold text-foreground" numberOfLines={1}>
-            {item.title}
-          </Text>
-          {(item.email || item.username || item.phone) && (
-            <Text className="text-meta text-muted-foreground" numberOfLines={1}>
-              {item.email || item.username || item.phone}
-            </Text>
-          )}
-        </View>
-        {needsLink && <View className="w-2 h-2 rounded-pill shrink-0" style={{ backgroundColor: theme.warning }} />}
-      </Pressable>
+        leading={
+          <View className="w-10 h-10 rounded-control items-center justify-center" style={{ backgroundColor: tint(theme.primary, 0.1) }}>
+            <Ionicons name={VAULT_CATEGORY_ICONS[item.category] as keyof typeof Ionicons.glyphMap} size={20} color={theme.primary} />
+          </View>
+        }
+        title={item.title}
+        subtitle={item.email || item.username || item.phone}
+        status={needsLink ? { label: "Not linked", tone: "warning" } : null}
+      />
     );
   };
 
@@ -119,12 +111,6 @@ export function VaultPage({ showInlineAdd = false }: { showInlineAdd?: boolean }
 
   return (
     <View style={{ flex: 1 }}>
-      {!empty && (
-        <View className="mx-4 mt-2 mb-1 flex-row items-center rounded-control px-3 py-2.5" style={{ gap: 8, backgroundColor: theme.alpha("primary", 0.08) }}>
-          <Ionicons name="lock-closed-outline" size={15} color={theme.primary} />
-          <Text className="text-meta text-foreground flex-1">Encrypted and kept only on this phone.</Text>
-        </View>
-      )}
       <ListToolbar
         search={{ value: query, onChangeText: setQuery, placeholder: "Search vault", input: { autoCapitalize: "none", autoCorrect: false } }}
       />
@@ -137,50 +123,32 @@ export function VaultPage({ showInlineAdd = false }: { showInlineAdd?: boolean }
           </Text>
         </View>
       ) : (
-        <View style={{ flex: 1 }}>
-          <ScrollView
-            ref={scrollRef}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingLeft: 16, paddingRight: groups.length > 1 ? 40 : 16, paddingBottom: 96 }}
-            style={{ flex: 1 }}
-          >
-            {groups.length === 0 ? (
-              <View className="items-center py-12">
-                <Text className="text-meta text-muted-foreground">No results for "{query}"</Text>
-              </View>
+        <Animated.FlatList
+          itemLayoutAnimation={listLayout()}
+          style={{ flex: 1 }}
+          data={rows}
+          keyExtractor={(row) => (row.type === "heading" ? `heading-${row.category}` : row.item.id)}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={14}
+          windowSize={7}
+          contentContainerStyle={{ paddingBottom: 96 }}
+          ListHeaderComponent={
+            <View className="flex-row items-center px-4 pt-1 pb-2" style={{ gap: 6 }}>
+              <Ionicons name="lock-closed-outline" size={14} color={theme.primary} />
+              <Text className="text-meta text-muted-foreground flex-1">Encrypted and kept only on this phone.</Text>
+            </View>
+          }
+          ListEmptyComponent={<Text className="text-meta text-muted-foreground text-center px-8 py-12">No results for "{query}"</Text>}
+          renderItem={({ item: row }) =>
+            row.type === "heading" ? (
+              <GroupHeading label={VAULT_CATEGORY_LABELS[row.category]} count={row.count} total={0} open={row.open} onToggle={row.onToggle} flat />
             ) : (
-              groups.map((g) => (
-                <View
-                  key={g.category}
-                  onLayout={(e) => {
-                    groupY.current[g.category] = e.nativeEvent.layout.y;
-                  }}
-                >
-                  <View className="flex-row items-center pt-4 pb-2" style={{ gap: 8 }}>
-                    <Ionicons name={VAULT_CATEGORY_ICONS[g.category] as keyof typeof Ionicons.glyphMap} size={15} color={theme.primary} />
-                    <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground flex-1" numberOfLines={1}>
-                      {VAULT_CATEGORY_LABELS[g.category]}
-                    </Text>
-                    <Text className="text-label font-semibold text-muted-foreground">{g.items.length}</Text>
-                  </View>
-                  <View className="rounded-card border border-border overflow-hidden">
-                    {g.items.map((item, index) => (
-                      <View key={item.id}>{renderEntry({ item, index })}</View>
-                    ))}
-                  </View>
-                </View>
-              ))
-            )}
-          </ScrollView>
-          <FastScrollRail
-            items={groups.map((g) => ({
-              key: g.category,
-              label: VAULT_CATEGORY_LABELS[g.category],
-              icon: VAULT_CATEGORY_ICONS[g.category] as keyof typeof Ionicons.glyphMap,
-            }))}
-            onSelect={jumpTo}
-          />
-        </View>
+              <DrawerCell row={row} flat>
+                {renderEntry(row.item)}
+              </DrawerCell>
+            )
+          }
+        />
       )}
       {addFab}
     </View>

@@ -40,7 +40,7 @@ Accounts represent where your money actually lives - savings, credit cards, wall
 
 ## Where to find them
 
-- **Settings tab → Data Management → Accounts** - the master list of all accounts.
+- **Settings tab → Data Management → Accounts** - the master list of all accounts, by type. Each row shows its balance, or what you owe on it in red. A type with two or more balances shows their total. Tap a heading to fold that type away.
 - **Home tab** - summary cards show live balances for Credit cards, Bank balances, Wallets, **Investments** (demat, pension and fixed deposits together) and Loans. Tap any card to drill into account-specific details.
 - **Investments screen** (tap the Investments card) - every demat, pension and FD account. See [Investments and fixed deposits](investments).
 
