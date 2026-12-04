@@ -334,7 +334,7 @@ export async function claimSmsForUpiPayment(sms: {
   const { awaiting, row } = match;
   await db.runAsync(
     `UPDATE expenses SET account_id = COALESCE(account_id, ?), raw_source_text = ?, raw_merchant_name = COALESCE(raw_merchant_name, ?),
-       transaction_time = ?, updated_at = datetime('now') WHERE id = ?;`,
+       transaction_time = COALESCE(NULLIF(?, '00:00:00'), transaction_time), updated_at = datetime('now') WHERE id = ?;`,
     sms.accountId,
     sms.rawBody,
     sms.rawMerchant,

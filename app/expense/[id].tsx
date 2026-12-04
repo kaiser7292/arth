@@ -1381,12 +1381,12 @@ export default function ExpenseDetailScreen() {
       const today = todayIso();
       const account = await realizeForecast(forecastId, today);
       toast("Counted as spent. It's in your budget now", { tone: "success" });
-      void askIfInBalance(today, [{ id: forecastId, kind: "expenses", accounts: [account] }]);
       const updated = await getExpenseById(forecastId);
       if (updated) {
         setExpense(updated);
         setOriginalExpense(updated);
       }
+      await askIfInBalance(today, [{ id: forecastId, kind: "expenses", accounts: [account] }]);
     } catch (e) {
       logger.error("Realise forecast failed:", e);
       alert("Error", formatError("Realise forecast", e));

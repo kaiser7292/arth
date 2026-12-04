@@ -98,11 +98,11 @@ export async function confirmedBalanceToAskAbout(accountId: string, date: string
   );
 }
 
-/** The user said the confirmed balance already included these. */
+/** The user said the confirmed balance already included these. Not an edit: an open screen's copy stays valid. */
 export async function markInConfirmedBalance(ids: { expenses?: string[]; transfers?: string[] }): Promise<void> {
   const db = getDatabase();
-  for (const id of ids.expenses ?? []) await db.runAsync("UPDATE expenses SET in_confirmed_balance = 1, updated_at = datetime('now') WHERE id = ?;", id);
-  for (const id of ids.transfers ?? []) await db.runAsync("UPDATE account_transfers SET in_confirmed_balance = 1, updated_at = datetime('now') WHERE id = ?;", id);
+  for (const id of ids.expenses ?? []) await db.runAsync("UPDATE expenses SET in_confirmed_balance = 1 WHERE id = ?;", id);
+  for (const id of ids.transfers ?? []) await db.runAsync("UPDATE account_transfers SET in_confirmed_balance = 1 WHERE id = ?;", id);
   bumpDataVersion();
 }
 

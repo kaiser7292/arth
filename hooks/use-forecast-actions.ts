@@ -84,7 +84,7 @@ export function useForecastActions(
         const today = todayIso();
         const account = await realizeForecast(id, today);
         refresh();
-        void askIfInBalance(today, [{ id, kind: "expenses", accounts: [account] }]);
+        await askIfInBalance(today, [{ id, kind: "expenses", accounts: [account] }]);
       } catch (e) {
         logger.error("Realise forecast failed:", e);
       }

@@ -77,7 +77,10 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const dismiss = useCallback(() => {
+    const closing = alertGenRef.current;
     animateOut(() => {
+      // Another alert opened while this one faded out: leave it up.
+      if (alertGenRef.current !== closing) return;
       setAlertState(null);
       setLoadingIdx(null);
       resolveRef.current?.();
