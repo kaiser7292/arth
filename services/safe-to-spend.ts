@@ -202,10 +202,10 @@ const isTwin = (a: { date: string; amount: number }, b: { date: string; amount: 
   Math.abs(a.amount - b.amount) <= Math.max(1, a.amount * 0.01) && Math.abs(daysBetween(a.date, b.date)) <= 3;
 
 /** `items` without the ones already in `known`. One known payment hides one item, so two equal SIPs both stay. */
-function withoutTwins<T extends { date: string; amount: number }>(items: T[], known: { date: string; amount: number }[]): T[] {
+function withoutTwins(items: FoundBill[], known: FoundBill[], sameName = false): FoundBill[] {
   const free = [...known];
   return items.filter((i) => {
-    const at = free.findIndex((k) => isTwin(i, k));
+    const at = free.findIndex((k) => isTwin(i, k) && (!sameName || merchantsMatch(i.merchant, k.merchant)));
     if (at < 0) return true;
     free.splice(at, 1);
     return false;
@@ -301,22 +301,25 @@ async function announced(userId: string, today: string, end: string, payments: P
       .filter((r) => (r.type === "repayment") === card)
       .map((r): FoundBill => ({ key: `due:${r.id}:${r.due}`, name: r.merchant || r.description || "Payment due", date: r.due, amount: r.amount, merchant: r.merchant }));
   const free = [...payments];
-  const open: FoundBill[] = [];
   const paid: FoundBill[] = [];
-  for (const b of of(false)) {
-    const id = b.key.split(":")[1];
-    const at = free.findIndex(
-      (p) =>
-        p.matched === id ||
-        (!p.matched &&
-          p.date >= addDays(b.date, -5) &&
-          Math.abs(p.amount - b.amount) <= Math.max(1, b.amount * 0.01) &&
-          (p.loan > 0 || merchantsMatch(p.merchant, b.merchant))),
-    );
-    // One payment closes one: two equal SIPs need two.
-    if (at >= 0) free.splice(at, 1);
-    (at >= 0 ? paid : open).push(b);
-  }
+  // One payment closes one: two equal SIPs need two.
+  const close = (bills: FoundBill[], pays: (p: Payment, b: FoundBill) => boolean) =>
+    bills.filter((b) => {
+      const at = free.findIndex((p) => pays(p, b));
+      if (at < 0) return true;
+      free.splice(at, 1);
+      paid.push(b);
+      return false;
+    });
+  // The match made when the message came in is a guess from amount and date: the name must not say otherwise.
+  const linked = close(of(false), (p, b) => b.key.startsWith(`due:${p.matched}:`) && (!p.merchant || p.loan > 0 || merchantsMatch(p.merchant, b.merchant)));
+  const open = close(
+    linked,
+    (p, b) =>
+      p.date >= addDays(b.date, -5) &&
+      Math.abs(p.amount - b.amount) <= Math.max(1, b.amount * 0.01) &&
+      (p.loan > 0 || merchantsMatch(p.merchant, b.merchant)),
+  );
   return { open, paid, cardBills: of(true) };
 }
 
@@ -439,7 +442,9 @@ async function load(userId: string): Promise<SafeToSpend | null> {
 
   const emiBills = emis.map((e): FoundBill => ({ key: `${e.key}:${e.date}`, name: e.description, date: e.date, amount: e.amount, merchant: null }));
   const dueBills = withoutTwins(dues.open, emiBills);
-  const found = [...emiBills, ...dueBills, ...withoutTwins(reminders, [...emiBills, ...dueBills, ...dues.paid, ...dues.cardBills])];
+  // One already paid says nothing about another reminder for as much.
+  const unpaidReminders = withoutTwins(reminders, dues.paid, true);
+  const found = [...emiBills, ...dueBills, ...withoutTwins(unpaidReminders, [...emiBills, ...dueBills, ...dues.cardBills])];
   const skipped = new Set(readList(SKIPPED_KEY));
   const bills = found
     .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount)

@@ -43,7 +43,7 @@ export default function SafeToSpendScreen() {
       logger.warn("Safe to spend failed to load", e);
       if (mine === latest.current) setFailed(true);
     } finally {
-      setLoaded(true);
+      if (mine === latest.current) setLoaded(true);
     }
   }, []);
   useDataRefresh(load);

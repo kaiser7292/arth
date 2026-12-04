@@ -249,10 +249,29 @@ describe("already paid", () => {
     expect(names(await get())).toEqual([]);
   });
 
-  it("is told by the match, whatever the names", async () => {
-    const id = due("2026-11-17", 13525, "Sample Finance");
-    run("UPDATE expenses SET matched_forecast_id = ? WHERE id = ?", id, spend("2026-11-18", 13600, "Other name"));
-    expect(names(await get())).toEqual([]);
+  const match = (forecast: string, payment: string) => run("UPDATE expenses SET matched_forecast_id = ? WHERE id = ?", forecast, payment);
+
+  it("is told by the match when the payment has no name, never against the name", async () => {
+    const id = due("2026-11-17", 5000, "Index fund");
+    match(id, spend("2026-11-14", 5000, "Some person"));
+    expect((await get()).bills).toHaveLength(1);
+    match(id, spend("2026-11-17", 5000));
+    expect((await get()).bills).toHaveLength(0);
+  });
+
+  it("two equal payments close both, though both were matched to the first", async () => {
+    const first = due("2026-11-17", 5000, "Index fund");
+    due("2026-11-17", 5000, "Index fund");
+    match(first, spend("2026-11-17", 5000, "Index fund"));
+    match(first, spend("2026-11-17", 5000, "Index fund"));
+    expect((await get()).bills).toHaveLength(0);
+  });
+
+  it("a paid one doesn't hide someone else's reminder for as much", async () => {
+    due("2026-11-17", 5000, "Index fund");
+    spend("2026-11-17", 5000, "Index fund");
+    reminder("2026-11-19", 5000, "Gold scheme");
+    expect(names(await get())).toEqual(["Gold scheme 2026-11-19"]);
   });
 
   it("one payment closes one of two equal ones, and someone else's payment closes none", async () => {
