@@ -14,7 +14,7 @@ import { createEntry, getPerson, recordPaidBack } from "@/services/hisaab";
 import { bumpDataVersion } from "@/services/settings";
 import { parseBankSMS } from "@/services/sms/bank-patterns";
 import { settingsStorage } from "@/services/storage";
-import { isoDate } from "@/utils/local-date";
+import { isoDate, localClock } from "@/utils/local-date";
 import { logger } from "@/utils/logger";
 
 const DAY_MS = 86400000;
@@ -256,7 +256,7 @@ async function recordConfirmed(payment: PendingUpiPayment): Promise<{ expenseId:
     return { expenseId: fromSms.id, fromSms: true };
   }
 
-  const { expenseId } = await recordPaidBack(p.personId, p.amount, date, undefined, p.accountId ?? undefined);
+  const { expenseId } = await recordPaidBack(p.personId, p.amount, date, undefined, p.accountId ?? undefined, localClock(new Date(p.startedAt)));
   clearUpiPayment(p.personId);
   settingsStorage.set(
     AWAITING_SMS_KEY,

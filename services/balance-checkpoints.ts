@@ -1,13 +1,11 @@
 import { getDatabase } from "@/database";
 import { balanceAtCutoff, getBalanceBook, isBankType, openingOf, closingOf } from "@/services/balance-book";
 import { bumpDataVersion } from "@/services/settings";
-import { todayIso } from "@/utils/local-date";
+import { localClock, todayIso } from "@/utils/local-date";
 import { round2 } from "@/utils/math";
 import { generateUUID } from "@/utils/uuid";
 
 /** Writing balance checkpoints. Reading balances is services/balance-book.ts. */
-
-const clock = (d: Date) => [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
 
 /** Accounts whose confirmed balance is a checkpoint: banks and wallets. Others take an adjustment entry. */
 export async function usesCheckpoints(accountId: string): Promise<boolean> {
@@ -40,7 +38,7 @@ export async function confirmBalance(params: {
     params.userId,
     params.accountId,
     date,
-    clock(now),
+    localClock(now),
     balance,
     params.note?.trim() || null,
     at,

@@ -18,7 +18,9 @@ import { carryOverOldBalances } from "../carry-over-balances";
 export const migration: Migration = {
   version: 102,
   name: "balance_checkpoints",
-  up: async (db: SQLiteDatabase) => {
+  // All or nothing: the old balances are carried over only by the run that makes the table, so one cut
+  // short has to leave no table behind.
+  up: async (db: SQLiteDatabase) => db.withTransactionAsync(async () => {
     const had = await db.getFirstAsync<{ n: number }>(
       "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'balance_checkpoints';",
     );
@@ -45,7 +47,7 @@ export const migration: Migration = {
       }
     }
     if (!had?.n) await carryOverOldBalances(db);
-  },
+  }),
 };
 
 export default migration;

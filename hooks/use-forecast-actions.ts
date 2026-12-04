@@ -11,6 +11,7 @@ import {
 } from "@/services/expense";
 import type { Expense } from "@/services/expense";
 import { reclassifyExpenseAsTransfer } from "@/services/account-transfer";
+import { useAskIfInBalance } from "@/hooks/use-ask-if-in-balance";
 import { logger } from "@/utils/logger";
 import { todayIso } from "@/utils/local-date";
 
@@ -18,6 +19,7 @@ export function useForecastActions(
   refresh: () => void,
   setForecasts: Dispatch<SetStateAction<Expense[]>>,
 ) {
+  const askIfInBalance = useAskIfInBalance();
   const [accountPickerVisible, setAccountPickerVisible] = useState(false);
   const [pendingRepaymentId, setPendingRepaymentId] = useState<string | null>(null);
 
@@ -80,13 +82,14 @@ export function useForecastActions(
     async (id: string) => {
       try {
         const today = todayIso();
-        await realizeForecast(id, today);
+        const account = await realizeForecast(id, today);
         refresh();
+        void askIfInBalance(today, [{ id, kind: "expenses", accounts: [account] }]);
       } catch (e) {
         logger.error("Realise forecast failed:", e);
       }
     },
-    [refresh],
+    [refresh, askIfInBalance],
   );
 
   const handleDelete = useCallback(

@@ -50,6 +50,7 @@ import { TYPE_ICONS } from "@/constants/icons";
 
 
 import { useAlert } from "@/hooks/use-alert";
+import { useAskIfInBalance } from "@/hooks/use-ask-if-in-balance";
 import { getLinkedModesForAccount } from "@/services/account-master";
 import { reclassifyCreditAsTransfer, reclassifyExpenseAsTransfer, undoTransfer, getTransferByLinkedExpenseId, type AccountTransfer } from "@/services/account-transfer";
 import type { Category } from "@/services/category";
@@ -147,6 +148,7 @@ export default function ExpenseDetailScreen() {
   const router = useRouter();
   const theme = useTheme();
   const toast = useToast();
+  const askIfInBalance = useAskIfInBalance();
   // act=money: opened from a money-event card (Catch Up / review queue) — jump straight to its action.
   const { id, act } = useLocalSearchParams<{ id: string; act?: string }>();
   const scrollRef = useRef<ScrollView>(null);
@@ -1377,8 +1379,9 @@ export default function ExpenseDetailScreen() {
   const handleForecastRealise = useCallback(async (forecastId: string) => {
     try {
       const today = todayIso();
-      await realizeForecast(forecastId, today);
-      alert("Realised", "Forecast converted to an actual expense. It now counts in your budget.");
+      const account = await realizeForecast(forecastId, today);
+      toast("Counted as spent. It's in your budget now", { tone: "success" });
+      void askIfInBalance(today, [{ id: forecastId, kind: "expenses", accounts: [account] }]);
       const updated = await getExpenseById(forecastId);
       if (updated) {
         setExpense(updated);
@@ -1388,7 +1391,7 @@ export default function ExpenseDetailScreen() {
       logger.error("Realise forecast failed:", e);
       alert("Error", formatError("Realise forecast", e));
     }
-  }, []);
+  }, [alert, askIfInBalance, toast]);
 
   const handleForecastDelete = useCallback(async (forecastId: string) => {
     try {

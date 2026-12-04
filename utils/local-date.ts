@@ -10,3 +10,8 @@ export function isoDate(d: Date): string {
 export function todayIso(): string {
   return isoDate(new Date());
 }
+
+/** The phone's own time of day, "HH:MM:SS". */
+export function localClock(d: Date = new Date()): string {
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+}

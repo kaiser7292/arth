@@ -791,6 +791,8 @@ export async function recordPaidBack(
   date: string,
   description?: string,
   paidFromAccountId?: string,
+  /** "HH:MM:SS" when it's known, so a balance confirmed later that day already has it. */
+  time?: string,
 ): Promise<{ entryId: string; expenseId: string }> {
   const person = await getPerson(personId);
   const personName = person?.name ?? "Someone";
@@ -803,6 +805,7 @@ export async function recordPaidBack(
     date,
     nature: "realized",
     account_id: paidFromAccountId ?? null,
+    transaction_time: time,
   });
   try {
     const entryId = await createEntry({

@@ -4,7 +4,7 @@ import { applyCcPayment } from "@/services/financial-account";
 import { bumpDataVersion } from "@/services/settings";
 import { generateUUID } from "@/utils/uuid";
 import type { Expense, ForecastMatch, ForecastMatchPair } from "./expense-types";
-import { todayIso } from "@/utils/local-date";
+import { isoDate, localClock, todayIso } from "@/utils/local-date";
 
 /**
  * Get all forecast (upcoming) expenses for a user, ordered by due date ascending.
@@ -56,24 +56,45 @@ export async function getOverdueForecasts(
 /**
  * Convert a forecast expense to realized.
  * Sets nature to 'realized', updates the date to the actual transaction date,
- * and clears the due_date.
+ * and clears the due_date. Its time becomes now when it happened today: the reminder's own time would
+ * put it before or after a balance confirmed today by accident. Returns the account it's on.
  */
 export async function realizeForecast(
   id: string,
   actualDate: string,
-): Promise<void> {
+): Promise<string | null> {
   const db = getDatabase();
   await db.runAsync(
     `UPDATE expenses
-     SET nature = 'realized', date = ?, due_date = NULL, status = 'approved', updated_at = datetime('now')
+     SET nature = 'realized', date = ?, transaction_time = COALESCE(?, transaction_time), due_date = NULL, status = 'approved', updated_at = datetime('now')
      WHERE id = ? AND nature = 'forecast';`,
     actualDate,
+    actualDate === todayIso() ? localClock() : null,
     id,
   );
   bumpDataVersion();
   // v14.7.0: recurring rules no longer materialize forecasts, so there's
   // nothing to auto-chain on realization. The recurring-rule fulfillment
   // flow is user-initiated via the reminder card on the home screen.
+  return (await db.getFirstAsync<{ account_id: string | null }>("SELECT account_id FROM expenses WHERE id = ?;", id))?.account_id ?? null;
+}
+
+/**
+ * When a payment happened: its own time, else when its bank message came (or it was added), as a time
+ * on its own date. Decides whether a balance confirmed that day already had it.
+ */
+async function paymentTime(id: string, date: string): Promise<string | null> {
+  const r = await getDatabase().getFirstAsync<{ t: string | null; seen: string | null }>(
+    `SELECT transaction_time AS t,
+            COALESCE((SELECT datetime(MIN(sms_date) / 1000, 'unixepoch') FROM pending_sms WHERE expense_id = e.id), created_at) AS seen
+       FROM expenses e WHERE id = ?;`,
+    id,
+  );
+  if (!r) return null;
+  if (r.t && r.t !== "00:00:00") return r.t;
+  const at = r.seen ? new Date(`${r.seen.slice(0, 19).replace(" ", "T")}Z`) : null;
+  if (!at || Number.isNaN(at.getTime())) return null;
+  return isoDate(at) > date ? "23:59:59" : localClock(at);
 }
 
 /**
@@ -230,13 +251,16 @@ export async function resolveMatchRealize(
 ): Promise<void> {
   const db = getDatabase();
   const now = new Date().toISOString(); // Local time in ISO format
+  // The forecast row is the one kept, so it takes the payment's time, not its reminder's.
+  const time = await paymentTime(realizedId, actualDate);
   await db.withTransactionAsync(async () => {
     // Convert forecast to realized
     await db.runAsync(
       `UPDATE expenses
-       SET nature = 'realized', date = ?, due_date = NULL, status = 'approved', matched_forecast_id = NULL, updated_at = ?
+       SET nature = 'realized', date = ?, transaction_time = COALESCE(?, transaction_time), due_date = NULL, status = 'approved', matched_forecast_id = NULL, updated_at = ?
        WHERE id = ?;`,
       actualDate,
+      time,
       now,
       forecastId,
     );

@@ -37,6 +37,7 @@ function createMockDb() {
   mockRows = {};
 
   return {
+    withTransactionAsync: jest.fn(async (fn: () => Promise<void>) => fn()),
     execAsync: jest.fn(async (sql: string) => {
       executedSQL.push(sql.trim());
     }),

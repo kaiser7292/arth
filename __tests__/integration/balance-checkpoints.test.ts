@@ -70,6 +70,9 @@ import { computeNetWorthHistory } from "../../services/net-worth-history";
 import { getProjection } from "../../services/projections";
 import { createScenario, getScenarioOverview } from "../../services/simulator";
 import { updateExpense } from "../../services/expense-crud";
+import { realizeForecast, resolveMatchRealize } from "../../services/expense-forecasts";
+import { recordPaidBack } from "../../services/hisaab";
+import { migration as migration102 } from "../../database/migrations/102_balance_checkpoints";
 import { clearStartDate, saveStartBalance, setStartDate } from "../../services/start-date";
 import { parseBalance } from "../../utils/expense-validation";
 
@@ -322,6 +325,58 @@ describe("what the review caught", () => {
 
   it("a balance can be 0 or below", () => {
     expect(["0", "-250.5", "1,200", "", "abc"].map(parseBalance)).toEqual([0, -250.5, 1200, null, null]);
+  });
+});
+
+describe("payments that arrive another way", () => {
+  beforeEach(() => typedOpening("bank", "2026-12", 1000));
+  /** A bill reminder the bank sent days ago, at 8:30. */
+  const bill = () => {
+    at("2026-11-28T08:30:00");
+    const id = tx(-200, "2026-12-03", { nature: "forecast", due_date: "2026-12-03", transaction_time: "08:30:00" });
+    at("2026-12-03T09:00:00");
+    return id;
+  };
+
+  it.each([["14:00:00"], ["00:00:00"]])("a bill matched to a payment after the balance takes the payment's time (%s)", async (time) => {
+    const id = bill();
+    await confirm(900);
+    at("2026-12-03T14:01:00");
+    const paid = tx(-200, "2026-12-03", { status: "pending_review", matched_forecast_id: id, transaction_time: time });
+    await resolveMatchRealize(id, paid, "2026-12-03");
+    expect(await balance()).toBe(700);
+  });
+
+  it("a bill counted as paid today happened now, unless the user says the balance had it", async () => {
+    const id = bill();
+    await confirm(900);
+    at("2026-12-03T14:00:00");
+    expect(await realizeForecast(id, "2026-12-03")).toBe("bank");
+    expect(await balance()).toBe(700);
+    await markInConfirmedBalance({ expenses: [id] });
+    expect(await balance()).toBe(900);
+  });
+
+  it("a UPI payment made before the balance but recorded after it isn't taken off twice", async () => {
+    insert("hisaab_persons", { id: "asha", owner_user_id: USER, name: "Asha" });
+    await confirm(900); // at 14:00
+    at("2026-12-03T14:20:00");
+    await recordPaidBack("asha", 100, "2026-12-03", undefined, "bank", "13:50:00");
+    expect(await balance()).toBe(900);
+  });
+});
+
+describe("an upgrade that was cut short", () => {
+  it("leaves nothing behind, so the next start carries the old balances over", async () => {
+    mockDb.exec("DROP TABLE balance_checkpoints;");
+    typedOpening("bank", "2026-09", 10000);
+    typedOpening("bank", "2026-12", 9000, 0);
+    tx(-1500, "2026-09-10");
+    const broken = { ...(mockAdapter as Record<string, unknown>), runAsync: async () => { throw new Error("killed"); } };
+    await expect(migration102.up(broken as never)).rejects.toThrow("killed");
+    await migration102.up(mockAdapter as never);
+    expect(await getCarriedBalances()).toHaveLength(1);
+    expect(await balance()).toBe(9000);
   });
 });
 
