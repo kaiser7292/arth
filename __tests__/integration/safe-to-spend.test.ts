@@ -267,6 +267,14 @@ describe("already paid", () => {
     expect((await get()).bills).toHaveLength(0);
   });
 
+  it("marking one of two equal ones paid leaves the other", async () => {
+    const first = due("2026-11-17", 5000, "Index fund");
+    due("2026-11-17", 5000, "Index fund");
+    match(first, spend("2026-11-17", 5000, "Index fund"));
+    run("UPDATE expenses SET status = 'rejected' WHERE id = ?", first);
+    expect((await get()).bills).toHaveLength(1);
+  });
+
   it("a paid one doesn't hide someone else's reminder for as much", async () => {
     due("2026-11-17", 5000, "Index fund");
     spend("2026-11-17", 5000, "Index fund");

@@ -300,7 +300,14 @@ async function announced(userId: string, today: string, end: string, payments: P
     rows
       .filter((r) => (r.type === "repayment") === card)
       .map((r): FoundBill => ({ key: `due:${r.id}:${r.due}`, name: r.merchant || r.description || "Payment due", date: r.due, amount: r.amount, merchant: r.merchant }));
-  const free = [...payments];
+  // A payment that already closed its announcement ("Mark paid") is used up, one for each.
+  const listed = new Set(rows.map((r) => r.id));
+  const closed = new Set<string>();
+  const free = payments.filter((p) => {
+    if (!p.matched || listed.has(p.matched) || closed.has(p.matched)) return true;
+    closed.add(p.matched);
+    return false;
+  });
   const paid: FoundBill[] = [];
   // One payment closes one: two equal SIPs need two.
   const close = (bills: FoundBill[], pays: (p: Payment, b: FoundBill) => boolean) =>
