@@ -98,7 +98,7 @@ export function Chip({
   const body = (
     <>
       {leading}
-      <Text className={S.label} style={{ color: fg }} numberOfLines={1}>
+      <Text className={`${S.label} ${variant === "category" ? "shrink" : ""}`} style={{ color: fg }} numberOfLines={1}>
         {label}
       </Text>
       {variant === "removable" ? <Ionicons name="close" size={14} color={fg} style={{ marginLeft: 4 }} /> : null}

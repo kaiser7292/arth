@@ -26,8 +26,10 @@ interface ExpenseListItemProps {
   refundedAmount?: number;
   onPress?: () => void;
   onLongPress?: () => void;
-  /** Optional element rendered after the amount column (e.g. recycle-bin restore / delete). */
-  rightElement?: React.ReactNode;
+  /** Buttons for this row (approve / reject). They get their own line, with the status beside them. */
+  actions?: React.ReactNode;
+  /** Replaces the status the row works out for itself, e.g. "Overdue" in the review queue. */
+  statusOverride?: RowStatus;
   /** Short annotation explaining a split or hisaab adjustment (drill-down screens only). */
   splitNote?: string | null;
   /** The list is grouped by day, so the heading already says the date: don't repeat it. */
@@ -77,7 +79,8 @@ function ExpenseListItemInner({
   refundedAmount = 0,
   onPress,
   onLongPress,
-  rightElement,
+  actions,
+  statusOverride,
   splitNote,
   hideDate = false,
   onAddCategory,
@@ -98,7 +101,7 @@ function ExpenseListItemInner({
     : 1;
   const effectiveDisplayAmount = Math.max(0, Math.round((originalForRefund - refundedAmount) * myProportion * 100) / 100);
 
-  const status = rowStatus(expense, refundState);
+  const status = statusOverride ?? rowStatus(expense, refundState);
   const baseTone = moneyTone(theme, expense.money_event === "self_transfer" ? "moved" : isCredit ? "in" : "out");
   // Money out shows in red on transaction rows (owner, Nov 2026), money in green, transfers purple.
   const tone = !isCredit && expense.money_event !== "self_transfer" ? { ...baseTone, fg: theme.danger } : baseTone;
@@ -163,11 +166,14 @@ function ExpenseListItemInner({
           </View>
         </View>
 
-        {/* Line 2: category chip · paid by · account and at most one status, then the date on the right */}
-        <View className="flex-row items-center mt-1" style={{ gap: 8 }}>
-        <View className="flex-1 flex-row items-center" style={{ gap: 6, minWidth: 0 }}>
+        {/* Line 2: category chip · paid by · account and at most one status, then the date on the right.
+            The status drops to its own line when it doesn't fit, so it never runs under the date. */}
+        <View className="flex-row items-start mt-1" style={{ gap: 8 }}>
+        <View className="flex-1 flex-row flex-wrap items-center" style={{ gap: 6, minWidth: 0 }}>
+          {(look || showAddCategory || meta.length > 0) && (
+          <View className={`flex-row items-center ${look ? "overflow-hidden" : ""}`} style={{ gap: 6, maxWidth: "100%" }}>
           {look ? (
-            <Chip variant="category" label={!isCredit && categoryLabel ? categoryLabel : look.name} color={look.color} />
+            <Chip variant="category" label={!isCredit && categoryLabel ? categoryLabel : look.name} color={look.color} className="max-w-full" />
           ) : showAddCategory ? (
             <Chip variant="add" label="Add category" onPress={() => onAddCategory?.(expense)} accessibilityLabel={`Add a category to ${transactionTitle(expense)}`} />
           ) : null}
@@ -176,16 +182,21 @@ function ExpenseListItemInner({
               {meta.join(" · ")}
             </Text>
           )}
-          {status && <Chip variant="status" tone={status.tone} label={status.label} />}
-          {expense.is_right_spend === 0 && (
-            <Ionicons name="pricetag-outline" size={13} color={theme.accent} accessibilityLabel="Discretionary" />
+          </View>
           )}
+          {status && !actions && <Chip variant="status" tone={status.tone} label={status.label} />}
         </View>
-          {dateText ? (
-            <Text className="text-label text-muted-foreground shrink-0" numberOfLines={1}>
-              {dateText}
-            </Text>
-          ) : null}
+          {/* As tall as a chip, so it stays level with the first line when the status wraps */}
+          <View className="flex-row items-center shrink-0" style={{ gap: 6, minHeight: look || showAddCategory || status ? 24 : undefined }}>
+            {expense.is_right_spend === 0 && (
+              <Ionicons name="pricetag-outline" size={13} color={theme.accent} accessibilityLabel="Discretionary" />
+            )}
+            {dateText ? (
+              <Text className="text-label text-muted-foreground" numberOfLines={1}>
+                {dateText}
+              </Text>
+            ) : null}
+          </View>
         </View>
 
         {splitNote ? (
@@ -193,10 +204,17 @@ function ExpenseListItemInner({
             {splitNote}
           </Text>
         ) : null}
-      </View>
 
-      {/* Optional action buttons (e.g. recycle bin restore/delete) */}
-      {rightElement}
+        {/* Line 3, only for rows with buttons: the status on the left, the buttons on the right */}
+        {actions ? (
+          <View className="flex-row items-center justify-between mt-2" style={{ gap: 8 }}>
+            <View className="flex-1 flex-row items-center" style={{ minWidth: 0 }}>
+              {status && <Chip variant="status" tone={status.tone} label={status.label} className="self-center" />}
+            </View>
+            {actions}
+          </View>
+        ) : null}
+      </View>
     </Pressable>
   );
 }

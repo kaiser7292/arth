@@ -15,7 +15,6 @@ interface ExpenseListRowProps {
   refundedMap?: Map<string, number>;
   onPress: (id: string) => void;
   onLongPress: (expense: Expense) => void;
-  rightElement?: React.ReactNode;
   /** Per-expense annotation for split/hisaab adjustments (drill-down screens). */
   splitNote?: string | null;
   /** Grouped by day: the heading already says the date. */
@@ -34,7 +33,6 @@ function ExpenseListRowInner({
   refundedMap,
   onPress,
   onLongPress,
-  rightElement,
   splitNote,
   hideDate,
   selected,
@@ -60,7 +58,6 @@ function ExpenseListRowInner({
       refundedAmount={refundedAmount}
       onPress={handlePress}
       onLongPress={handleLongPress}
-      rightElement={rightElement}
       splitNote={splitNote}
       hideDate={hideDate}
       selected={selected}

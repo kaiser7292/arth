@@ -1,4 +1,5 @@
 import React from "react";
+import { Text } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 
 jest.mock("nativewind", () => ({
@@ -83,6 +84,18 @@ describe("ExpenseListItem", () => {
     fireEvent.press(getByLabelText("Add a category to Book store"));
     expect(onAdd).toHaveBeenCalledWith(base);
     expect(getByText("Your share of ₹2,000")).toBeTruthy();
+  });
+
+  it("shows one status beside the buttons, the caller's if given", () => {
+    const pending = { ...base, status: "pending_review", nature: "forecast", due_date: "2026-11-20" } as Expense;
+    const { getByText, queryByText, rerender } = render(
+      <ExpenseListItem expense={pending} category={cat} actions={<Text>Buttons</Text>} statusOverride={{ label: "Forecast", tone: "warning" }} />,
+    );
+    expect(getByText("Forecast")).toBeTruthy();
+    expect(getByText("Buttons")).toBeTruthy();
+    expect(queryByText("Needs review")).toBeNull();
+    rerender(<ExpenseListItem expense={pending} category={cat} actions={<Text>Buttons</Text>} />);
+    expect(getByText("Needs review")).toBeTruthy();
   });
 
   it("keeps long-press for bulk select", () => {
