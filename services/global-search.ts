@@ -14,11 +14,13 @@ import { listImageTemplates } from "@/services/receipt/image-templates";
 import { availableCatalog, type CatalogEntry, type SearchTarget } from "@/services/search-catalog";
 import { settingsStorage } from "@/services/storage";
 import { listUserTemplates } from "@/services/sms/user-sms-templates";
+import type { RecurringFrequency } from "@/services/recurring-detector";
 import { getTags } from "@/services/tags";
 import { getVaultEntries, vaultEntryMatches, VAULT_CATEGORY_LABELS, type VaultCategory } from "@/services/vault";
 import { getAllActiveBuckets } from "@/services/yearly-plan";
 import { parseAmountQuery } from "@/utils/amount-search";
 import { logger } from "@/utils/logger";
+import { ruleFrequencyLabel } from "@/utils/recurrence";
 import { formatDateForDisplay } from "@/utils/expense-validation";
 import { editDistance, normalizeText, queryTokens, semanticScore, synonymsFor } from "@/utils/search-semantics";
 import { creditKindsMatching } from "@/services/expense-types";
@@ -352,14 +354,14 @@ export async function searchData(query: string): Promise<SearchGroup[]> {
       return scoreGroup("goals", "Goals", q, goals, (g) => [g.name], (g) => ({ title: g.name, icon: "flag-outline", target: g.target }), (g) => g.id);
     }),
     run(async () => {
-      const rows = await db.getAllAsync<{ id: string; label: string | null; merchant_name: string | null; frequency: string }>(
-        `SELECT r.id, e.description AS label, e.merchant_name, r.frequency FROM recurring_expense_rules r
+      const rows = await db.getAllAsync<{ id: string; label: string | null; merchant_name: string | null; frequency: RecurringFrequency; repeat_ordinal: number | null; repeat_weekday: number | null }>(
+        `SELECT r.id, e.description AS label, e.merchant_name, r.frequency, r.repeat_ordinal, r.repeat_weekday FROM recurring_expense_rules r
          JOIN expenses e ON e.id = r.source_expense_id WHERE r.user_id = ? AND r.is_active = 1;`,
         user,
       );
       return scoreGroup("reminders", "Reminders", q, rows, (r) => [r.label, r.merchant_name], (r) => ({
         title: r.label?.trim() || r.merchant_name?.trim() || "Reminder",
-        subtitle: r.frequency,
+        subtitle: ruleFrequencyLabel(r.frequency, r.repeat_ordinal, r.repeat_weekday),
         icon: "alarm-outline",
         target: { pathname: "/settings/recurring-rule-detail", params: { ruleId: r.id } },
       }), (r) => r.id);

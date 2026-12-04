@@ -32,6 +32,7 @@ jest.mock("react-native-mmkv", () => ({
 jest.mock("../../database", () => ({ getDatabase: () => mockAdapter, initDatabase: async () => mockAdapter }));
 
 import { runMigrations } from "../../database/migrations";
+import { fulfillReminder } from "../../services/recurring-rules";
 import { createSalaryProfile } from "../../services/salary-profile";
 import {
   addSafeSuggestion,
@@ -110,12 +111,13 @@ describe("the sum", () => {
     reminder("2026-11-20", 10000, "Index fund");
     reminder("2026-11-22", 1850, "Electricity");
     due("2026-11-25", 13525, "Car loan");
-    reminder("2026-11-30", 18000, "Rent"); // pay day's own: the new salary pays it
+    reminder("2026-11-30", 8000, "Rent"); // pay day's own: it can go out before the salary comes in
+    reminder("2026-12-01", 500, "Newspaper"); // the new salary pays it
 
     const d = await get();
     expect(d).toMatchObject({ kind: "salary", date: "2026-11-30", days: 12, inBank: 82400, owedOnCards: 21640, keep: 10000 });
-    expect(names(d)).toEqual(["Index fund 2026-11-20", "Electricity 2026-11-22", "Car loan 2026-11-25"]);
-    expect(safeTotals(d)).toEqual({ bills: 25375, left: 25385, perDay: 2115 });
+    expect(names(d)).toEqual(["Index fund 2026-11-20", "Electricity 2026-11-22", "Car loan 2026-11-25", "Rent 2026-11-30"]);
+    expect(safeTotals(d)).toEqual({ bills: 33375, left: 17385, perDay: 1448 });
   });
 
   it("is nothing without a bank or wallet", async () => {
@@ -184,6 +186,12 @@ describe("the bills", () => {
     expect(safeTotals(d).bills).toBe(300);
     setSafeBillOn(d.bills[0].key, true);
     expect(safeTotals(await get()).bills).toBe(600);
+  });
+
+  it("is named as on the Reminders screen", async () => {
+    const id = reminder("2026-11-20", 900, "Sample Pay app");
+    run("UPDATE expenses SET description = 'Workshop power' WHERE id = ?", id);
+    expect(names(await get())).toEqual(["Workshop power 2026-11-20"]);
   });
 
   it("a reminder for money coming in isn't a bill", async () => {
@@ -287,6 +295,44 @@ describe("already paid", () => {
     due("2026-11-17", 5000, "Index fund");
     spend("2026-11-17", 5000, "Grocery shop");
     expect((await get()).bills).toHaveLength(2);
+    spend("2026-11-17", 5000, "Index fund");
+    expect((await get()).bills).toHaveLength(1);
+  });
+
+  it("one payment pays one reminder, the closest amount, when several go to one name", async () => {
+    reminder("2026-11-18", 860, "Sample Pay app");
+    reminder("2026-11-21", 820, "Sample Pay app");
+    spend("2026-11-18", 865, "Sample Pay app");
+    expect(names(await get())).toEqual(["Sample Pay app 2026-11-21"]);
+    spend("2026-11-18", 815, "Sample Pay app");
+    expect(names(await get())).toEqual([]);
+  });
+
+  it("a payment already linked to its reminder, or that set one, pays no other", async () => {
+    const power = `r-${reminder("2026-12-18", 820, "Sample Pay app")}`;
+    reminder("2026-12-17", 820, "Sample Pay app", "monthly", "2026-11-17");
+    reminder("2026-11-21", 820, "Sample Pay app");
+    run("UPDATE expenses SET fulfills_rule_id = ? WHERE id = ?", power, spend("2026-11-18", 820, "Sample Pay app"));
+    expect(names(await get())).toEqual(["Sample Pay app 2026-11-21"]);
+  });
+
+  it("linked to a reminder that was a month behind, it still pays this month's", async () => {
+    const rule = `r-${reminder("2026-10-17", 18000, "Rent")}`;
+    await fulfillReminder(rule, spend("2026-11-17", 18000, "Rent"));
+    expect(mockDb.prepare("SELECT next_due_date AS d FROM recurring_expense_rules WHERE id = ?").get(rule)).toEqual({ d: "2026-11-17" });
+    expect(names(await get())).toEqual([]);
+  });
+
+  it("linked in time, it doesn't pay the next one too", async () => {
+    const rule = `r-${reminder("2026-11-17", 300, "Cleaner", "weekly")}`;
+    await fulfillReminder(rule, spend("2026-11-17", 300, "Cleaner"));
+    expect(names(await get())).toEqual(["Cleaner 2026-11-24"]);
+  });
+
+  it("one announced payment, paid, leaves the second of two equal reminders", async () => {
+    due("2026-11-17", 5000, "Index fund");
+    reminder("2026-11-17", 5000, "Index fund");
+    reminder("2026-11-17", 5000, "Index fund");
     spend("2026-11-17", 5000, "Index fund");
     expect((await get()).bills).toHaveLength(1);
   });

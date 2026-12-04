@@ -17,6 +17,7 @@ import type { ReminderWithSource } from "@/services/expense";
 
 import { formatDate } from "@/utils/date";
 import { getErrorMessage } from "@/utils/error-message";
+import { ruleFrequencyLabel } from "@/utils/recurrence";
 import { useTheme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
 import { DrawerCell, GroupHeading, ListToolbar } from "@/components/ui";
@@ -166,6 +167,7 @@ export default function RecurringRulesScreen() {
             item.source?.merchant_name ??
             "Recurring expense";
           const secondary = item.source?.merchant_name ?? null;
+          const repeats = ruleFrequencyLabel(item.rule.frequency, item.rule.repeat_ordinal, item.rule.repeat_weekday);
           const stateStyle =
             item.state === "overdue"
               ? { color: theme.danger, label: "Overdue" }
@@ -216,14 +218,14 @@ export default function RecurringRulesScreen() {
                 {secondary && secondary !== description && (
                   <Text
                     className="text-label text-muted-foreground"
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
-                    {secondary} · {item.rule.frequency}
+                    {secondary} · {repeats}
                   </Text>
                 )}
                 {!secondary && (
                   <Text className="text-label text-muted-foreground">
-                    {item.rule.frequency}
+                    {repeats}
                   </Text>
                 )}
                 {item.lastFulfillment ? (

@@ -14,46 +14,13 @@ import type { RecurringFrequency } from "@/services/recurring-rules";
 import { formatDate, todayIso } from "@/utils/date";
 import { formatAmount } from "@/utils/format";
 import { getErrorMessage } from "@/utils/error-message";
+import { FREQ_LABEL, ORDINAL_OPTS, ruleFrequencyLabel, WEEKDAY_OPTS } from "@/utils/recurrence";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/hooks/use-theme";
 import { Rows } from "@/components/ui/Rows";
 import { LoadingState } from "@/components/ui";
 
 const FREQUENCIES: RecurringFrequency[] = ["weekly", "monthly", "quarterly", "yearly", "last_day_of_month", "nth_weekday"];
-const FREQ_LABEL: Record<RecurringFrequency, string> = {
-  weekly: "Weekly",
-  monthly: "Monthly",
-  quarterly: "Quarterly",
-  yearly: "Yearly",
-  last_day_of_month: "Last day of month",
-  nth_weekday: "Nth weekday",
-};
-
-const ORDINAL_OPTS: { value: number; label: string }[] = [
-  { value: 1, label: "1st" },
-  { value: 2, label: "2nd" },
-  { value: 3, label: "3rd" },
-  { value: 4, label: "4th" },
-  { value: -1, label: "Last" },
-];
-const WEEKDAY_OPTS: { value: number; label: string }[] = [
-  { value: 1, label: "Mon" },
-  { value: 2, label: "Tue" },
-  { value: 3, label: "Wed" },
-  { value: 4, label: "Thu" },
-  { value: 5, label: "Fri" },
-  { value: 6, label: "Sat" },
-  { value: 0, label: "Sun" },
-];
-
-function ruleFrequencyLabel(frequency: RecurringFrequency, repeatOrdinal?: number | null, repeatWeekday?: number | null): string {
-  if (frequency === "nth_weekday" && repeatOrdinal != null && repeatWeekday != null) {
-    const ord = ORDINAL_OPTS.find((o) => o.value === repeatOrdinal)?.label ?? `${repeatOrdinal}th`;
-    const day = WEEKDAY_OPTS.find((w) => w.value === repeatWeekday)?.label ?? "";
-    return `${ord} ${day} monthly`;
-  }
-  return FREQ_LABEL[frequency];
-}
 
 export default function RecurringRuleDetailScreen() {
   const router = useRouter();

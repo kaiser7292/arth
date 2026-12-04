@@ -75,7 +75,7 @@ The next due date advances from the **cycle's due date**, not from today. So if 
 
 ## The "Fulfilled" badge
 
-Open an expense that's already linked to a reminder - it shows a **Fulfilled a recurring reminder** row with an **Undo** action. Undo rewinds the reminder's next-due by one cycle.
+Open an expense that's already linked to a reminder - it shows a **Reminder** row, with how often it repeats and an **Undo** action. Undo rewinds the reminder's next-due by one cycle.
 
 ## Suggested-reminder banner
 

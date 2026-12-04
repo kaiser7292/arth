@@ -119,6 +119,7 @@ import {
 } from "@/utils/expense-validation";
 import { formatAmount } from "@/utils/format";
 import { formatDate } from "@/utils/date";
+import { ruleFrequencyLabel } from "@/utils/recurrence";
 import { logger } from "@/utils/logger";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -1851,7 +1852,7 @@ export default function ExpenseDetailScreen() {
         ...(expense.nature === "realized" && !inRow.has("reminder")
           ? [
               recurringRule
-                ? { key: "reminder", label: "Stop reminder", hint: `Reminds ${recurringRule.frequency}${recurringRule.end_date ? ` · until ${recurringRule.end_date}` : ""}`, icon: "pause-circle-outline" as const, onPress: handleStopRecurring }
+                ? { key: "reminder", label: "Stop reminder", hint: `${ruleFrequencyLabel(recurringRule.frequency, recurringRule.repeat_ordinal, recurringRule.repeat_weekday)}${recurringRule.end_date ? ` · until ${formatDate(recurringRule.end_date)}` : ""}`, icon: "pause-circle-outline" as const, onPress: handleStopRecurring }
                 : { key: "reminder", label: "Set reminder", hint: "Get reminded on a schedule", icon: "repeat-outline" as const, onPress: () => setRecurringSheetVisible(true) },
             ]
           : []),
@@ -2724,7 +2725,7 @@ export default function ExpenseDetailScreen() {
                 {expense.nature === "realized" && fulfilledRule ? (
                   <FieldRow
                     label="Reminder"
-                    value={fulfilledRule.notes ? fulfilledRule.notes : `Fulfilled a ${fulfilledRule.frequency} reminder`}
+                    value={fulfilledRule.notes || `Paid · ${ruleFrequencyLabel(fulfilledRule.frequency, fulfilledRule.repeat_ordinal, fulfilledRule.repeat_weekday)}`}
                     onPress={() => router.push(`/settings/recurring-rule-detail?ruleId=${fulfilledRule.id}`)}
                   >
                     <Pressable

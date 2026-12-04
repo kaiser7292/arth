@@ -98,3 +98,41 @@ export function firstNextDue(
   while (due < today) due = addCycle(due, frequency, repeatOrdinal, repeatWeekday, preferredDay);
   return due;
 }
+
+// ── In words ──
+
+export const FREQ_LABEL: Record<RecurringFrequency, string> = {
+  weekly: "Weekly",
+  monthly: "Monthly",
+  quarterly: "Quarterly",
+  yearly: "Yearly",
+  last_day_of_month: "Last day of month",
+  nth_weekday: "Nth weekday",
+};
+
+export const ORDINAL_OPTS: { value: number; label: string }[] = [
+  { value: 1, label: "1st" },
+  { value: 2, label: "2nd" },
+  { value: 3, label: "3rd" },
+  { value: 4, label: "4th" },
+  { value: -1, label: "Last" },
+];
+export const WEEKDAY_OPTS: { value: number; label: string }[] = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 0, label: "Sun" },
+];
+
+/** How often a reminder repeats, in words: "Monthly", "Last day of month", "2nd Tue monthly". */
+export function ruleFrequencyLabel(frequency: RecurringFrequency, repeatOrdinal?: number | null, repeatWeekday?: number | null): string {
+  if (frequency === "nth_weekday" && repeatOrdinal != null && repeatWeekday != null) {
+    const ord = ORDINAL_OPTS.find((o) => o.value === repeatOrdinal)?.label ?? `${repeatOrdinal}th`;
+    const day = WEEKDAY_OPTS.find((w) => w.value === repeatWeekday)?.label ?? "";
+    return `${ord} ${day} monthly`;
+  }
+  return FREQ_LABEL[frequency];
+}

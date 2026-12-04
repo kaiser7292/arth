@@ -70,7 +70,7 @@ The last line of **My Month** says how much you can spend a day until your next 
 
 - **In your bank and wallets** - your balances today.
 - **Owed on cards** - everything you've spent on cards, billed or not, because that money is already spent. Card bills aren't taken off a second time.
-- **Bills** - loan EMIs, payments your bank says are coming, and your reminders. Untick one you won't pay this time. It's back on for the next one.
+- **Bills** - loan EMIs, payments your bank says are coming, and your reminders, up to and including salary day. Untick one you won't pay this time. It's back on for the next one.
 - **Keep aside** - money you don't want to touch. It starts at your accounts' minimum balances.
 
 What's left is divided by the days until salary. In the last 3 days you see the total instead. Your salary, and money others owe you, count only once they arrive.

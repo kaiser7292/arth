@@ -28,7 +28,7 @@ All business logic lives in `services/`. UI components call services; services c
 | `financial-account.ts` | CRUD for bank/CC/wallet/demat/loan accounts, account linking from SMS |
 | `balance-book.ts` | The one calculation for bank, wallet, pension and deposit balances, from confirmed balances forward. Read only |
 | `balance-checkpoints.ts` | Saving, removing and reviewing confirmed balances |
-| `safe-to-spend.ts` | Safe to spend: the line on Home's My Month and `/summary/safe-to-spend`. Bank + wallets − card debt − bills before pay day − kept aside, over the days left. Balances from `computeBaselineBalances` (simulator), so card debt carries over the month end |
+| `safe-to-spend.ts` | Safe to spend: the line on Home's My Month and `/summary/safe-to-spend`. Bank + wallets − card debt − bills up to and including pay day (one payment pays one bill) − kept aside, over the days left. Balances from `computeBaselineBalances` (simulator), so card debt carries over the month end |
 | `balance-update.ts` | Update balances screen and the Home balance check |
 | `account-balance.ts` | Month summaries and computed balances (asks the book; cards use saved month openings) |
 | `account-credit.ts` | Credit entries (refunds, incoming SMS), settlement sync |

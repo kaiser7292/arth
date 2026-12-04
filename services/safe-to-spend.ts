@@ -17,7 +17,7 @@ import { addCycle, cycleDay } from "@/utils/recurrence";
 
 /**
  * Safe to spend: what's in the bank and wallets, less what's owed on cards, the bills still to come
- * before pay day and the money kept aside, shared over the days until then.
+ * up to pay day and the money kept aside, shared over the days until then.
  *
  *   Owed on cards  everything spent, billed or not. So a card bill is never a "bill" here as well,
  *                  and neither is a reminder to pay one.
@@ -187,6 +187,11 @@ interface Payment {
   moved: number;
   /** The announced payment this one was matched to. */
   matched: string | null;
+  /** The reminder it's linked to, and the date it was ticked off for. */
+  fulfills: string | null;
+  cycle: string | null;
+  /** The reminder that was set from this payment. */
+  reminds: string | null;
 }
 
 interface FoundBill {
@@ -195,6 +200,8 @@ interface FoundBill {
   date: string;
   amount: number;
   merchant: string | null;
+  /** The payment that paid it. */
+  paidBy?: string;
 }
 
 /** The same payment heard of twice: about the same amount, within 3 days. */
@@ -217,7 +224,10 @@ async function recentPayments(userId: string, from: string, today: string): Prom
   return getDatabase().getAllAsync<Payment>(
     `SELECT id, date, COALESCE(split_original_amount, amount) AS amount, merchant_name AS merchant,
             EXISTS (SELECT 1 FROM expense_loan_links l WHERE l.expense_id = expenses.id) AS loan,
-            COALESCE(reclassified_as_transfer, 0) AS moved, matched_forecast_id AS matched
+            COALESCE(reclassified_as_transfer, 0) AS moved, matched_forecast_id AS matched,
+            fulfills_rule_id AS fulfills,
+            (SELECT f.cycle_due_date FROM reminder_fulfillments f WHERE f.expense_id = expenses.id LIMIT 1) AS cycle,
+            (SELECT r.id FROM recurring_expense_rules r WHERE r.source_expense_id = expenses.id AND r.is_active = 1 LIMIT 1) AS reminds
        FROM expenses
       WHERE user_id = ? AND date >= ? AND date <= ? AND nature = 'realized' AND status = 'approved' AND deleted_at IS NULL
       ORDER BY date ASC, created_at ASC;`,
@@ -227,7 +237,11 @@ async function recentPayments(userId: string, from: string, today: string): Prom
   );
 }
 
-async function reminderBills(userId: string, today: string, end: string, payments: Payment[]): Promise<FoundBill[]> {
+/**
+ * Reminders' bills still to pay. One payment pays one: several bills can go to one name (a phone and an
+ * electricity bill, both through the same app). `taken` are the payments that belong to a reminder.
+ */
+async function reminderBills(userId: string, today: string, end: string, payments: Payment[]): Promise<{ open: FoundBill[]; taken: Set<string> }> {
   const rules = await getDatabase().getAllAsync<{
     id: string;
     due: string;
@@ -255,15 +269,7 @@ async function reminderBills(userId: string, today: string, end: string, payment
     userId,
     end,
   );
-  // Paid a few days early, or never ticked off: a payment to the same name for about as much.
-  const paid = (merchant: string | null, amount: number, due: string, window: number) =>
-    payments.some(
-      (p) =>
-        (p.date >= addDays(due, -window) && Math.abs(p.amount - amount) <= amount * 0.3 && merchantsMatch(p.merchant, merchant)) ||
-        (p.loan > 0 && isTwin(p, { date: due, amount })),
-    );
-
-  const out: FoundBill[] = [];
+  const out: (FoundBill & { rule: string; early: number })[] = [];
   for (const r of rules) {
     const amount = r.amount ?? 0;
     if (!(Number.isFinite(amount) && amount > 0)) continue;
@@ -272,15 +278,39 @@ async function reminderBills(userId: string, today: string, end: string, payment
     const early = r.frequency === "weekly" ? 2 : 5;
     for (let date = r.due, i = 0; date <= end && i < 1000; i++) {
       if (r.end_date && date > r.end_date) break;
-      if (date >= addDays(today, -OVERDUE_DAYS) && !paid(r.merchant, amount, date, early)) {
-        out.push({ key: `reminder:${r.id}:${date}`, name: r.merchant || r.description || "Reminder", date, amount, merchant: r.merchant });
+      if (date >= addDays(today, -OVERDUE_DAYS)) {
+        // Named as on the Reminders screen.
+        out.push({ key: `reminder:${r.id}:${date}`, name: r.description || r.merchant || "Reminder", date, amount, merchant: r.merchant, rule: r.id, early });
       }
       const next = addCycle(date, r.frequency, r.repeat_ordinal, r.repeat_weekday, day);
       if (next <= date) break;
       date = next;
     }
   }
-  return out;
+
+  // Paid a few days early, or never ticked off: a payment to the same name for about as much.
+  // Linking ticks off the reminder's oldest open date: on one that was behind, the payment is really for a later one.
+  const ownLater = (p: Payment, b: (typeof out)[number]) =>
+    p.fulfills === b.rule && p.cycle != null && Math.abs(daysBetween(p.date, b.date)) < Math.abs(daysBetween(p.date, p.cycle));
+  const pays = (p: Payment, b: (typeof out)[number]) =>
+    (p.fulfills == null || ownLater(p, b)) &&
+    (p.reminds == null || p.reminds === b.rule) &&
+    ((p.date >= addDays(b.date, -b.early) && Math.abs(p.amount - b.amount) <= b.amount * 0.3 && merchantsMatch(p.merchant, b.merchant)) ||
+      (p.loan > 0 && isTwin(p, b)));
+  // The closest amount goes first, then the closest day.
+  const pairs = out
+    .flatMap((b) => payments.filter((p) => pays(p, b)).map((p) => ({ b, p, off: Math.abs(p.amount - b.amount), days: Math.abs(daysBetween(p.date, b.date)) })))
+    .sort((x, y) => x.off - y.off || x.days - y.days);
+  const taken = new Set(payments.filter((p) => p.fulfills != null || p.reminds != null).map((p) => p.id));
+  const used = new Set<string>();
+  const paid = new Set<string>();
+  for (const { b, p } of pairs) {
+    if (paid.has(b.key) || used.has(p.id)) continue;
+    paid.add(b.key);
+    used.add(p.id);
+    taken.add(p.id);
+  }
+  return { open: out.filter((b) => !paid.has(b.key)), taken };
 }
 
 /**
@@ -314,8 +344,8 @@ async function announced(userId: string, today: string, end: string, payments: P
     bills.filter((b) => {
       const at = free.findIndex((p) => pays(p, b));
       if (at < 0) return true;
+      paid.push({ ...b, paidBy: free[at].id });
       free.splice(at, 1);
-      paid.push(b);
       return false;
     });
   // The match made when the message came in is a guess from amount and date: the name must not say otherwise.
@@ -379,8 +409,8 @@ async function until(userId: string, today: string): Promise<Pick<SafeToSpend, "
     // Last year's final salary, when it's paid in the new year's first month.
     ...months.filter((m) => m.credited <= 0 && m.expected > 0 && m.dueDate >= today && m.dueDate <= horizon).map((m) => m.dueDate),
   ].sort()[0];
-  // Pay day's own bills are the new salary's to pay.
-  if (next) return { kind: "salary", date: next, days: Math.max(1, daysBetween(today, next)), lastBillDay: addDays(next, -1) };
+  // Pay day's own bills count: they can go out before the salary comes in.
+  if (next) return { kind: "salary", date: next, days: Math.max(1, daysBetween(today, next)), lastBillDay: next };
   const month = today.slice(0, 7);
   const { endDate } = getMonthDateRange(month);
   return { kind: "month", date: endDate, days: daysBetween(today, endDate) + 1, lastBillDay: endDate };
@@ -449,8 +479,9 @@ async function load(userId: string): Promise<SafeToSpend | null> {
 
   const emiBills = emis.map((e): FoundBill => ({ key: `${e.key}:${e.date}`, name: e.description, date: e.date, amount: e.amount, merchant: null }));
   const dueBills = withoutTwins(dues.open, emiBills);
-  // One already paid says nothing about another reminder for as much.
-  const unpaidReminders = withoutTwins(reminders, dues.paid, true);
+  // A reminder for an announced payment that's paid, when the payment itself had no name to tell by. One
+  // already paid says nothing about another reminder for as much.
+  const unpaidReminders = withoutTwins(reminders.open, dues.paid.filter((b) => !reminders.taken.has(b.paidBy!)), true);
   const found = [...emiBills, ...dueBills, ...withoutTwins(unpaidReminders, [...emiBills, ...dueBills, ...dues.cardBills])];
   const skipped = new Set(readList(SKIPPED_KEY));
   const bills = found

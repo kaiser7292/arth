@@ -74,7 +74,7 @@ export function SafeToSpendDetail({
       : d.days != null
         ? `for ${days}, ${period}`
         : `to last ${period}`;
-  const billsLabel = d.kind === "salary" ? `Bills before ${end}` : d.kind === "month" ? "Bills this month" : "Bills in the next 7 days";
+  const billsLabel = d.kind === "salary" ? `Bills up to ${end}` : d.kind === "month" ? "Bills this month" : "Bills in the next 7 days";
 
   const colors = { cards: theme.foreground, bills: theme.accentSolid, keep: theme.faintForeground, free: theme.primary };
   const parts = [
