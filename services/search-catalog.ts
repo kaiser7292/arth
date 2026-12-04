@@ -1,4 +1,5 @@
 import { isPathOn } from "@/services/customise";
+import { isHomeCardVisible } from "@/services/home-card-preferences";
 import { Platform } from "react-native";
 import { getFlag } from "@/services/feature-flags";
 import { aiReadingBuilt } from "@/services/ai/ai-reading";
@@ -216,6 +217,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
 
   // ── Go to: month ──
   go("my-month", "My Month", "calendar-outline", "/summary/my-month", "cash flow salary how i spent left over"),
+  go("safe-to-spend", "Safe to spend", "shield-checkmark-outline", "/summary/safe-to-spend", "daily allowance how much can i spend a day until salary bills keep aside"),
   go("summary", "Monthly summary", "stats-chart-outline", "/(tabs)/budget", "spent"),
   go("budget", "Budget", "wallet-outline", "/(tabs)/budget", "categories"),
   go("split", "Spending split", "pie-chart-outline", "/budget/spending-split", "where did my money go unavoidable discretionary"),
@@ -315,6 +317,7 @@ export const SUGGESTED_ACTION_IDS = ["add-expense", "add-investment", "add-goal"
 export function availableCatalog(): CatalogEntry[] {
   return SEARCH_CATALOG.filter((e) => {
     if (e.target && !isPathOn(e.target.pathname)) return false;
+    if (e.id === "safe-to-spend" && !isHomeCardVisible("safe_to_spend")) return false;
     if (e.only === "household") return getFlag("household");
     if (e.only === "ios") return Platform.OS === "ios";
     if (e.only === "android") return Platform.OS === "android";

@@ -15,7 +15,8 @@ const path = require("node:path");
 const cli = path.join(__dirname, "..", "node_modules", "expo", "bin", "cli");
 const child = spawn(process.execPath, [cli, "start", "--web", "--port", "8090"], {
   stdio: "inherit",
-  env: { ...process.env, ARTH_PREVIEW: "1" },
+  // Offline: Expo's online version check can crash the start, and the harness needs nothing from it.
+  env: { ...process.env, ARTH_PREVIEW: "1", EXPO_OFFLINE: "1" },
   cwd: path.join(__dirname, ".."),
 });
 child.on("exit", (code) => process.exit(code ?? 0));

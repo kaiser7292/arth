@@ -632,6 +632,7 @@ export default function HomeScreen() {
           my_month: <Appear index={2}>
           <MyMonthCard
             showCashFlow={isHomeCardVisible("my_month")}
+            showSafeToSpend={isHomeCardVisible("safe_to_spend")}
             budget={
               isHomeCardVisible("total_spent") && totalBudget > 0
                 ? { spent: totalSpent, total: totalBudget, remaining, progress: budgetPct, label: healthLabel, color: statusColor, daysLeft: daysRemaining }

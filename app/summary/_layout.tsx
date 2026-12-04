@@ -17,6 +17,10 @@ export default function SummaryLayout() {
         options={{ title: "Transactions" }}
       />
       <Stack.Screen
+        name="safe-to-spend"
+        options={{ title: "Safe to spend" }}
+      />
+      <Stack.Screen
         name="[month]"
         options={{ title: "Monthly Summary" }}
       />

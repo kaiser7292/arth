@@ -3,6 +3,7 @@ import { adjustAccountAvailable, getComputedBalances, getEstimatedAccountIds } f
 import { balanceAtCutoff, getBalanceBook } from "@/services/balance-book";
 import { confirmBalance, getCarriedBalances } from "@/services/balance-checkpoints";
 import { getActiveAccounts } from "@/services/financial-account";
+import { bumpDataVersion } from "@/services/settings";
 import { settingsStorage } from "@/services/storage";
 import { todayIso } from "@/utils/date";
 
@@ -248,5 +249,8 @@ export async function getBalanceNudge(userId: string, today: string = todayIso()
 /** Hide the nudge for this quiet spell; it comes back after the next movement goes quiet again. */
 export async function dismissBalanceNudge(userId: string): Promise<void> {
   const last = await getLastMovementDate(userId);
-  if (last) settingsStorage.set(DISMISSED_KEY, last);
+  if (!last) return;
+  settingsStorage.set(DISMISSED_KEY, last);
+  // Safe to spend asks the same question.
+  bumpDataVersion();
 }

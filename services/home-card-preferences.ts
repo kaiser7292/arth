@@ -15,6 +15,7 @@ export type HomeCardId =
   | "check_ins"
   | "my_month"
   | "total_spent"
+  | "safe_to_spend"
   | "hisaab"
   | "household"
   | "credit_cards"
@@ -73,6 +74,12 @@ export const HOME_CARDS: HomeCardMeta[] = [
     id: "total_spent",
     label: "My Month: budget",
     description: "How you're doing against the budget you set. Only shows once you've set one",
+    defaultVisible: true,
+  },
+  {
+    id: "safe_to_spend",
+    label: "My Month: safe to spend",
+    description: "What you can spend a day until salary, after card dues, bills and money kept aside",
     defaultVisible: true,
   },
   {
@@ -160,7 +167,7 @@ export function setHomeCardVisible(id: HomeCardId, visible: boolean): void {
 
 // ─── Order ───
 
-/** The cards that can be moved, as Home has always had them. Low-balance alerts stay on top; the budget part sits inside My Month. */
+/** The cards that can be moved, as Home has always had them. Low-balance alerts stay on top; the budget and safe to spend parts sit inside My Month. */
 export const HOME_CARD_DEFAULT_ORDER: HomeCardId[] = [
   "check_ins",
   "my_month",

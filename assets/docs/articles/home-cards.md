@@ -2,7 +2,7 @@
 title: Customise Arth
 slug: home-cards
 summary: Switch off features, tabs and cards you don't use, reorder your Home cards, and hide every amount with one tap at your screen.
-tags: [home screen, cards, customize, hide card, show card, home tab, dashboard, preferences, hide amounts, privacy, eye icon, investments card, check-ins card]
+tags: [safe to spend, daily allowance, home screen, cards, customize, hide card, show card, home tab, dashboard, preferences, hide amounts, privacy, eye icon, investments card, check-ins card]
 contextKeys: [home-cards, settings-home, home]
 phrasings:
   - How do I hide a card on the home screen?
@@ -15,6 +15,11 @@ phrasings:
   - What cards are on the home screen?
   - Home screen layout
   - Show spending card
+  - How much can I spend a day?
+  - What is safe to spend?
+  - How much can I spend until salary?
+  - Keep money aside
+  - Why is safe to spend so low?
   - Hide budget card
   - Reset home cards
   - Home tab cards
@@ -48,7 +53,7 @@ Two things go further than hiding: **Together** stops syncing while it's off, so
 - **Upcoming dues** - forecasted payments and reminder cycles due in the next few days, with **Pay** and **Paid elsewhere** buttons.
 - **Review Queue** - how many items need you, with a **Catch up** button.
 - **Check-ins** - month-end check, settle up, subscriptions and rule suggestions, when there's something to swipe through. See [Check-ins](check-ins).
-- **My Month** - one card with two sections. **Cash flow** is money in, money out and what's left this month. **Budget** is how you're doing against the budget you set, with days remaining, and only shows once you've set one. You can hide either section.
+- **My Month** - one card with two sections. **Cash flow** is money in, money out and what's left this month. **Budget** is how you're doing against the budget you set, with days remaining, and only shows once you've set one. **Safe to spend** is one line at the bottom: what you can spend a day until salary. You can hide any of the three.
 - **Hisaab - Family Ledger** - quick access to money owed between you and family or friends.
 - **Credit cards** - utilisation and next statement across your cards.
 - **Bank balances** - closing balance across your savings accounts.
@@ -58,6 +63,23 @@ Two things go further than hiding: **Together** stops syncing while it's off, so
 - **Loans summary** - total outstanding and next EMI.
 
 The **Investments** card replaced the separate Demat and Pension cards. If you had hidden either of those, the Investments card starts hidden too.
+
+## Safe to spend
+
+The last line of **My Month** says how much you can spend a day until your next salary. The first time, it asks you to check your bills. Tap the line to see how it's worked out:
+
+- **In your bank and wallets** - your balances today.
+- **Owed on cards** - everything you've spent on cards, billed or not, because that money is already spent. Card bills aren't taken off a second time.
+- **Bills** - loan EMIs, payments your bank says are coming, and your reminders. Untick one you won't pay this time. It's back on for the next one.
+- **Keep aside** - money you don't want to touch. It starts at your accounts' minimum balances.
+
+What's left is divided by the days until salary. In the last 3 days you see the total instead. Your salary, and money others owe you, count only once they arrive.
+
+If you pay something every month and it has no reminder, Arth asks **Is this one coming too?** Tap **Add** to set a monthly reminder for it.
+
+Pay day comes from your Income Calculator. Without a salary there, the count runs to the end of the month. If salary is late, the line shows the total you have to last until it comes.
+
+To hide it, switch off **My Month: safe to spend** in Customise Arth.
 
 ## Hide amounts
 
@@ -74,6 +96,10 @@ At the bottom of Customise Arth, **Reset to defaults** turns everything back on 
 **"A card I need isn't showing."** Some cards only appear when they have something to show - for example Check-ins, Low-balance alerts and Upcoming dues. If it's switched on in Home Cards and still missing, there's nothing for it right now.
 
 **"I hid a card and now I can't find that information."** The data is still in Arth - you just hid the card. Toggle it back on from Home Cards.
+
+**"Safe to spend says Check balances."** No money has moved for a week, so Arth wants to be sure your balances are still right. Tap it, then choose **They're right** or **Check them**.
+
+**"Safe to spend looks too high."** A bill is probably missing. Open it and look at the list: anything without a reminder isn't counted.
 
 **"All my amounts show dots."** Hide amounts is on. Tap the eye icon at the top of Home.
 

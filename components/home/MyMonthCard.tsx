@@ -10,9 +10,11 @@ import { useTheme } from "@/hooks/use-theme";
 import { getCurrentMonth } from "@/services/budget";
 import { getMyMonth, type MyMonth } from "@/services/my-month";
 import type { MyMonthSection } from "@/services/my-month-rows";
+import { getSafeToSpend, safeLine, type SafeToSpend } from "@/services/safe-to-spend";
 import { getDaysRemaining } from "@/utils/budget-helpers";
 import { formatMonthLabel } from "@/utils/date";
 import { formatAmount } from "@/utils/expense-validation";
+import { logger } from "@/utils/logger";
 
 const dayMonth = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
@@ -34,26 +36,48 @@ function SectionLabel({ children }: { children: string }) {
 /**
  * The month on Home, one card with two questions. Cash flow: money in against money out and a line on what
  * that means (the breakdown is on My Month). Budget, once one is set: how it's going against it,
- * tap for the Budget tab. Tap anywhere else for My Month. Self-loading; a section that can't load or
+ * tap for the Budget tab. Last, one line on what's safe to spend until salary, in place of cash flow's
+ * own line, with how it's worked out a tap away. Tap anywhere else for My Month. Self-loading; a section that can't load or
  * is turned off in Customise Arth is left out, and with neither there's no card.
  *
  * Money out is spent, saved and others' share of bills you paid; money in includes repayments. So in
  * minus out is exactly the page's left over.
  */
-export function MyMonthCard({ showCashFlow = true, budget = null }: { showCashFlow?: boolean; budget?: MyMonthBudget | null }) {
+export function MyMonthCard({
+  showCashFlow = true,
+  showSafeToSpend = false,
+  budget = null,
+}: {
+  showCashFlow?: boolean;
+  showSafeToSpend?: boolean;
+  budget?: MyMonthBudget | null;
+}) {
   const router = useRouter();
   const theme = useTheme();
   const [data, setData] = useState<MyMonth | null>(null);
+  const [safe, setSafe] = useState<SafeToSpend | null>(null);
   const month = getCurrentMonth();
 
   useDataRefresh(
     useCallback(async () => {
-      setData(await getMyMonth(DEFAULT_USER_ID, month).catch(() => null));
-    }, [month]),
+      // Together, so the line under cash flow doesn't change after it's drawn.
+      const [nextData, nextSafe] = await Promise.all([
+        getMyMonth(DEFAULT_USER_ID, month).catch(() => null),
+        showSafeToSpend
+          ? getSafeToSpend(DEFAULT_USER_ID).catch((e) => {
+              logger.warn("Safe to spend failed to load", e);
+              return null;
+            })
+          : null,
+      ]);
+      setData(nextData);
+      setSafe(nextSafe);
+    }, [month, showSafeToSpend]),
   );
 
   const cashFlow = showCashFlow ? data : null;
-  if (!cashFlow && !budget) return null;
+  const safeShown = showSafeToSpend ? safe : null;
+  if (!cashFlow && !budget && !safeShown) return null;
   const daysLeft = Math.max(1, getDaysRemaining(month));
 
   return (
@@ -102,7 +126,13 @@ export function MyMonthCard({ showCashFlow = true, budget = null }: { showCashFl
 
         {cashFlow && (
           <View className={budget ? "mt-3.5 pt-3.5 border-t border-border" : "mt-3.5"}>
-            <CashFlow d={cashFlow} month={month} />
+            <CashFlow d={cashFlow} month={month} showMessage={!safeShown} />
+          </View>
+        )}
+
+        {safeShown && (
+          <View className={cashFlow ? "mt-1" : budget ? "mt-3 border-t border-border" : "mt-1.5"} style={{ marginBottom: -12 }}>
+            <SafeRow d={safeShown} />
           </View>
         )}
       </Card>
@@ -110,7 +140,35 @@ export function MyMonthCard({ showCashFlow = true, budget = null }: { showCashFl
   );
 }
 
-function CashFlow({ d, month }: { d: MyMonth; month: string }) {
+/** One line: what's safe to spend a day. Opens how it's worked out. */
+export function SafeRow({ d }: { d: SafeToSpend }) {
+  const theme = useTheme();
+  const router = useRouter();
+  const line = safeLine(d, dayMonth);
+  const value = line.kind === "ask" ? line.value : `${formatAmount(line.amount)}${line.aDay ? " a day" : ""}`;
+  return (
+    <Pressable
+      onPress={(e) => {
+        e.stopPropagation();
+        router.push("/summary/safe-to-spend");
+      }}
+      className="flex-row items-center"
+      style={{ minHeight: 44, gap: 6 }}
+      accessibilityRole="button"
+      accessibilityLabel={`${line.label}, ${value}. See how it's worked out`}
+    >
+      <Text className="text-meta text-muted-foreground flex-1" numberOfLines={2}>
+        {line.label}
+      </Text>
+      <Text className="text-body font-bold" style={{ color: theme[line.tone] }} numberOfLines={1}>
+        {value}
+      </Text>
+      <Ionicons name="chevron-forward" size={14} color={theme.mutedForeground} />
+    </Pressable>
+  );
+}
+
+function CashFlow({ d, month, showMessage }: { d: MyMonth; month: string; showMessage: boolean }) {
   const theme = useTheme();
   const router = useRouter();
   const drill = (section: MyMonthSection, title: string) => (e: GestureResponderEvent) => {
@@ -155,9 +213,11 @@ function CashFlow({ d, month }: { d: MyMonth; month: string }) {
         </Pressable>
       </View>
 
-      <Text className="text-meta font-semibold mt-2.5" style={{ color: messageColor }} numberOfLines={2}>
-        {message}
-      </Text>
+      {showMessage && (
+        <Text className="text-meta font-semibold mt-2.5" style={{ color: messageColor }} numberOfLines={2}>
+          {message}
+        </Text>
+      )}
     </>
   );
 }

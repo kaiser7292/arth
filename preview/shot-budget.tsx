@@ -68,7 +68,7 @@ export default function ShotBudget() {
           <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">This month</Text>
           <Statement lines={[{ label: "Budget", amount: rs(90000) }, { label: "Spent", sign: "−", amount: rs(51209) }]} total={{ label: "Left to spend", amount: rs(38791) }} />
           <FieldRow label="Money out, with EMIs" value={`${rs(64734)} of ${rs(103525)}`} />
-          <FieldRow label="Per day left" value={rs(3233)} />
+          <FieldRow label="Budget per day left" value={rs(3233)} />
           <FieldRow label="Projected spend" value={rs(85348)} />
           <FieldRow label="Projected savings" value={rs(4652)} valueColor={theme.success} />
         </Card>

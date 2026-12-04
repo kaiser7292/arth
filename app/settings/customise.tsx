@@ -142,7 +142,7 @@ export default function CustomiseScreen() {
               {b.cards.flatMap((id) => {
                 const at = order.indexOf(id);
                 const row = cardRow(id, { first: at === 0, last: at === order.length - 1 });
-                return id === "my_month" ? [row, cardRow("total_spent", null)] : [row];
+                return id === "my_month" ? [row, cardRow("total_spent", null), cardRow("safe_to_spend", null)] : [row];
               })}
             </View>
           ))}

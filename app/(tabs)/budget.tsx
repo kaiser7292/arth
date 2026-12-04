@@ -458,9 +458,9 @@ export default function BudgetScreen() {
                 {isPastMonth ? (
                   <FieldRow label="Average a day" value={rs(totalSpent / daysTotal)} divider={false} />
                 ) : totalBudget > 0 && totalSpent >= totalBudget ? (
-                  <FieldRow label="Per day left" value="None" valueColor={theme.danger} divider={false} />
+                  <FieldRow label="Budget per day left" value="None" valueColor={theme.danger} divider={false} />
                 ) : totalBudget > 0 ? (
-                  <FieldRow label="Per day left" value={rs(perDayRemaining)} divider={false} />
+                  <FieldRow label="Budget per day left" value={rs(perDayRemaining)} divider={false} />
                 ) : null}
                 {hasEmis && <FieldRow label="Money out, with EMIs" value={`${rs(moneyOut)} of ${rs(planned)}`} divider={isPastMonth || totalBudget > 0} />}
               </View>

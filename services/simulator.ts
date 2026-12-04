@@ -20,7 +20,7 @@
 import { getDatabase } from "@/database";
 import type { FinancialAccount } from "@/services/financial-account";
 import { getActiveAccounts } from "@/services/financial-account";
-import { getClosingBalance } from "@/services/account-balance";
+import { autoSeedCreditCards, getClosingBalance } from "@/services/account-balance";
 import { balanceAtCutoff, getBalanceBook } from "@/services/balance-book";
 import { bumpDataVersion } from "@/services/settings";
 import { addDays, addMonthsClamped, todayIso } from "@/utils/date";
@@ -1880,8 +1880,11 @@ export async function computeBaselineBalances(
   // transaction logged early), the old path counted it against the
   // starting balance even though it hasn't actually happened. Stop at
   // today so the starting balance matches what the Home tab shows.
-  const balanceMap = await getComputedBalancesAsOfToday(ids);
   const cardIds = includedAccounts.filter((a) => a.account_type === "credit_card").map((a) => a.id);
+  // On the first open of a month nothing may have started it yet; a card without its month was left
+  // out, and all it owes with it.
+  await autoSeedCreditCards(cardIds, todayIso().slice(0, 7));
+  const balanceMap = await getComputedBalancesAsOfToday(ids);
   const owedOn = await openCardDebt(userId, cardIds, balanceMap);
 
   const baseline: BaselineAccount[] = [];
@@ -2108,6 +2111,7 @@ function extraFields(a: FinancialAccount): Partial<BaselineAccount> {
   if (a.account_type === "savings" && a.min_balance && a.min_balance > 0) {
     out.minBalance = a.min_balance;
   }
+  if (a.account_type === "credit_card") out.bankName = a.bank_name;
   if (a.account_type === "credit_card" && a.credit_limit && a.credit_limit > 0) {
     out.creditLimit = a.credit_limit;
   }

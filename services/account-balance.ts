@@ -637,7 +637,7 @@ export interface BalanceComponents {
  *
  * Goal state: end of cycle at closing = 0 = fully paid back.
  */
-async function autoSeedCreditCards(accountIds: string[], month: string): Promise<void> {
+export async function autoSeedCreditCards(accountIds: string[], month: string): Promise<void> {
   if (accountIds.length === 0) return;
   const db = getDatabase();
   const placeholders = accountIds.map(() => "?").join(",");

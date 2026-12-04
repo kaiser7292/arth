@@ -31,6 +31,8 @@ export interface BaselineAccount {
   minBalance?: number;
   /** Only meaningful for credit_card. Undefined if not set. */
   creditLimit?: number;
+  /** Only for credit_card: cards of one bank share a limit. */
+  bankName?: string;
 }
 
 export type EntryDirection = "out" | "in";

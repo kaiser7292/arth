@@ -101,6 +101,11 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   P("subscription_reviewed__", "number"),
   P("hisaab_reminded__", "number"),
   S("upi_receive_id", "string"),
+  // Safe to spend: kept aside, bills unticked this cycle, payments that aren't bills, looked at once
+  S("safe_to_spend_keep", "number"),
+  S("safe_to_spend_skipped", "string"),
+  S("safe_to_spend_dismissed", "string"),
+  S("safe_to_spend_seen", "boolean"),
   S("upi_pay_pending", "string", DEVICE("a UPI payment being made on this phone right now; expires in 3 days")),
   S("upi_pay_awaiting_sms", "string", DEVICE("recorded UPI payments whose bank SMS is due on this phone; expires in 3 days")),
   P("month_end_confirmed__", "string"),
