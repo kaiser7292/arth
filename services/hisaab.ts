@@ -31,6 +31,8 @@ export interface HisaabPerson {
   updated_at: string;
   /** 1 = this person's balance is left out of net worth / the balance sheet (migration 078). */
   exclude_from_net_worth: number;
+  /** Where they receive UPI payments, lowercase (migration 101). */
+  upi_id: string | null;
 }
 
 export interface HisaabEntry {
@@ -78,6 +80,7 @@ export interface CreatePersonInput {
   email?: string;
   initial_balance?: number;
   notes?: string;
+  upi_id?: string | null;
 }
 
 export interface CreateEntryInput {
@@ -101,8 +104,8 @@ export async function createPerson(input: CreatePersonInput): Promise<string> {
   const id = generateUUID();
 
   await db.runAsync(
-    `INSERT INTO hisaab_persons (id, owner_user_id, name, phone, email, initial_balance, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?);`,
+    `INSERT INTO hisaab_persons (id, owner_user_id, name, phone, email, initial_balance, notes, upi_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
     id,
     input.owner_user_id,
     input.name,
@@ -110,6 +113,7 @@ export async function createPerson(input: CreatePersonInput): Promise<string> {
     input.email ?? null,
     input.initial_balance ?? 0,
     input.notes ?? null,
+    input.upi_id ?? null,
   );
 
   bumpDataVersion();
@@ -121,7 +125,7 @@ export async function createPerson(input: CreatePersonInput): Promise<string> {
  */
 export async function updatePerson(
   id: string,
-  updates: Partial<Pick<HisaabPerson, "name" | "phone" | "email" | "initial_balance" | "notes">>,
+  updates: Partial<Pick<HisaabPerson, "name" | "phone" | "email" | "initial_balance" | "notes" | "upi_id">>,
 ): Promise<void> {
   const db = getDatabase();
   const fields: string[] = [];
@@ -132,6 +136,7 @@ export async function updatePerson(
   if (updates.email !== undefined) { fields.push("email = ?"); values.push(updates.email); }
   if (updates.initial_balance !== undefined) { fields.push("initial_balance = ?"); values.push(updates.initial_balance); }
   if (updates.notes !== undefined) { fields.push("notes = ?"); values.push(updates.notes); }
+  if (updates.upi_id !== undefined) { fields.push("upi_id = ?"); values.push(updates.upi_id); }
 
   if (fields.length === 0) return;
 
@@ -469,6 +474,24 @@ export async function updateEntry(
 }
 
 /**
+ * The spend behind an "I paid them back" entry, or null for any other entry. bankConfirmed: it came
+ * from, or was matched to, a bank SMS or a statement line - that money really left, whoever it was for.
+ */
+export async function getPaybackSpend(entryId: string): Promise<{ expenseId: string; bankConfirmed: boolean } | null> {
+  const row = await getDatabase().getFirstAsync<{ payback_id: string; bank: number }>(
+    `SELECT x.id AS payback_id, (x.source <> 'manual' OR x.raw_source_text IS NOT NULL
+         OR EXISTS (SELECT 1 FROM reconciliation_items r WHERE r.matched_expense_id = x.id)) AS bank
+     FROM hisaab_entries h JOIN expenses x ON x.id = h.linked_expense_id
+     WHERE h.id = ? AND h.type = 'debit' AND h.household_ref IS NULL
+       AND x.nature = 'realized' AND x.deleted_at IS NULL AND COALESCE(x.reclassified_as_transfer, 0) = 0
+       AND x.split_person_id IS NULL AND x.split_hisaab_entry_id IS NULL
+       AND NOT EXISTS (SELECT 1 FROM expense_splits s WHERE s.expense_id = x.id);`,
+    entryId,
+  );
+  return row?.payback_id ? { expenseId: row.payback_id, bankConfirmed: !!row.bank } : null;
+}
+
+/**
  * Delete a hisaab entry permanently.
  *
  * Settlement cascades depend on provenance (see HisaabEntry.settlement_source):
@@ -477,10 +500,17 @@ export async function updateEntry(
  *   - settlement_source = 'linked'  → the credit pre-existed as a real bank
  *     transaction; only unlink, never delete the credit.
  *
- * Debits/credits ignore settlement_source.
+ * Debits/credits ignore settlement_source. A "paid back" entry takes the spend it made with it,
+ * unless the bank's own record says that money left (see getPaybackSpend).
  */
 export async function deleteEntry(id: string): Promise<void> {
   const db = getDatabase();
+  const payback = await getPaybackSpend(id);
+  if (payback && !payback.bankConfirmed) {
+    // Into the recycle bin, through the ordinary delete.
+    const { deleteExpense } = await import("@/services/expense-crud");
+    await deleteExpense(payback.expenseId);
+  }
 
   const entry = await db.getFirstAsync<{
     type: string;
@@ -753,7 +783,7 @@ export async function recordSettlement(
  *      account it came from when one is given (its ledger shows the money out);
  *   2. a Hisaab "You paid" (debit) entry linked to that expense, which moves a you-owe balance
  *      towards zero.
- * Deleting the expense follows the usual linked-expense cascade, the same as a split.
+ * Deleting either one undoes both: see deleteEntry and dropBinnedPaybackEntries.
  */
 export async function recordPaidBack(
   personId: string,
@@ -774,15 +804,22 @@ export async function recordPaidBack(
     nature: "realized",
     account_id: paidFromAccountId ?? null,
   });
-  const entryId = await createEntry({
-    hisaab_person_id: personId,
-    amount,
-    description: description ?? `Paid back ${personName}`,
-    date,
-    type: "debit",
-    linked_expense_id: expenseId,
-  });
-  return { entryId, expenseId };
+  try {
+    const entryId = await createEntry({
+      hisaab_person_id: personId,
+      amount,
+      description: description ?? `Paid back ${personName}`,
+      date,
+      type: "debit",
+      linked_expense_id: expenseId,
+    });
+    return { entryId, expenseId };
+  } catch (e) {
+    // Both or neither: a spend left on its own would be counted again when the user retries.
+    await getDatabase().runAsync(`UPDATE expenses SET deleted_at = datetime('now') WHERE id = ?;`, expenseId);
+    bumpDataVersion();
+    throw e;
+  }
 }
 
 /**

@@ -21,6 +21,7 @@ import {
     getPersonsWithBalances,
     updatePerson,
 } from "@/services/hisaab";
+import { normaliseUpiId } from "@/services/account-upi";
 import { formatAmount } from "@/utils/expense-validation";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -77,6 +78,7 @@ export default function HisaabPersonsScreen() {
   const [formName, setFormName] = useState("");
   const [formPhone, setFormPhone] = useState("");
   const [formEmail, setFormEmail] = useState("");
+  const [formUpi, setFormUpi] = useState("");
   const [formInitialBalance, setFormInitialBalance] = useState("");
   const [formNotes, setFormNotes] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -118,6 +120,12 @@ export default function HisaabPersonsScreen() {
       return;
     }
 
+    const upiId = formUpi.trim() ? normaliseUpiId(formUpi) : null;
+    if (formUpi.trim() && !upiId) {
+      alert("Check the UPI ID", "It should look like name@okicici.");
+      return;
+    }
+
     const initialBalance = parseFloat(formInitialBalance) || 0;
 
     if (editingId) {
@@ -127,6 +135,7 @@ export default function HisaabPersonsScreen() {
         email: formEmail.trim() || null,
         initial_balance: initialBalance,
         notes: formNotes.trim() || null,
+        upi_id: upiId,
       });
     } else {
       await createPerson({
@@ -136,6 +145,7 @@ export default function HisaabPersonsScreen() {
         email: formEmail.trim() || undefined,
         initial_balance: initialBalance,
         notes: formNotes.trim() || undefined,
+        upi_id: upiId,
       });
     }
 
@@ -166,6 +176,7 @@ export default function HisaabPersonsScreen() {
     setFormName(p.name);
     setFormPhone(p.phone ?? "");
     setFormEmail(p.email ?? "");
+    setFormUpi(p.upi_id ?? "");
     setFormInitialBalance(
       p.initial_balance !== 0 ? String(p.initial_balance) : "",
     );
@@ -178,6 +189,7 @@ export default function HisaabPersonsScreen() {
     setFormName("");
     setFormPhone("");
     setFormEmail("");
+    setFormUpi("");
     setFormInitialBalance("");
     setFormNotes("");
     setEditingId(null);
@@ -257,14 +269,23 @@ export default function HisaabPersonsScreen() {
               <FoldGroup
                 title="Contact and notes"
                 sub={
-                  [formPhone, formEmail, formNotes].some((v) => v.trim())
-                    ? [formPhone.trim(), formEmail.trim(), formNotes.trim() ? "notes" : ""].filter(Boolean).join(" · ")
-                    : "Optional · phone, email, notes"
+                  [formPhone, formUpi, formEmail, formNotes].some((v) => v.trim())
+                    ? [formPhone.trim(), formUpi.trim(), formEmail.trim(), formNotes.trim() ? "notes" : ""].filter(Boolean).join(" · ")
+                    : "Optional · phone, UPI ID, email, notes"
                 }
                 icon="call-outline"
-                defaultOpen={[formPhone, formEmail, formNotes].some((v) => v.trim())}
+                defaultOpen={[formPhone, formUpi, formEmail, formNotes].some((v) => v.trim())}
               >
                 <Input label="Phone" value={formPhone} onChangeText={setFormPhone} keyboardType="phone-pad" placeholder="e.g. 9876543210" />
+                <Input
+                  label="UPI ID"
+                  value={formUpi}
+                  onChangeText={setFormUpi}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="e.g. name@okicici"
+                  maxLength={100}
+                />
                 <Input
                   label="Email"
                   value={formEmail}

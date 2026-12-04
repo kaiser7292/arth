@@ -423,7 +423,9 @@ async function eraseSmsTransaction(expenseId: string): Promise<void> {
   );
   if (!row) return;
   if (!row.deleted_at) await deleteExpense(expenseId);
-  await permanentlyDeleteExpense(expenseId);
+  // Only its message is being read again, so someone paid back with it stays paid back. A row the
+  // user had already put in the bin was undone, and stays undone.
+  await permanentlyDeleteExpense(expenseId, { keepPayback: !row.deleted_at });
 }
 
 /**

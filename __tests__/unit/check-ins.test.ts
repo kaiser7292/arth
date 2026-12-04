@@ -120,6 +120,8 @@ describe("settle-up reminder", () => {
     expect(msg).toMatch(/^Hi Rahul,/);
     expect(msg).toContain("1,500");
     expect(msg).toContain("2026-09-01");
+    expect(msg).not.toContain("UPI");
+    expect(reminderMessage("Rahul", 1500, null, "me@okbank")).toContain("UPI: me@okbank");
   });
 });
 

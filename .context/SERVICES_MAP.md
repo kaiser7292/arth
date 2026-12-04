@@ -77,6 +77,8 @@ All business logic lives in `services/`. UI components call services; services c
 | File | Purpose |
 |------|---------|
 | `hisaab.ts` | Person CRUD, entries, settlements, balance calculations |
+| `upi-pay.ts` | Pay / Ask by UPI: link, "did it go through?", SMS matching |
+| `hisaab-payback.ts` | Purging a binned "paid back" spend removes its Hisaab entry |
 | `hisaab-export-pdf.ts` | PDF export via expo-print |
 | `hisaab-export-excel.ts` | Excel export via xlsx |
 | `hisaab-import.ts` | Import hisaab data |

@@ -34,7 +34,7 @@
 ### Hisaab (Family Ledger)
 | Table | Purpose | Key Columns |
 |-------|---------|-------------|
-| `hisaab_persons` | People in hisaab | id, name, phone, initial_balance |
+| `hisaab_persons` | People in hisaab | id, name, phone, upi_id, initial_balance |
 | `hisaab_entries` | Ledger entries per person | id, person_id, type (debit/credit/settlement), amount, date, linked_expense_id, settlement_source |
 
 ### Goals & Investments

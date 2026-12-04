@@ -3,6 +3,7 @@ import { getDatabase } from "@/database";
 import { FILL_MODE_FROM_ACCOUNT_SQL, FOLLOW_CATEGORY_SQL } from "@/services/expense-defaults";
 import { syncSettlementLinkedHisaabEntry } from "@/services/account-credit";
 import { findPaymentModeByType } from "@/services/account-master";
+import { dropBinnedPaybackEntries } from "@/services/hisaab-payback";
 import { learnMerchantAlias } from "@/services/merchant-alias";
 import { bumpDataVersion } from "@/services/settings";
 import { categorizeByMerchant } from "@/services/smart-categorizer";
@@ -582,7 +583,7 @@ export async function deleteExpense(id: string): Promise<void> {
  * Runs inside a single transaction so a partial failure doesn't leave the
  * DB with dangling FK pointers.
  */
-export async function permanentlyDeleteExpense(id: string): Promise<void> {
+export async function permanentlyDeleteExpense(id: string, opts: { keepPayback?: boolean } = {}): Promise<void> {
   const db = getDatabase();
   await db.withTransactionAsync(async () => {
     // Save the split hisaab entry ID before clearing the FK on the expense
@@ -631,6 +632,7 @@ export async function permanentlyDeleteExpense(id: string): Promise<void> {
        WHERE linked_expense_id = ? AND type = 'settlement' AND settlement_source = 'linked';`,
       id,
     );
+    if (!opts.keepPayback) await dropBinnedPaybackEntries(db, "id = ?", [id]);
     await db.runAsync("UPDATE hisaab_entries SET linked_expense_id = NULL WHERE linked_expense_id = ?;", id);
     // If this expense is the source of a recurring rule, the DB FK
     // (recurring_expense_rules.source_expense_id → expenses.id ON DELETE CASCADE)
@@ -831,6 +833,7 @@ async function purgeWhere(condition: string, params: (string | number)[]): Promi
          AND type = 'settlement' AND settlement_source = 'linked';`,
       ...params,
     );
+    await dropBinnedPaybackEntries(db, condition, params);
     await db.runAsync(`UPDATE hisaab_entries SET linked_expense_id = NULL WHERE linked_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
     // Legacy column: pre-migration-005 hisaab entries may still reference these via linked_account_credit_id.
     await db.runAsync(`UPDATE hisaab_entries SET linked_account_credit_id = NULL WHERE linked_account_credit_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);

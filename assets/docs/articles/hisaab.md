@@ -21,6 +21,9 @@ phrasings:
   - UPI payment from friend settle hisaab
   - Link incoming credit to hisaab person
   - Vinay paid me back
+  - Pay a friend by UPI
+  - Pay with GPay PhonePe Paytm from hisaab
+  - Send a UPI QR code to someone who owes me
 ---
 
 Hisaab (हिसाब) tracks money between you and specific people - family, roommates, friends. Each person is a separate running balance.
@@ -42,7 +45,7 @@ For every person you have a hisaab with:
 ## Add a person
 
 1. Home tab → Hisaab card → tap **+**.
-2. Fill: name, optional phone number and email. They show under the person's name in the list, so they're handy when you settle up.
+2. Fill: name, optional phone number, UPI ID and email. Phone and email show under the person's name in the list, so they're handy when you settle up.
 3. Tap **Save**.
 
 ## Split an expense with someone
@@ -95,6 +98,18 @@ The credit stays as-is on your account ledger, and a settlement entry appears in
 **Unlink** - tap Unlink on that badge to remove the hisaab link. The credit stays (it's a real bank transaction); only the settlement entry is removed.
 
 This is available for any realized credit on a savings, wallet, or loan account. Credit-card credits are always bill-payment or refund, so the action is hidden there.
+
+## Pay or ask by UPI
+
+**You owe them.** Open the person's ledger and tap **Pay by UPI**. Check the amount and their UPI ID (Arth remembers it), then tap **Pay**. Your UPI app (GPay, PhonePe, Paytm or another) opens with everything filled in, and you pay there. Arth never moves money itself.
+
+When you come back, Arth asks **Did the payment go through?** Nothing is recorded until you tap **Yes, record it**. It then counts as spending and clears what you owed. If your bank's SMS about the payment arrives too, the two become one transaction. If you close Arth before answering, the question waits on the person's ledger for three days.
+
+**Recorded by mistake?** Long-press the entry in the person's ledger and delete it. The spend goes to the recycle bin with it, unless your bank's SMS or a matched statement shows the money did leave. Restoring the spend later doesn't bring the entry back. Deleting the spend instead also undoes the entry.
+
+**The UPI app refuses?** Some apps block payments to a person when another app starts them. Tap **Copy UPI ID**, pay from your UPI app yourself, then come back and answer the question.
+
+**They owe you.** Tap **Ask by UPI** for a QR code with your UPI ID and the amount. Let them scan it, or tap **Send picture** or **Send message**. Reminders from the Settle up check-in include your UPI ID too. When the money arrives, mark that credit as a settlement (Option B above).
 
 ## Export
 

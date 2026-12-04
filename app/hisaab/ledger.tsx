@@ -14,7 +14,7 @@ import { useBackOverride } from "@/hooks/use-back-override";
 import { View, ScrollView, Pressable, KeyboardAvoidingView } from "react-native";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ActionRow, Card, Chip, DateInput, GroupHeading, Input, ListToolbar, LoadFailed, LoadingState, ScreenContainer, Segmented, Text, type ActionRowItem } from "@/components/ui";
+import { ActionRow, Button, Card, Chip, DateInput, GroupHeading, Input, ListToolbar, LoadFailed, LoadingState, ScreenContainer, Segmented, Text, type ActionRowItem } from "@/components/ui";
 import { Statement } from "@/components/ui/LinkRow";
 import { DrawerCell } from "@/components/ui/GroupBy";
 import { FormFooter, FormGroup } from "@/components/ui/FormParts";
@@ -32,6 +32,7 @@ import {
   createEntry,
   updateEntry,
   deleteEntry,
+  getPaybackSpend,
   getPersonBalance,
   getPerson,
   recordSettlement,
@@ -41,6 +42,8 @@ import {
   getBalanceAsOfDate,
 } from "@/services/hisaab";
 import type { HisaabEntry, HisaabPerson } from "@/services/hisaab";
+import { getCurrency } from "@/services/locale-preferences";
+import { getPendingUpiPayment, type PendingUpiPayment } from "@/services/upi-pay";
 import { getCategories } from "@/services/category";
 import { formatAmount, formatDateForDisplay } from "@/utils/expense-validation";
 import { ExportFormatPicker } from "@/components/hisaab/ExportFormatPicker";
@@ -78,6 +81,8 @@ export default function LedgerScreen() {
   const [person, setPerson] = useState<HisaabPerson | null>(null);
   const [entries, setEntries] = useState<HisaabEntry[]>([]);
   const [balance, setBalance] = useState(0);
+  /** A UPI payment opened from here and not yet answered "did it go through?". */
+  const [pendingUpi, setPendingUpi] = useState<PendingUpiPayment | null>(null);
   // v16.0.5 — when a date filter is active, these hold the balance as it
   // stood at filter start (exclusive of the start date's entries by the
   // service's contract? Actually `getBalanceAsOfDate` is exclusive of the
@@ -162,6 +167,7 @@ export default function LedgerScreen() {
         .catch(() => {});
       setPerson(personData);
       setBalance(bal);
+      setPendingUpi(getPendingUpiPayment(personId));
       const catMap = new Map<string, string>();
       for (const c of cats) catMap.set(c.id, c.name);
       setCategoryMap(catMap);
@@ -272,7 +278,7 @@ export default function LedgerScreen() {
     await loadData();
   };
 
-  const handleDeleteEntry = (entry: HisaabEntry) => {
+  const handleDeleteEntry = async (entry: HisaabEntry) => {
     if (entry.household_ref) {
       alert(
         `From ${person?.name ?? "their"}'s phone`,
@@ -280,7 +286,13 @@ export default function LedgerScreen() {
       );
       return;
     }
-    alert("Delete entry", `Delete this ${entry.type} of ${formatAmount(entry.amount)}?`, [
+    const payback = await getPaybackSpend(entry.id).catch(() => null);
+    const also = !payback
+      ? ""
+      : payback.bankConfirmed
+        ? " The transaction stays in your spending, because your bank's record shows the money left."
+        : " The spend recorded with it goes to the recycle bin. Restoring that spend won't bring this entry back.";
+    alert("Delete entry", `Delete this ${entry.type} of ${formatAmount(entry.amount)}?${also}`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -590,6 +602,10 @@ export default function LedgerScreen() {
     router.push({ pathname: "/hisaab/persons", params: { edit: personId } });
   }
 
+  // UPI only moves rupees.
+  const upiOn = getCurrency() === "INR";
+  const openUpi = (pathname: "/hisaab/pay" | "/hisaab/request") => router.push({ pathname, params: { personId: personId! } });
+
   const actions: ActionRowItem[] = [
     { key: "lent", label: "Lent", icon: "return-up-forward-outline", onPress: () => startEntry("debit") },
     { key: "borrowed", label: "Borrowed", icon: "return-down-back-outline", onPress: () => startEntry("credit") },
@@ -653,6 +669,17 @@ export default function LedgerScreen() {
               </View>
             ) : null}
           </View>
+
+          {pendingUpi ? (
+            <Button title={`Did ${formatAmount(pendingUpi.amount)} to ${firstName} go through?`} className="mb-3" onPress={() => openUpi("/hisaab/pay")} />
+          ) : upiOn && Math.abs(balance) >= 1 ? (
+            <Button
+              title={balance < 0 ? "Pay by UPI" : "Ask by UPI"}
+              variant={balance < 0 ? "primary" : "outline"}
+              className="mb-3"
+              onPress={() => openUpi(balance < 0 ? "/hisaab/pay" : "/hisaab/request")}
+            />
+          ) : null}
 
           <ActionRow items={actions} className="mb-4" />
 
@@ -737,7 +764,7 @@ export default function LedgerScreen() {
                     onLongPress={() =>
                       alert(entry.description?.trim() || HISAAB_TYPE_LABELS[entry.type] || "Entry", undefined, [
                         { text: "Edit", onPress: () => handleEditEntry(entry) },
-                        { text: "Delete", style: "destructive", onPress: () => handleDeleteEntry(entry) },
+                        { text: "Delete", style: "destructive", onPress: () => void handleDeleteEntry(entry) },
                         { text: "Cancel", style: "cancel" },
                       ])
                     }
