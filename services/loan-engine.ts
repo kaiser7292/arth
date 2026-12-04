@@ -99,14 +99,18 @@ interface LoanEvent {
   kind: "prepayment" | "correction";
   date: string;
   created_at?: string;
+  /** A prepayment that closed the loan. */
+  foreclosure?: boolean;
 }
 
 /**
  * Where an event falls within its day. Only one entered on that very day has a time that means
  * anything. Otherwise prepayments go first and corrections last: the bank's balance for a day is
- * taken to include that day's prepayments, even ones entered or linked later.
+ * taken to include that day's prepayments, even ones entered or linked later. Closing the loan is
+ * always the last thing that day.
  */
 function timeOfDay(e: LoanEvent): string {
+  if (e.foreclosure) return "~~";
   const at = parseSqliteUtc(e.created_at);
   if (at && toIsoDate(at) === e.date) return at.toISOString();
   return e.kind === "prepayment" ? "" : "~";
@@ -291,7 +295,7 @@ export function computeOutstandingAt(
   // correction is in the bank's figure: neither comes off again.
   for (const p of prepayments) {
     if (p.prepayment_date > asOfDate) continue;
-    if (correction && compareLoanEvents({ kind: "prepayment", date: p.prepayment_date, created_at: p.created_at }, correction) < 0) continue;
+    if (correction && compareLoanEvents({ kind: "prepayment", date: p.prepayment_date, created_at: p.created_at, foreclosure: p.kind === "foreclosure" }, correction) < 0) continue;
     if (p.kind === "foreclosure") return 0;
     if (p.prepayment_date < lastPaidDue) continue;
     // Charge + GST above the amount itself must not raise the balance.

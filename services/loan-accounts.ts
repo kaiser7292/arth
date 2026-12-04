@@ -1063,6 +1063,18 @@ export async function updateLoan(
     );
   }
 
+  // A correction sets the EMI and rate from its date on. One that only repeated the loan's old figure
+  // follows the new one, or the edit would change nothing after it.
+  for (const f of ["emi_amount", "interest_rate_pa"] as const) {
+    const v = input[f];
+    if (v === undefined || v === existing[f]) continue;
+    await db.runAsync(
+      `UPDATE loan_corrections SET ${f} = ?, updated_at = datetime('now')
+        WHERE loan_account_id = ? AND deleted_at IS NULL AND ${f} = ?;`,
+      v, loanId, existing[f],
+    );
+  }
+
   // Mirror bank_name + account_label + account_identifier onto financial_accounts.
   // v17.6.0 — account_identifier now takes precedence over agreement_id for
   // the FA's identifier (SMS matching uses it). Only fall back to agreement_id
@@ -1378,7 +1390,7 @@ export function replayLoanSchedule(
   let schedule = withStatus(generateSchedule(loanToParams(loan)));
 
   const events = [
-    ...prepayments.map((p) => ({ kind: "prepayment" as const, date: p.prepayment_date, created_at: p.created_at, row: p })),
+    ...prepayments.map((p) => ({ kind: "prepayment" as const, date: p.prepayment_date, created_at: p.created_at, foreclosure: p.kind === "foreclosure", row: p })),
     ...corrections.map((c) => ({ kind: "correction" as const, date: c.effective_date, created_at: c.created_at, row: c })),
   ].sort(compareLoanEvents);
 
@@ -1398,13 +1410,15 @@ export function replayLoanSchedule(
 
   const rows: LoanScheduleEntry[] = schedule.map((e) => {
     const old = before.get(e.installment_num);
+    // Only marked paid, with no expense behind it: the paid date and amount were the schedule's own, so they follow it.
+    const assumed = old != null && !old.linked_expense_id && old.paid_date === old.due_date && old.paid_amount === old.emi_amount;
     return {
       ...e,
       id: old?.id ?? e.id,
       loan_account_id: loan.id,
       linked_expense_id: old?.linked_expense_id ?? null,
-      paid_date: old?.paid_date ?? null,
-      paid_amount: old?.paid_amount ?? null,
+      paid_date: assumed ? e.due_date : (old?.paid_date ?? null),
+      paid_amount: assumed ? e.emi_amount : (old?.paid_amount ?? null),
     };
   });
   const inSchedule = new Set(rows.map((e) => e.installment_num));
@@ -1481,7 +1495,9 @@ async function rebuildLoanSchedule(loanId: string, repair = false): Promise<bool
           emi_amount = excluded.emi_amount,
           principal_component = excluded.principal_component,
           interest_component = excluded.interest_component,
-          closing_principal = excluded.closing_principal;`,
+          closing_principal = excluded.closing_principal,
+          paid_date = CASE WHEN linked_expense_id IS NULL THEN COALESCE(excluded.paid_date, paid_date) ELSE paid_date END,
+          paid_amount = CASE WHEN linked_expense_id IS NULL THEN COALESCE(excluded.paid_amount, paid_amount) ELSE paid_amount END;`,
         ...chunk.flatMap((e) => [
           e.id,
           loanId,
@@ -1520,7 +1536,9 @@ export async function repairLoanSchedules(): Promise<number> {
   if (lastEmis.length > 0) {
     await db.runAsync(
       `UPDATE loan_schedule_entries
-          SET emi_amount = ROUND(opening_principal + interest_component, 2), principal_component = opening_principal
+          SET emi_amount = ROUND(opening_principal + interest_component, 2), principal_component = opening_principal,
+              paid_amount = CASE WHEN linked_expense_id IS NULL AND paid_amount = emi_amount
+                                 THEN ROUND(opening_principal + interest_component, 2) ELSE paid_amount END
         WHERE ${tooMuch};`,
     );
   }
@@ -1742,10 +1760,13 @@ export async function updateCorrection(
 
   await validateCorrection(existing.loan_account_id, params);
 
+  // A new balance or date is a new reading of the bank's figure: it counts as entered now, so it
+  // includes any prepayment already made that day (compareLoanEvents).
+  const newReading = params.effective_date !== existing.effective_date || params.outstanding_principal !== existing.outstanding_principal;
   try {
     await db.runAsync(
       `UPDATE loan_corrections
-       SET effective_date = ?, outstanding_principal = ?, emi_amount = ?,
+       SET ${newReading ? "created_at = datetime('now'), " : ""}effective_date = ?, outstanding_principal = ?, emi_amount = ?,
            tenure_remaining_months = ?, interest_rate_pa = ?, reason = ?, updated_at = datetime('now')
        WHERE id = ?;`,
       params.effective_date,

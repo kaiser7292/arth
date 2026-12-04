@@ -32,7 +32,7 @@ jest.mock("react-native-mmkv", () => ({
 jest.mock("../../database", () => ({ getDatabase: () => mockAdapter, initDatabase: async () => mockAdapter }));
 
 import { runMigrations } from "../../database/migrations";
-import { createCorrection, createLoan, deletePrepayment, getLoanById, getLoanOutstandingAt, getSchedule, recordPrepayment, repairLoanSchedules, replayLoanSchedule, updateLoan } from "../../services/loan-accounts";
+import { createCorrection, createLoan, deletePrepayment, updateCorrection, getLoanById, getLoanOutstandingAt, getSchedule, recordPrepayment, repairLoanSchedules, replayLoanSchedule, updateLoan } from "../../services/loan-accounts";
 import { generateSchedule } from "../../services/loan-engine";
 import { linkExpenseAsEMI } from "../../services/expense-loan-link";
 
@@ -189,10 +189,53 @@ describe("the schedule", () => {
     expect(last.installment_num).toBeLessThan(120);
     expect(last.principal_component).toBe(last.opening_principal);
     expect(last.emi_amount).toBe(last.opening_principal + last.interest_component);
-    run("UPDATE loan_schedule_entries SET emi_amount = 30000, principal_component = 30000 - interest_component WHERE id = ?", last.id);
+    run("UPDATE loan_schedule_entries SET emi_amount = 30000, principal_component = 30000 - interest_component, status = 'paid', paid_amount = 30000 WHERE id = ?", last.id);
     expect(await repairLoanSchedules()).toBe(1);
-    expect((await getSchedule(id)).at(-1)).toEqual(last);
+    expect((await getSchedule(id)).at(-1)).toEqual({ ...last, status: "paid", paid_amount: last.emi_amount });
     expect(await repairLoanSchedules()).toBe(0);
+  });
+
+  it("takes an edited correction as including that day's prepayment", async () => {
+    const id = await newLoan();
+    pay(id, 3);
+    const c = await correct(id, "2026-03-15", 1800000);
+    await prepay(id, "2026-03-15", 200000);
+    run("UPDATE loan_corrections SET created_at = '2026-03-15 08:00:00'");
+    run("UPDATE loan_prepayments SET created_at = '2026-03-15 09:00:00'");
+    await updateCorrection(c, { effective_date: "2026-03-15", outstanding_principal: 1800000, emi_amount: 25335, reason: "note" });
+    expect(await getLoanOutstandingAt(id, "2026-03-15")).toBe(1600000);
+    await updateCorrection(c, { effective_date: "2026-03-15", outstanding_principal: 1600000, emi_amount: 25335 });
+    expect(await getLoanOutstandingAt(id, "2026-03-15")).toBe(1600000);
+    expect((await row(id, 4)).opening_principal).toBe(1600000);
+  });
+
+  it("moves paid dates and amounts with an edited loan, unless they were the owner's own", async () => {
+    const id = await newLoan();
+    run("UPDATE loan_schedule_entries SET status = 'paid', paid_date = due_date, paid_amount = emi_amount WHERE installment_num <= 2");
+    run("UPDATE loan_schedule_entries SET paid_date = '2026-02-07' WHERE installment_num = 2");
+    await updateLoan(id, { emi_amount: 30000 } as never);
+    expect(await row(id, 1)).toMatchObject({ emi_amount: 30000, paid_amount: 30000, paid_date: "2026-01-05" });
+    expect(await row(id, 2)).toMatchObject({ emi_amount: 30000, paid_amount: 25335, paid_date: "2026-02-07" });
+  });
+
+  it("carries a new EMI past a correction that repeated the old one, not past one that set its own", async () => {
+    const id = await newLoan();
+    pay(id, 3);
+    const c = await correct(id, "2026-03-15", 1800000);
+    await updateLoan(id, { emi_amount: 30000 } as never);
+    expect((await row(id, 4)).emi_amount).toBe(30000);
+    await updateCorrection(c, { effective_date: "2026-03-15", outstanding_principal: 1800000, emi_amount: 28000 });
+    await updateLoan(id, { emi_amount: 31000 } as never);
+    expect((await row(id, 4)).emi_amount).toBe(28000);
+  });
+
+  it("closes the loan when a foreclosure is entered late with a correction on its date", async () => {
+    const id = await newLoan();
+    pay(id, 3);
+    await correct(id, "2026-03-20", 1800000);
+    await recordPrepayment(id, { prepayment_date: "2026-03-20", amount: 1800000, prepayment_charge: 0, gst_on_charge: 0, kind: "foreclosure" });
+    expect(await getLoanOutstandingAt(id, "2026-03-20")).toBe(0);
+    expect(await getSchedule(id)).toHaveLength(3);
   });
 
   it("goes back exactly when a prepayment is deleted", async () => {
