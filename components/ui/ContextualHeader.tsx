@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Text } from "./Text";
 import { Pressable, View } from "react-native";
+import type { ReactNode } from "react";
 
 import { useTheme } from "@/hooks/use-theme";
 import { HeaderGlobalActions } from "./HeaderGlobalActions";
@@ -24,11 +25,13 @@ interface Props {
   subtitle?: string;
   badge?: ContextualHeaderBadge;
   rightActions?: ContextualHeaderAction[];
+  /** Something of the screen's own before the icons, such as Budget's period button. */
+  rightSlot?: ReactNode;
   /** Search and Hide amounts after the screen's own icons. Off where the screen has its own (Home). */
   globalActions?: boolean;
 }
 
-export function ContextualHeader({ title, subtitle, badge, rightActions, globalActions = true }: Props) {
+export function ContextualHeader({ title, subtitle, badge, rightActions, rightSlot, globalActions = true }: Props) {
   const theme = useTheme();
 
   const badgeColors = badge
@@ -64,6 +67,7 @@ export function ContextualHeader({ title, subtitle, badge, rightActions, globalA
 
       {/* Right: badge + action icons */}
       <View className="flex-row items-center gap-x-3 ml-3">
+        {rightSlot}
         {badge && badgeColors ? (
           <Pressable
             onPress={badge.onPress}

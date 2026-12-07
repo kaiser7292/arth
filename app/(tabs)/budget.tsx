@@ -2,11 +2,12 @@ import { isPartOn } from "@/services/customise";
 import { useCustomisation } from "@/hooks/use-customisation";
 import { useState, useCallback, useMemo, useRef } from "react";
 
-import { View, ScrollView, Pressable, Switch, RefreshControl, Modal, TextInput } from "react-native";
+import { View, ScrollView, Pressable, Switch, RefreshControl, Modal, TextInput, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { BudgetPeriodView } from "@/components/budget/BudgetPeriodView";
-import { Card, Chip, ChipWrap, ContextualHeader, FieldRow, PeriodNavigator, ProgressBar, ScreenContainer, Segmented, SwipePager, Text } from "@/components/ui";
+import { Card, Chip, ChipWrap, ContextualHeader, FieldRow, PeriodNavigator, ProgressBar, ScreenContainer, SwipePager, Text } from "@/components/ui";
+import { Shadows } from "@/constants/theme";
 import { tint } from "@/constants/brand";
 import { AnimatedNumber, Nudge, PressableScale } from "@/components/motion";
 import { FoldGroup } from "@/components/ui/FormParts";
@@ -28,7 +29,7 @@ import type { Category } from "@/services/category";
 import { formatAmount } from "@/utils/expense-validation";
 import { calculateMonthlyCompliance } from "@/utils/budget-compliance";
 import type { MonthlyComplianceSnapshot } from "@/utils/budget-compliance";
-import { getCurrentFY, getFYRange, getFiscalMonth } from "@/utils/fiscal-year";
+import { getCurrentFY, getFYLabel, getFYRange, getFiscalMonth } from "@/utils/fiscal-year";
 import { getFYStartMonth, getBudgetWidgets, setBudgetWidgets, clearCollapsibleState, getBudgetCategorySort, setBudgetCategorySort, bumpDataVersion, getDataVersion } from "@/services/settings";
 import type { BudgetWidgetId, BudgetCategorySort } from "@/services/settings";
 import {
@@ -61,6 +62,22 @@ const WIDGET_CONFIG: { id: BudgetWidgetId; label: string; icon: keyof typeof Ion
   { id: "projection", label: "Month-End Projection", icon: "trending-up-outline" },
 ];
 
+type SpanKey = "month" | "last_3m" | "last_6m" | "this_fy";
+const SPAN_KEYS: SpanKey[] = ["month", "last_3m", "last_6m", "this_fy"];
+const SPAN_NAMES: Record<SpanKey, string> = { month: "Month", last_3m: "3 months", last_6m: "6 months", this_fy: "This FY" };
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Oct – Dec 2026", "Nov 2026 – Jan 2027", or "FY 2026-27 · Apr – Dec" for the year. */
+function spanLabelOf(span: SpanKey, startMonth: string, endMonth: string, fyStart: number): string {
+  const [sy, sm] = startMonth.split("-").map(Number);
+  const [ey, em] = endMonth.split("-").map(Number);
+  const range = sy === ey ? `${MONTH_SHORT[sm - 1]} – ${MONTH_SHORT[em - 1]} ${ey}` : `${MONTH_SHORT[sm - 1]} ${sy} – ${MONTH_SHORT[em - 1]} ${ey}`;
+  if (span !== "this_fy") return range;
+  // The year's first month is one month, not "Apr – Apr".
+  const months = sm === em && sy === ey ? MONTH_SHORT[sm - 1] : `${MONTH_SHORT[sm - 1]} – ${MONTH_SHORT[em - 1]}`;
+  return `${getFYLabel(sy, fyStart)} · ${months}`;
+}
+
 export default function BudgetScreen() {
   const router = useRouter();
   const { colors, colorScheme } = useColorScheme();
@@ -90,11 +107,20 @@ export default function BudgetScreen() {
   const [activePageIndex, setActivePageIndex] = useState(0);
   /** Month, or a longer span shown in place on the Overview page (3M, 6M, FY). */
   const [span, setSpan] = useState<"month" | "last_3m" | "last_6m" | "this_fy">("month");
+  const spanButtonRef = useRef<View>(null);
+  /** Where the period menu opens (under the header button); null while closed. */
+  const [spanMenuTop, setSpanMenuTop] = useState<number | null>(null);
+  const openSpanMenu = useCallback(() => {
+    const el = spanButtonRef.current;
+    if (!el) return setSpanMenuTop(100);
+    el.measureInWindow((_x, y, _w, h) => setSpanMenuTop(Number.isFinite(y) ? y + h + 6 : 100));
+  }, []);
   // Cards and pages here skip reloading when nothing changed (docs/SPEED_AND_VOICE_PROPOSAL.md, fix 3).
   const scopeKey = useScopeKey(`budget|${month}|${span}`);
   /** The span as dates and words for Spending Split and Monthly Summary; undefined for Month. */
   const fyStart = getFYStartMonth();
   const spanRange = useMemo(() => budgetSpanOf(span, fyStart), [span, fyStart, scopeKey]);
+  const spanLabel = spanRange ? spanLabelOf(span, spanRange.startMonth, spanRange.endMonth, fyStart) : "";
   useCustomisation();
   const budgetPages = [
     { key: "overview", label: "Overview" },
@@ -327,6 +353,21 @@ export default function BudgetScreen() {
       {loadFailed && <LoadFailedBanner onRetry={loadData} />}
       <ContextualHeader
         title="Budget"
+        rightSlot={
+          // Month · 3M · 6M · FY: a small button with a menu, not a row of its own (owner, Dec 2026).
+          <Pressable
+            ref={spanButtonRef}
+            onPress={openSpanMenu}
+            className="flex-row items-center rounded-pill border border-border bg-card px-3"
+            style={{ minHeight: 34, gap: 4 }}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Period: ${SPAN_NAMES[span]}. Change period`}
+          >
+            <Text className="text-meta font-semibold text-foreground">{SPAN_NAMES[span]}</Text>
+            <Ionicons name="chevron-down" size={13} color={theme.mutedForeground} />
+          </Pressable>
+        }
         rightActions={
           activePageIndex === 0 && span === "month"
             ? [
@@ -334,28 +375,60 @@ export default function BudgetScreen() {
                   icon: "apps-outline",
                   onPress: () => setShowWidgetManager((v) => !v),
                   color: showWidgetManager ? theme.primary : theme.mutedForeground,
+                  accessibilityLabel: "What shows on Overview",
                 },
               ]
             : []
         }
       />
-      {/* Longer than a month: Budget vs actual for 3 or 6 months or the FY, in place on this page
-          (docs/INSIGHTS_STREAMLINE_PROPOSAL.md §2.1). The month picker is for Month only. */}
-      {/* Month · 3M · 6M · FY applies on every page (owner, Nov 2026); the month picker is for Month. */}
-      {span === "month" && <PeriodNavigator mode="month" value={month} onChange={setMonth} />}
-      {(
-        <Segmented
-          className="mx-4 mt-2"
-          value={span}
-          options={[
-            { value: "month", label: "Month" },
-            { value: "last_3m", label: "3M" },
-            { value: "last_6m", label: "6M" },
-            { value: "this_fy", label: "FY" },
-          ]}
-          onChange={setSpan}
-        />
+      {/* The month picker is for Month; a longer span shows its dates in the same place. */}
+      {span === "month" ? (
+        <PeriodNavigator mode="month" value={month} onChange={setMonth} />
+      ) : (
+        <Pressable
+          onPress={openSpanMenu}
+          className="flex-row items-center justify-center px-4 py-2 border-b border-border"
+          style={{ minHeight: 52 }}
+          accessibilityRole="button"
+          accessibilityLabel={`${spanLabel}. Change period`}
+        >
+          <Text className="text-body font-semibold text-foreground" numberOfLines={1}>{spanLabel}</Text>
+        </Pressable>
       )}
+
+      <Modal visible={spanMenuTop != null} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setSpanMenuTop(null)}>
+        <View style={{ flex: 1 }}>
+          {/* The backdrop is beside the menu, not around it, so screen readers reach the items. */}
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSpanMenuTop(null)} accessibilityLabel="Close menu" accessibilityRole="button" />
+          <View
+            className="absolute rounded-card bg-card border border-border p-1.5"
+            style={{ top: spanMenuTop ?? 0, right: 16, width: 200, ...Shadows.dropdown }}
+            accessibilityRole="menu"
+          >
+            {SPAN_KEYS.map((k) => {
+              const on = k === span;
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => {
+                    setSpan(k);
+                    setSpanMenuTop(null);
+                  }}
+                  className="flex-row items-center rounded-control px-3"
+                  style={{ minHeight: 44, backgroundColor: on ? theme.alpha("primary", 0.12) : "transparent" }}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ selected: on }}
+                >
+                  <Text className={`flex-1 text-body ${on ? "font-semibold" : ""}`} style={{ color: on ? theme.primary : theme.foreground }}>
+                    {SPAN_NAMES[k]}
+                  </Text>
+                  {on && <Ionicons name="checkmark" size={17} color={theme.primary} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
 
       {/* What shows on Overview, and how categories sort (only on Overview) */}
       {activePageIndex === 0 && span === "month" && showWidgetManager && (
