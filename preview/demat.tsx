@@ -32,7 +32,14 @@ const holding = (title: string, qty: number, avg: number, price: number, day: nu
   invested: qty * avg,
   dayChangePct: day,
 });
-const rows = [holding("NIFTYBEES", 420, 248.1, 281.5, 0.42), holding("HDFCBANK", 90, 910, 985, -0.31), holding("Parag Parikh Flexi Cap Fund - Direct Plan Growth", 45, 1610, 1520, 1.1)];
+const rows = [
+  holding("NIFTYBEES", 420, 248.1, 281.5, 0.42),
+  holding("HDFCBANK", 90, 910, 985, -0.31),
+  // A big holding, so line 3's long figures show whether they fit.
+  holding("BIGHOLD-EQ", 3, 115432.57, 123456.78, -12.34),
+  // A fund: no day change from the broker, its NAV keeps its date.
+  { ...holding("Parag Parikh Flexi Cap Fund - Direct Plan Growth", 45, 1610, 1520, 0), details: ["45 units · avg ₹1,610", "NAV ₹1,520 · 3 Dec 2026"], dayChangePct: null, fund: true },
+];
 const holdings: AccountHoldings[] = [
   { broker: "kite", brokerLabel: "Zerodha", rows, current: 275280, invested: 258552, lastSynced: "2026-12-04T10:10:00Z", route: "/settings/kite-connect" },
 ];
@@ -78,7 +85,7 @@ export default function PreviewDemat() {
   }
   return (
     <Frame title="Zerodha" back overlay={tab === "snapshot" ? <FAB icon="add" label="Snapshot" onPress={() => {}} /> : undefined}>
-      <AccountTop holdings={398400} cash={13900} asOf="4 Dec 2026, 3:40 pm" added={395000} withdrawn={45000} tab={tab} onTab={setTab} />
+      <AccountTop name="Sample Broker" holdings={398400} cash={13900} asOf="4 Dec 2026, 3:40 pm" tab={tab} onTab={setTab} />
       {tab === "snapshot" && <SnapshotMonths months={months} onOpenDay={() => {}} />}
       {tab === "holding" && <HoldingTab holdings={holdings} />}
       {tab === "history" && <HistoryView history={history} fy={2026} currentFy={2026} onFy={() => {}} onSales={() => {}} onImport={() => {}} />}

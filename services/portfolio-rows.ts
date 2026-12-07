@@ -26,6 +26,8 @@ export interface PortfolioRow {
   invested?: number | null;
   /** Today's price move in %, when the broker reports it. Shown after the last detail line. */
   dayChangePct?: number | null;
+  /** A mutual fund, not a share: the demat Holding page's Stocks / Funds switch. */
+  fund?: boolean;
 }
 
 export type SortKey = 'value' | 'invested' | 'pnl' | 'pnlPct' | 'dayChangePct' | 'name';
@@ -156,10 +158,13 @@ export function kiteMFRow(h: KiteMFHolding): PortfolioRow {
   // Kite's /mf/holdings returns pnl = 0, so derive it from the average NAV.
   const pnl = num(h.quantity) * (num(h.last_price) - num(h.average_price));
   const navDate = str(h.last_price_date) ? formatDate(str(h.last_price_date).slice(0, 10)) : '';
-  return holdingRow(
-    `kite-mf-${str(h.tradingsymbol)}-${str(h.folio)}`, str(h.fund) || str(h.tradingsymbol), h.quantity, 'units',
-    h.average_price, 'NAV', h.last_price, navDate, pnl,
-  );
+  return {
+    ...holdingRow(
+      `kite-mf-${str(h.tradingsymbol)}-${str(h.folio)}`, str(h.fund) || str(h.tradingsymbol), h.quantity, 'units',
+      h.average_price, 'NAV', h.last_price, navDate, pnl,
+    ),
+    fund: true,
+  };
 }
 
 export function kitePositionRow(p: KitePosition): PortfolioRow {

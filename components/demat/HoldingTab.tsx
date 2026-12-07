@@ -3,28 +3,55 @@ import { Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { PortfolioNoMatches, PortfolioSearchSort, usePortfolioView } from "@/components/portfolio/PortfolioList";
-import { Chip, Text } from "@/components/ui";
+import { Card, Chip, Text } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { BROKER_SCREENS, type AccountHoldings } from "@/services/demat-holdings";
 import type { PortfolioRow } from "@/services/portfolio-rows";
 import { formatClockTime, formatDisplayDate } from "@/utils/date";
-import { formatAmount, formatShortAmount } from "@/utils/format";
-import { Figure, FlatGroup, GroupNote, TABULAR, signedAmount, useGainColor } from "./DematParts";
+import { formatAmount } from "@/utils/format";
+import { TABULAR, signedAmount, useGainColor } from "./DematParts";
+
+type Kind = "all" | "stocks" | "funds";
+const KIND_LABEL: Record<Kind, string> = { all: "All", stocks: "Stocks", funds: "Funds" };
 
 function syncedAt(iso: string | null): string {
   const d = iso ? new Date(iso) : null;
-  return d && !isNaN(d.getTime()) ? `${formatDisplayDate(d)}, ${formatClockTime(d)}` : "";
+  if (!d || isNaN(d.getTime())) return "";
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? formatClockTime(d) : `${formatDisplayDate(d)}, ${formatClockTime(d)}`;
 }
 
-const gainText = (amount: number, pct: number | null) => `${signedAmount(amount)}${pct != null ? ` (${Math.abs(pct).toFixed(1)}%)` : ""}`;
+const signedPct = (pct: number) => `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct).toFixed(1)}%`;
 
-/** What the linked broker held at its last sync. */
+/** What today's move was worth, from each row's value and its % change today. */
+function todayChange(rows: PortfolioRow[]): { amount: number; pct: number; partial: boolean } | null {
+  let amount = 0;
+  let before = 0;
+  let any = false;
+  let partial = false;
+  for (const r of rows) {
+    const p = r.dayChangePct;
+    // Funds come with no day change: left out, and the line says it covers shares only.
+    if (p == null || r.value == null || p <= -100) {
+      // Only a fund left out makes it "shares": a share the broker sent no change for is just skipped.
+      if (r.fund) partial = true;
+      continue;
+    }
+    const prev = r.value / (1 + p / 100);
+    amount += r.value - prev;
+    before += prev;
+    any = true;
+  }
+  return any && before > 0 ? { amount, pct: (amount / before) * 100, partial } : null;
+}
+
+/** What the linked broker held at its last sync: one card of totals, then a three-line row each. */
 export function HoldingTab({ holdings }: { holdings: AccountHoldings[] }) {
   const theme = useTheme();
   const router = useRouter();
   const gainColor = useGainColor();
   const { query, setQuery, sort, chooseSort, view } = usePortfolioView("demat");
-  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const [kind, setKind] = useState<Kind>("all");
 
   if (holdings.length === 0) {
     return (
@@ -40,94 +67,172 @@ export function HoldingTab({ holdings }: { holdings: AccountHoldings[] }) {
     );
   }
 
-  // Each broker's totals cover everything it holds, whatever the search shows.
-  const searching = query.trim() !== "";
-  const shown = holdings.map((h) => ({ ...h, rows: view(h.rows) })).filter((h) => h.rows.length > 0);
+  const allRows = holdings.flatMap((h) => h.rows);
+  // The switch only when there are both: an account of shares alone has nothing to switch.
+  const mixed = allRows.some((r) => r.fund) && allRows.some((r) => !r.fund);
+  const ofKind = (rows: PortfolioRow[]) => (!mixed || kind === "all" ? rows : rows.filter((r) => (kind === "funds" ? !!r.fund : !r.fund)));
+  const shown = holdings.map((h) => ({ ...h, rows: view(ofKind(h.rows)) })).filter((h) => h.rows.length > 0);
+  const several = holdings.length > 1;
+
   return (
-    <>
-      <PortfolioSearchSort query={query} onQuery={setQuery} sort={sort} onSort={chooseSort} />
-      {shown.length === 0 ? <PortfolioNoMatches query={query} /> : null}
-      {shown.map((h) => {
-        const open = searching || !folded[h.broker];
+    <View style={{ paddingTop: 16 }}>
+      {holdings.map((h) => {
+        // Each broker's totals cover everything it holds, whatever the search or switch shows.
         const pnl = h.invested != null && h.invested > 0 ? h.current - h.invested : null;
-        const at = syncedAt(h.lastSynced);
+        const today = todayChange(h.rows);
         return (
-          <View key={h.broker}>
-            <View className="flex-row items-center px-4 pt-1 pb-2.5" style={{ gap: 12 }}>
-              {pnl != null ? (
-                <>
-                  <Figure label="Invested" value={formatAmount(h.invested as number)} />
-                  <Figure label="Profit or loss" value={gainText(pnl, (pnl / (h.invested as number)) * 100)} color={gainColor(pnl)} />
-                </>
-              ) : (
-                <Figure label="Worth" value={formatAmount(h.current)} />
-              )}
-              <Pressable
-                onPress={() => router.push(h.route)}
-                className="flex-row items-center rounded-pill border border-border px-3.5"
-                style={{ minHeight: 44, gap: 6 }}
-                accessibilityRole="link"
-                accessibilityLabel={`Open ${h.brokerLabel} to sync`}
-              >
-                <Ionicons name="sync-outline" size={16} color={theme.primary} />
-                <Text className="text-meta font-semibold" style={{ color: theme.primary }}>Sync</Text>
-              </Pressable>
+          <Card key={h.broker} className="mx-4 mb-3">
+            {several ? (
+              // Two brokers: each card carries its own sync time, so the row under search stays short.
+              <View className="flex-row items-center justify-between mb-2">
+                <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground">{h.brokerLabel}</Text>
+                <SyncLink holdings={h} />
+              </View>
+            ) : null}
+            <View className="flex-row justify-between">
+              {h.invested != null ? (
+                <View>
+                  <Text className="text-meta text-muted-foreground">Invested</Text>
+                  <Text className="text-heading font-semibold text-foreground" style={TABULAR}>{formatAmount(h.invested)}</Text>
+                </View>
+              ) : <View />}
+              <View className="items-end">
+                <Text className="text-meta text-muted-foreground">Current</Text>
+                <Text className="text-heading font-semibold text-foreground" style={TABULAR}>{formatAmount(h.current)}</Text>
+              </View>
             </View>
-            <FlatGroup
-              id={`hold-${h.broker}`}
-              label={holdings.length > 1 ? h.brokerLabel : "Holdings"}
-              count={h.rows.length}
-              // A search shows only some of them, so the total would belong to rows that aren't there.
-              tag={searching ? null : { label: formatShortAmount(h.current) }}
-              open={open}
-              onToggle={() => setFolded((f) => ({ ...f, [h.broker]: !f[h.broker] }))}
-            >
-              {h.rows.map((r) => (
-                <HoldingRow key={r.key} row={r} />
-              ))}
-            </FlatGroup>
-            <GroupNote>{`From ${h.brokerLabel}${at ? `, ${at}` : ""}`}</GroupNote>
-          </View>
+            {pnl != null || today ? <View className="border-t border-border my-3" /> : null}
+            {pnl != null ? (
+              <View className="flex-row items-center justify-between">
+                <Text className="text-body text-muted-foreground">P&amp;L</Text>
+                <View className="flex-row items-center" style={{ gap: 8 }}>
+                  <Text className="text-heading font-bold" style={[TABULAR, { color: gainColor(pnl) }]}>{signedAmount(pnl)}</Text>
+                  <View className="rounded-pill px-2 py-0.5" style={{ backgroundColor: pnl === 0 ? theme.alpha("foreground", 0.07) : theme.alpha(pnl < 0 ? "danger" : "success", 0.12) }}>
+                    <Text className="text-label font-semibold" style={[TABULAR, { color: gainColor(pnl) }]}>{signedPct((pnl / (h.invested as number)) * 100)}</Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+            {today ? (
+              <View className="flex-row items-center justify-between mt-2">
+                <Text className="text-body text-muted-foreground">{today.partial ? "Today (shares)" : "Today"}</Text>
+                <Text className="text-body font-semibold" style={[TABULAR, { color: gainColor(today.amount) }]}>
+                  {`${signedAmount(today.amount)} (${signedPct(today.pct)})`}
+                </Text>
+              </View>
+            ) : null}
+          </Card>
         );
       })}
-    </>
+
+      <PortfolioSearchSort query={query} onQuery={setQuery} sort={sort} onSort={chooseSort} />
+
+      {/* Stocks / Funds, and when the broker last synced (tap to open it and sync). */}
+      <View className="flex-row items-center px-2 border-b border-border">
+        {mixed
+          ? (["all", "stocks", "funds"] as Kind[]).map((k) => (
+              <Pressable
+                key={k}
+                onPress={() => setKind(k)}
+                className="px-2.5 justify-center"
+                style={{ minHeight: 44 }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: kind === k }}
+              >
+                <Text className="text-meta font-semibold" style={{ color: kind === k ? theme.primary : theme.mutedForeground }}>{KIND_LABEL[k]}</Text>
+              </Pressable>
+            ))
+          : null}
+        <View className="flex-1" />
+        {several ? null : <SyncLink holdings={holdings[0]} />}
+      </View>
+
+      {shown.length === 0 ? <PortfolioNoMatches query={query} /> : null}
+      {shown.map((h) => (
+        <View key={h.broker}>
+          {several ? <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground px-4 pt-4 pb-1">{h.brokerLabel}</Text> : null}
+          {h.rows.map((r) => (
+            <HoldingRow key={r.key} row={r} />
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 
+/** When the broker last synced; a tap opens its screen to sync. */
+function SyncLink({ holdings: h }: { holdings: AccountHoldings }) {
+  const theme = useTheme();
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.push(h.route)}
+      className="flex-row items-center px-2"
+      style={{ minHeight: 44, gap: 6 }}
+      accessibilityRole="link"
+      accessibilityLabel={`Open ${h.brokerLabel} to sync`}
+    >
+      <Ionicons name="sync-outline" size={15} color={theme.primary} />
+      <Text className="text-meta text-muted-foreground" numberOfLines={1}>{syncedAt(h.lastSynced) || "Sync"}</Text>
+    </Pressable>
+  );
+}
+
+/** "INDIGOPNTS-EQ" reads as "INDIGOPNTS": the segment suffix says nothing to the owner. */
+const cleanName = (title: string) => title.replace(/-(EQ|BE|BZ|SM|ST)$/i, "");
+
+/**
+ * Three lines, numbers on the right, as the owner's broker app lays them out:
+ *   qty · avg              P&L %
+ *   NAME                   P&L
+ *   invested → current     LTP price (today %)
+ */
 function HoldingRow({ row }: { row: PortfolioRow }) {
   const theme = useTheme();
   const gainColor = useGainColor();
-  const tones = { success: theme.success, danger: theme.danger, warning: theme.warning, neutral: theme.mutedForeground };
-  const price = row.details.slice(1).join(" · ").replace(/^LTP /, "Price ");
+  const [qtyLine, priceLine = ""] = row.details;
+  // A fund's NAV keeps its date ("NAV ₹123.45 · 4 Dec 2026"): an old NAV must not pass for today's.
+  const price = row.fund ? priceLine : priceLine.split(" · ")[0];
   const day = row.dayChangePct;
+  const pnl = row.pnl;
   return (
-    <View className="px-4 py-2.5 border-b border-border" style={{ gap: 2 }}>
-      <View className="flex-row items-start justify-between" style={{ gap: 12 }}>
-        <View className="flex-row items-center shrink" style={{ gap: 8, minWidth: 0 }}>
-          <Text className="text-body font-semibold text-foreground shrink" numberOfLines={2}>{row.title}</Text>
-          {row.badge ? <Chip variant="status" label={row.badge.label} tone={row.badge.tone} /> : null}
-        </View>
-        {row.value != null ? <Text className="text-body font-bold text-foreground" style={TABULAR}>{formatAmount(row.value)}</Text> : null}
+    <View className="px-4 py-3 border-b border-border" style={{ gap: 3 }}>
+      <View className="flex-row justify-between" style={{ gap: 12 }}>
+        <Text className="text-meta text-muted-foreground shrink" style={TABULAR} numberOfLines={1}>{qtyLine ?? ""}</Text>
+        {pnl?.pct != null ? <Text className="text-meta" style={[TABULAR, { color: gainColor(pnl.amount) }]}>{signedPct(pnl.pct)}</Text> : null}
       </View>
       <View className="flex-row items-baseline justify-between" style={{ gap: 12 }}>
-        <Text className="text-meta text-muted-foreground shrink" style={TABULAR}>{row.details[0] ?? ""}</Text>
-        {row.pnl ? (
-          <Text className="text-meta font-semibold" style={[TABULAR, { color: gainColor(row.pnl.amount) }]}>{gainText(row.pnl.amount, row.pnl.pct)}</Text>
-        ) : row.note ? (
-          <Text className="text-meta" style={{ color: tones[row.note.tone] }}>{row.note.text}</Text>
+        <Text className="text-body font-semibold text-foreground shrink" numberOfLines={1}>{cleanName(row.title)}</Text>
+        {pnl ? (
+          <Text className="text-body font-semibold" style={[TABULAR, { color: gainColor(pnl.amount) }]}>{signedAmount(pnl.amount)}</Text>
+        ) : row.value != null ? (
+          <Text className="text-body font-semibold text-foreground" style={TABULAR}>{formatAmount(row.value)}</Text>
         ) : null}
       </View>
-      {price || day != null ? (
-        <View className="flex-row items-baseline justify-between" style={{ gap: 12 }}>
-          <Text className="text-meta text-muted-foreground shrink" style={TABULAR}>{price}</Text>
-          {day != null ? (
-            <Text className="text-meta text-muted-foreground" style={TABULAR}>
-              {"today "}
-              <Text className="text-meta" style={{ color: gainColor(day) }}>{`${day > 0 ? "+" : day < 0 ? "−" : ""}${Math.abs(day).toFixed(2)}%`}</Text>
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
+      <View className="flex-row justify-between" style={{ gap: 12 }}>
+        <Text className="text-meta text-muted-foreground shrink" style={TABULAR} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {row.invested != null && row.value != null ? (
+            <>
+              {`${formatAmount(row.invested)} → `}
+              <Text className="text-meta text-foreground">{formatAmount(row.value)}</Text>
+            </>
+          ) : pnl && row.value != null ? (
+            <Text className="text-meta text-foreground">{formatAmount(row.value)}</Text>
+          ) : (
+            ""
+          )}
+        </Text>
+        {price || day != null ? (
+          <Text className="text-meta text-muted-foreground text-right shrink" style={TABULAR} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {price}
+            {day != null ? (
+              <Text className="text-meta" style={{ color: gainColor(day) }}>{`${price ? " " : ""}(${day > 0 ? "+" : day < 0 ? "−" : ""}${Math.abs(day).toFixed(2)}%)`}</Text>
+            ) : null}
+          </Text>
+        ) : null}
+      </View>
+      {row.badge ? <View className="flex-row"><Chip variant="status" label={row.badge.label} tone={row.badge.tone} /></View> : null}
+      {!pnl && row.note ? <Text className="text-meta" style={{ color: theme.mutedForeground }}>{row.note.text}</Text> : null}
     </View>
   );
 }
