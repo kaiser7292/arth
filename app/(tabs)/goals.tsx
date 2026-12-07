@@ -142,7 +142,12 @@ export default function GoalsScreen() {
     { label: "Add life goals", done: hasMilestones, route: "/goals/milestones" as const },
   ];
 
-  const nextMilestone = fyMilestones.find((m) => !m.is_completed && m.target_date) ?? null;
+  // Next = the soonest one still ahead: not ticked off, not fully saved, and its month not yet past.
+  const thisMonth = todayIso().slice(0, 7);
+  const nextMilestone =
+    fyMilestones
+      .filter((m) => !m.is_completed && m.target_date && m.target_date.slice(0, 7) >= thisMonth && !(m.target_amount > 0 && m.current_saved >= m.target_amount))
+      .sort((a, b) => a.target_date!.localeCompare(b.target_date!))[0] ?? null;
 
   const bucketTotalTarget = fyBuckets.reduce((s, b) => s + b.annual_target, 0);
   const bucketContributed = fyBuckets.reduce((s, b) => s + b.current_contributed, 0);
