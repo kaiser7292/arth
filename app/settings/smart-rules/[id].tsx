@@ -185,6 +185,12 @@ function defaultConditionFor(field: ConditionField): RuleCondition {
   return { field, operator, value: operator === "is_empty" || operator === "is_not_empty" ? null : "" };
 }
 
+/** Priority runs 1-999. An empty box means 100; 0 means "first", so it becomes 1, not 100. */
+function clampPriority(v: string | number): number {
+  const n = typeof v === "number" ? v : parseInt(v, 10);
+  return Number.isFinite(n) ? Math.min(999, Math.max(1, Math.round(n))) : 100;
+}
+
 export default function SmartRuleDetailScreen() {
   const { id, initialRetro } = useLocalSearchParams<{ id: string; initialRetro?: string }>();
   const isCreate = id === "new";
@@ -289,7 +295,7 @@ export default function SmartRuleDetailScreen() {
 
   const hydrateFromRule = (r: SmartRule) => {
     setName(r.name);
-    setPriority(String(r.priority));
+    setPriority(String(clampPriority(r.priority)));
     setIsActive(r.is_active === 1);
     setMatchMode(r.match_mode);
     setAppliesTo(r.applies_to);
@@ -419,7 +425,7 @@ export default function SmartRuleDetailScreen() {
     try {
       const input: CreateSmartRuleInput = {
         name,
-        priority: parseInt(priority, 10) || 100,
+        priority: clampPriority(priority),
         is_active: isActive,
         match_mode: matchMode,
         applies_to: appliesTo,
@@ -545,7 +551,7 @@ export default function SmartRuleDetailScreen() {
               </View>
               <View className="flex-row items-center rounded-pill border border-border" style={{ height: 40 }}>
                 <Pressable
-                  onPress={() => setPriority(String(Math.max(1, (parseInt(priority, 10) || 100) - 1)))}
+                  onPress={() => setPriority(String(clampPriority(clampPriority(priority) - 1)))}
                   className="w-10 h-10 items-center justify-center"
                   accessibilityRole="button"
                   accessibilityLabel="Lower priority number"
@@ -554,14 +560,15 @@ export default function SmartRuleDetailScreen() {
                 </Pressable>
                 <TextInput
                   value={priority}
-                  onChangeText={(t) => setPriority(t.replace(/[^0-9]/g, ""))}
+                  onChangeText={(t) => setPriority(t.replace(/[^0-9]/g, "").slice(0, 3))}
+                  maxLength={3}
                   keyboardType="number-pad"
                   className="text-body font-bold text-foreground text-center"
                   style={{ minWidth: 36 }}
                   accessibilityLabel="Priority"
                 />
                 <Pressable
-                  onPress={() => setPriority(String((parseInt(priority, 10) || 100) + 1))}
+                  onPress={() => setPriority(String(clampPriority(clampPriority(priority) + 1)))}
                   className="w-10 h-10 items-center justify-center"
                   accessibilityRole="button"
                   accessibilityLabel="Higher priority number"

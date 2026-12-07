@@ -325,8 +325,8 @@ export default function SmartRulesListScreen() {
               <View key={item.id} className="mb-3 rounded-card bg-card border border-border p-3.5" style={{ gap: 10, opacity: item.is_active ? 1 : 0.75 }}>
                 <Pressable onPress={() => router.push(`/settings/smart-rules/${item.id}`)} style={{ gap: 8 }} accessibilityRole="button" accessibilityLabel={`${item.name}, priority ${item.priority}, ${item.is_active ? "active" : "paused"}. Edit`}>
                   <View className="flex-row items-center" style={{ gap: 10 }}>
-                    <View className="w-7 h-7 rounded-control items-center justify-center" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
-                      <Text className="text-meta font-bold" style={{ color: theme.primary }}>{item.priority}</Text>
+                    <View className="h-7 px-1.5 rounded-control items-center justify-center" style={{ minWidth: 28, backgroundColor: theme.alpha("primary", 0.1) }}>
+                      <Text className="text-meta font-bold" style={{ color: theme.primary }} numberOfLines={1}>{item.priority}</Text>
                     </View>
                     <Text className="flex-1 text-body font-bold text-foreground" numberOfLines={1}>{item.name}</Text>
                     <View className="rounded-pill px-2 justify-center" style={{ height: 22, backgroundColor: item.is_active ? theme.alpha("success", 0.1) : theme.alpha("foreground", 0.07) }}>
