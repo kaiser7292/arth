@@ -43,6 +43,7 @@ export function useListTools<T>({
   defaultGroup = NONE,
   noGrouping = true,
   startOpen = false,
+  allClosed = false,
   amountOf,
   extraFilter,
   noun,
@@ -61,6 +62,8 @@ export function useListTools<T>({
   noGrouping?: boolean;
   /** Every group starts open, for short lists you look things up in. Otherwise only the first does. */
   startOpen?: boolean;
+  /** Every group starts closed, the first too. */
+  allClosed?: boolean;
   amountOf?: (row: T) => number;
   extraFilter?: ExtraFilter;
   /** What the rows are called, for the filter sheet's "Show 24 merchants". */
@@ -95,6 +98,7 @@ export function useListTools<T>({
     keyOf: (r) => (r.type === "heading" ? r.key : ""),
     resetKey: groupBy,
     startOpen,
+    allClosed,
     search: query,
   });
   const grouped = useMemo(

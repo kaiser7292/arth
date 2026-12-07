@@ -180,7 +180,7 @@ export default function AccountMasterScreen() {
     searchPlaceholder: "Search accounts",
     sorts: ACCOUNT_SORTS,
     defaultGroup: "type",
-    startOpen: true,
+    allClosed: true,
   });
   const nameOf = (item: AccountWithModes) => {
     const { account } = item;
@@ -189,13 +189,16 @@ export default function AccountMasterScreen() {
 
   const owes = (type: string) => type === "credit_card" || type === "loan";
 
-  /** A type's total beside its heading, only when two or more figures add up and none is missing. */
+  /** A type's total beside its heading, when none is missing. One account is enough: drawers start closed, so the tag is the only figure in view. */
   const groupTag = (type: string): { label: string; color?: string } | null => {
     if (!balances || tools.groupBy !== "type") return null;
     const open = tools.rows.filter((r) => resolvedType(r.account) === type && !r.account.closed_at);
     if (!owes(type) && open.some((r) => !balances.has(r.account.id))) return null;
-    const figures = open.map((r) => balances.get(r.account.id) ?? 0).filter((v) => Math.abs(v) >= 1);
-    if (figures.length < 2) return null;
+    // Owed money counts only above zero, as its row does: an overpaid card says "Nothing due".
+    const figures = open
+      .map((r) => balances.get(r.account.id) ?? 0)
+      .filter((v) => (owes(type) ? v >= 1 : Math.abs(v) >= 1));
+    if (figures.length === 0) return null;
     const label = formatShortAmount(figures.reduce((a, b) => a + b, 0));
     return owes(type) ? { label: `${label} ${type === "loan" ? "left" : "owed"}`, color: theme.danger } : { label };
   };

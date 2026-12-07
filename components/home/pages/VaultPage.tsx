@@ -79,7 +79,7 @@ export function VaultPage({ showInlineAdd = false }: { showInlineAdd?: boolean }
     isHeading: (r) => r.type === "heading",
     keyOf: (r) => (r.type === "heading" ? r.category : ""),
     resetKey: "type",
-    startOpen: true,
+    allClosed: true,
     search: query,
   });
 

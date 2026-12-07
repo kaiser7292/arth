@@ -44,6 +44,17 @@ describe("useGroupDrawers", () => {
     expect(result.current.filter((r) => r.type === "item").map((r) => (r as { id: string }).id)).toEqual(["3"]);
   });
 
+  it("allClosed starts every group closed, the first too; a search still opens them all", () => {
+    const { result, rerender } = renderHook(({ search }: { search: string }) => useGroupDrawers(rows, { ...opts, allClosed: true, search }), {
+      initialProps: { search: "" },
+    });
+    expect(result.current.map((r) => (r.type === "heading" ? `h:${r.key}:${r.open}` : "item"))).toEqual(["h:a:false", "h:b:false"]);
+    act(() => result.current[0].onToggle!());
+    expect(result.current.filter((r) => r.type === "item")).toHaveLength(2);
+    rerender({ search: "coffee" });
+    expect(result.current.filter((r) => r.type === "item")).toHaveLength(3);
+  });
+
   it("a search opens every group; clearing it brings back what was folded", () => {
     const { result, rerender } = renderHook(({ search }: { search: string }) => useGroupDrawers(rows, { ...opts, search }), {
       initialProps: { search: "" },

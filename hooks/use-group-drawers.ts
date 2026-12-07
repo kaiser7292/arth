@@ -18,7 +18,8 @@ export interface DrawerFlags {
  * when `resetKey` (the grouping) changes. A list without headings comes back unchanged.
  *
  * `startOpen` opens every group from the start, for short lists you look things up in (Accounts,
- * Reminders, Vault). While `search` has text every group starts open too, so a match is never
+ * Reminders). `allClosed` starts every group closed, the first too, for lists read by heading first
+ * (Vault, Accounts, owner Dec 2026). While `search` has text every group starts open too, so a match is never
  * hidden in a closed one; what was folded before the search is as it was when the search is cleared.
  */
 export function useGroupDrawers<R extends object>(
@@ -28,8 +29,9 @@ export function useGroupDrawers<R extends object>(
     keyOf,
     resetKey,
     startOpen = false,
+    allClosed = false,
     search = "",
-  }: { isHeading: (r: R) => boolean; keyOf: (r: R) => string; resetKey: unknown; startOpen?: boolean; search?: string },
+  }: { isHeading: (r: R) => boolean; keyOf: (r: R) => string; resetKey: unknown; startOpen?: boolean; allClosed?: boolean; search?: string },
 ): (R & DrawerFlags)[] {
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
   useEffect(() => setFlipped(new Set()), [resetKey]);
@@ -53,7 +55,7 @@ export function useGroupDrawers<R extends object>(
         const key = keyOf(r);
         currentKey = key;
         const flipKey = `${query}\u0000${key}`;
-        const isOpen = (allOpen || key === firstKey) !== flipped.has(flipKey);
+        const isOpen = (allOpen || (!allClosed && key === firstKey)) !== flipped.has(flipKey);
         open = isOpen;
         out.push({
           ...r,
@@ -77,5 +79,5 @@ export function useGroupDrawers<R extends object>(
     return out;
     // isHeading / keyOf are pure at each call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, flipped, allOpen, query]);
+  }, [rows, flipped, allOpen, allClosed, query]);
 }
