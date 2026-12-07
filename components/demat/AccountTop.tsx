@@ -42,9 +42,9 @@ export function AccountTop({
         {/* One line for what it's made of and when: money in and out is on Snapshot and History. */}
         <Text className="text-meta text-muted-foreground" style={TABULAR}>
           {[
-            holdings != null ? `Holdings ${formatAmount(holdings)}` : null,
-            cash != null ? `Cash ${formatAmount(cash)}` : null,
-            // Non-breaking spaces: a wrap never leaves "as" at the end of a line.
+            holdings != null ? `Holdings ${formatAmount(holdings)}` : null,
+            cash != null ? `Cash ${formatAmount(cash)}` : null,
+            // Non-breaking spaces: a wrap never parts a label from its figure, or leaves "as" at a line end.
             asOf ? `as of ${asOf}` : "No snapshot yet",
           ]
             .filter(Boolean)

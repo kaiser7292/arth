@@ -89,16 +89,16 @@ export function HoldingTab({ holdings }: { holdings: AccountHoldings[] }) {
                 <SyncLink holdings={h} />
               </View>
             ) : null}
-            <View className="flex-row justify-between">
+            <View className="flex-row justify-between" style={{ gap: 12 }}>
               {h.invested != null ? (
-                <View>
+                <View className="shrink">
                   <Text className="text-meta text-muted-foreground">Invested</Text>
-                  <Text className="text-heading font-semibold text-foreground" style={TABULAR}>{formatAmount(h.invested)}</Text>
+                  <Text className="text-heading font-semibold text-foreground" style={TABULAR} numberOfLines={1} adjustsFontSizeToFit>{formatAmount(h.invested)}</Text>
                 </View>
               ) : <View />}
-              <View className="items-end">
+              <View className="items-end shrink">
                 <Text className="text-meta text-muted-foreground">Current</Text>
-                <Text className="text-heading font-semibold text-foreground" style={TABULAR}>{formatAmount(h.current)}</Text>
+                <Text className="text-heading font-semibold text-foreground" style={TABULAR} numberOfLines={1} adjustsFontSizeToFit>{formatAmount(h.current)}</Text>
               </View>
             </View>
             {pnl != null || today ? <View className="border-t border-border my-3" /> : null}
@@ -232,7 +232,7 @@ function HoldingRow({ row }: { row: PortfolioRow }) {
         ) : null}
       </View>
       {row.badge ? <View className="flex-row"><Chip variant="status" label={row.badge.label} tone={row.badge.tone} /></View> : null}
-      {!pnl && row.note ? <Text className="text-meta" style={{ color: theme.mutedForeground }}>{row.note.text}</Text> : null}
+      {!pnl && row.note ? <Text className="text-meta" style={{ color: { success: theme.success, danger: theme.danger, warning: theme.warning, neutral: theme.mutedForeground }[row.note.tone] ?? theme.mutedForeground }}>{row.note.text}</Text> : null}
     </View>
   );
 }
