@@ -79,7 +79,7 @@ Arth then does the book-keeping automatically:
 When money moves and you want to log it manually:
 
 1. Home tab → Hisaab card → tap the person.
-2. Tap **Settle** (top-right).
+2. Tap **Settle**, then **Just record it**. (With nothing owed, or outside rupees, Settle goes straight to the form.)
 3. Enter the amount + date + optionally the account the money landed in.
 4. Save.
 
@@ -101,7 +101,7 @@ This is available for any realized credit on a savings, wallet, or loan account.
 
 ## Pay or ask by UPI
 
-**You owe them.** Open the person's ledger and tap **Pay by UPI**. Check the amount and their UPI ID (Arth remembers it), then tap **Pay**. Your UPI app (GPay, PhonePe, Paytm or another) opens with everything filled in, and you pay there. Arth never moves money itself.
+**You owe them.** Open the person's ledger, tap **Settle**, then **Pay by UPI**. Check the amount and their UPI ID (Arth remembers it), then tap **Pay**. Your UPI app (GPay, PhonePe, Paytm or another) opens with everything filled in, and you pay there. Arth never moves money itself.
 
 When you come back, Arth asks **Did the payment go through?** Nothing is recorded until you tap **Yes, record it**. It then counts as spending and clears what you owed. If your bank's SMS about the payment arrives too, the two become one transaction. If you close Arth before answering, the question waits on the person's ledger for three days.
 
@@ -109,7 +109,7 @@ When you come back, Arth asks **Did the payment go through?** Nothing is recorde
 
 **The UPI app refuses?** Some apps block payments to a person when another app starts them. Tap **Copy UPI ID**, pay from your UPI app yourself, then come back and answer the question.
 
-**They owe you.** Tap **Ask by UPI** for a QR code with your UPI ID and the amount. Let them scan it, or tap **Send picture** or **Send message**. Reminders from the Settle up check-in include your UPI ID too. When the money arrives, mark that credit as a settlement (Option B above).
+**They owe you.** Tap **Settle**, then **Ask by UPI**, for a QR code with your UPI ID and the amount. Let them scan it, or tap **Send picture** or **Send message**. Reminders from the Settle up check-in include your UPI ID too. When the money arrives, mark that credit as a settlement (Option B above).
 
 ## Export
 

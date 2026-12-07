@@ -14,7 +14,7 @@ import { useBackOverride } from "@/hooks/use-back-override";
 import { View, ScrollView, Pressable, KeyboardAvoidingView } from "react-native";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ActionRow, Button, Card, Chip, DateInput, GroupHeading, Input, ListToolbar, LoadFailed, LoadingState, ScreenContainer, Segmented, Text, type ActionRowItem } from "@/components/ui";
+import { ActionRow, Button, Card, Chip, DateInput, GroupHeading, Input, ListToolbar, LoadFailed, LoadingState, ScreenContainer, Segmented, Sheet, Text, type ActionRowItem } from "@/components/ui";
 import { Statement } from "@/components/ui/LinkRow";
 import { DrawerCell } from "@/components/ui/GroupBy";
 import { FormFooter, FormGroup } from "@/components/ui/FormParts";
@@ -138,6 +138,8 @@ export default function LedgerScreen() {
   const [settleAccountId, setSettleAccountId] = useState<string | null>(null);
   const [settleAccountLabel, setSettleAccountLabel] = useState("");
   const [showSettleAccountPicker, setShowSettleAccountPicker] = useState(false);
+  /** Settle's first question: by UPI, or just record it. */
+  const [showSettleChoice, setShowSettleChoice] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!personId) return;
@@ -613,6 +615,10 @@ export default function LedgerScreen() {
   // UPI only moves rupees.
   const upiOn = getCurrency() === "INR";
   const openUpi = (pathname: "/hisaab/pay" | "/hisaab/request") => router.push({ pathname, params: { personId: personId! } });
+  const startSettle = () => {
+    setSettleDirection(balance < 0 ? "paid" : "received");
+    setViewMode("settle");
+  };
 
   const actions: ActionRowItem[] = [
     { key: "lent", label: "Lent", icon: "return-up-forward-outline", onPress: () => startEntry("debit") },
@@ -621,10 +627,8 @@ export default function LedgerScreen() {
       key: "settle",
       label: "Settle",
       icon: "checkmark-outline",
-      onPress: () => {
-        setSettleDirection(balance < 0 ? "paid" : "received");
-        setViewMode("settle");
-      },
+      // UPI or just record it, when UPI can move the money (owner, Dec 2026); else straight to recording.
+      onPress: () => (upiOn && Math.abs(balance) >= 1 ? setShowSettleChoice(true) : startSettle()),
     },
     { key: "more", label: "More", icon: "ellipsis-horizontal", onPress: openMore },
   ];
@@ -649,9 +653,8 @@ export default function LedgerScreen() {
           title: "",
         }}
       />
-      {(entries.length > 0 || filterActive) && <ListToolbar {...tools.toolbar} />}
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <View className="px-4 pb-4">
+      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <View className="px-4">
           {/* Hero: who, which way, how much */}
           <View className="items-center pt-2 pb-4" style={{ gap: 2 }}>
             <View className="w-14 h-14 rounded-pill items-center justify-center mb-2" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
@@ -680,16 +683,15 @@ export default function LedgerScreen() {
 
           {pendingUpi ? (
             <Button title={`Did ${formatAmount(pendingUpi.amount)} to ${firstName} go through?`} className="mb-3" onPress={() => openUpi("/hisaab/pay")} />
-          ) : upiOn && Math.abs(balance) >= 1 ? (
-            <Button
-              title={balance < 0 ? "Pay by UPI" : "Ask by UPI"}
-              variant={balance < 0 ? "primary" : "outline"}
-              className="mb-3"
-              onPress={() => openUpi(balance < 0 ? "/hisaab/pay" : "/hisaab/request")}
-            />
           ) : null}
 
           <ActionRow items={actions} className="mb-4" />
+        </View>
+
+        {/* Search and filter sit with the entries they search, under the buttons (owner, Dec 2026). */}
+        {(entries.length > 0 || filterActive) && <ListToolbar {...tools.toolbar} />}
+
+        <View className="px-4 pb-4">
 
           {filterActive && (
             <Card className="mb-3">
@@ -799,6 +801,62 @@ export default function LedgerScreen() {
         target={{ type: "person", personId: personId!, userId: DEFAULT_USER_ID }}
       />
       {accountPicker}
+
+      <Sheet visible={showSettleChoice} onClose={() => setShowSettleChoice(false)}>
+        <View className="px-4 pb-6" style={{ gap: 10 }}>
+          <View className="px-1 pb-1">
+            <Text className="text-title font-bold text-foreground">Settle with {firstName}</Text>
+            <Text className="text-meta text-muted-foreground">
+              {balance > 0 ? `${firstName} owes you` : `You owe ${firstName}`} {formatAmount(Math.abs(balance))}
+            </Text>
+          </View>
+          {[
+            {
+              key: "upi",
+              icon: (balance < 0 ? "paper-plane-outline" : "qr-code-outline") as keyof typeof Ionicons.glyphMap,
+              title: balance < 0 ? "Pay by UPI" : "Ask by UPI",
+              sub:
+                balance < 0
+                  ? `Opens your UPI app to pay ${firstName} ${formatAmount(Math.abs(balance))}, then records it`
+                  : `Send ${firstName} a QR code and your UPI ID to pay you`,
+              tint: theme.primary,
+              onPress: () => {
+                setShowSettleChoice(false);
+                openUpi(balance < 0 ? "/hisaab/pay" : "/hisaab/request");
+              },
+            },
+            {
+              key: "record",
+              icon: "create-outline" as keyof typeof Ionicons.glyphMap,
+              title: "Just record it",
+              sub: "Paid in cash, or already sent? Note it down.",
+              tint: theme.mutedForeground,
+              onPress: () => {
+                setShowSettleChoice(false);
+                startSettle();
+              },
+            },
+          ].map((o) => (
+            <Pressable
+              key={o.key}
+              onPress={o.onPress}
+              className="flex-row items-center rounded-card border border-border bg-background p-3.5"
+              style={{ gap: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel={`${o.title}. ${o.sub}`}
+            >
+              <View className="w-10 h-10 rounded-control items-center justify-center" style={{ backgroundColor: o.key === "upi" ? theme.alpha("primary", 0.12) : theme.alpha("foreground", 0.06) }}>
+                <Ionicons name={o.icon} size={20} color={o.tint} />
+              </View>
+              <View className="flex-1" style={{ gap: 2 }}>
+                <Text className="text-body font-semibold text-foreground">{o.title}</Text>
+                <Text className="text-meta text-muted-foreground">{o.sub}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.mutedForeground} />
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
     </ScreenContainer>
   );
 }
