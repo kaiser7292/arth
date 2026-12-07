@@ -99,6 +99,9 @@ function ToolButton({ icon, activeIcon, label, active, onPress, count }: {
   );
 }
 
+/** Up to this many chips show as they are; more fold into one summary line. */
+const FOLD_AFTER = 3;
+
 /**
  * The same four tools in the same place on every list: search, filter, sort, group by, then a line
  * saying what's on. A tool a list has no use for is left out and the rest keep their order.
@@ -116,6 +119,10 @@ export function ListToolbar<S extends string = string, G extends string = string
 }: ListToolbarProps<S, G>) {
   const theme = useTheme();
   const [sheet, setSheet] = useState<"sort" | "group" | null>(null);
+  /** Past a few chips the line folds into one summary; this opens it (owner, Dec 2026). */
+  const [showAllChips, setShowAllChips] = useState(false);
+  // A screen's own "Grouped: …" chip (Transactions) isn't a filter.
+  const filterChipCount = chips.filter((c) => !c.label.startsWith("Grouped:")).length;
 
   const sortOn = !!sort && sort.value !== sort.defaultValue;
   const groupOn = !!group && group.value !== group.defaultValue;
@@ -188,25 +195,72 @@ export function ListToolbar<S extends string = string, G extends string = string
         {group && !(filter && group.inSheet) && <ToolButton icon="layers-outline" label="Group by" active={groupOn} onPress={() => setSheet("group")} />}
       </View>
 
-      {(all.length > 0 || action) && (
-        <View className="flex-row flex-wrap items-center pt-2.5">
-          {all.map((chip) => (
-            <View key={chip.key} className="mr-2 mb-2">
-              <Chip variant="removable" label={chip.label} onPress={chip.onRemove} />
+      {(all.length > 0 || action) &&
+        (all.length > FOLD_AFTER ? (
+          // Many filters: one tinted line saying what's on, opening to the chips.
+          <View className="mt-2.5 mb-1 rounded-control px-3 py-2.5" style={{ backgroundColor: theme.alpha("primary", 0.08), gap: 8 }}>
+            <View className="flex-row items-center" style={{ gap: 8 }}>
+              <Text className="flex-1 text-meta" numberOfLines={1}>
+                <Text className="text-meta font-semibold text-foreground">
+                  {filterChipCount} {filterChipCount === 1 ? "filter" : "filters"}
+                </Text>
+                {chips.length > 0 ? <Text className="text-meta text-muted-foreground"> · {chips.map((c) => c.label).join(", ")}</Text> : null}
+              </Text>
+              <Pressable
+                onPress={() => setShowAllChips((v) => !v)}
+                hitSlop={8}
+                style={{ minHeight: 32, justifyContent: "center" }}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showAllChips }}
+                accessibilityLabel={showAllChips ? "Hide the filters" : "Show all filters"}
+              >
+                <Text className="text-meta font-semibold" style={{ color: theme.primary }}>{showAllChips ? "Hide" : "Show all"}</Text>
+              </Pressable>
             </View>
-          ))}
-          {all.length > 0 && (
-            <Pressable onPress={clearAll} hitSlop={8} className="mr-3 mb-2 justify-center" style={{ minHeight: 36 }} accessibilityRole="button">
-              <Text className="text-meta font-semibold" style={{ color: theme.primary }}>Clear all</Text>
-            </Pressable>
-          )}
-          {action && (
-            <Pressable onPress={action.onPress} hitSlop={8} className="mb-2 justify-center" style={{ minHeight: 36 }} accessibilityRole="button">
-              <Text className="text-meta font-semibold" style={{ color: theme.primary }}>{action.label}</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
+            {showAllChips && (
+              <View className="flex-row flex-wrap">
+                {all.map((chip) => (
+                  <View key={chip.key} className="mr-2 mb-2">
+                    <Chip variant="removable" label={chip.label} onPress={chip.onRemove} />
+                  </View>
+                ))}
+              </View>
+            )}
+            <View className="flex-row items-center" style={{ gap: 16 }}>
+              <Pressable onPress={clearAll} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }} accessibilityRole="button">
+                <Text className="text-meta font-semibold" style={{ color: theme.primary }}>Clear all</Text>
+              </Pressable>
+              {action && (
+                <Pressable onPress={action.onPress} hitSlop={8} style={{ minHeight: 32, justifyContent: "center" }} accessibilityRole="button">
+                  <Text className="text-meta font-semibold" style={{ color: theme.primary }}>{action.label}</Text>
+                </Pressable>
+              )}
+              {!showAllChips && (sortOn || groupOn) ? (
+                <Text className="flex-1 text-meta text-muted-foreground text-right" numberOfLines={1}>
+                  {[sortOn ? `Sorted: ${nameOf(sort!)}` : null, groupOn ? `Grouped: ${nameOf(group!)}` : null].filter(Boolean).join(" · ")}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : (
+          <View className="flex-row flex-wrap items-center pt-2.5">
+            {all.map((chip) => (
+              <View key={chip.key} className="mr-2 mb-2">
+                <Chip variant="removable" label={chip.label} onPress={chip.onRemove} />
+              </View>
+            ))}
+            {all.length > 0 && (
+              <Pressable onPress={clearAll} hitSlop={8} className="mr-3 mb-2 justify-center" style={{ minHeight: 36 }} accessibilityRole="button">
+                <Text className="text-meta font-semibold" style={{ color: theme.primary }}>Clear all</Text>
+              </Pressable>
+            )}
+            {action && (
+              <Pressable onPress={action.onPress} hitSlop={8} className="mb-2 justify-center" style={{ minHeight: 36 }} accessibilityRole="button">
+                <Text className="text-meta font-semibold" style={{ color: theme.primary }}>{action.label}</Text>
+              </Pressable>
+            )}
+          </View>
+        ))}
 
       {sort && (
         <SelectSheet<S>
