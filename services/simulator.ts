@@ -1282,6 +1282,7 @@ export async function seedScenario(scenarioId: string, userId: string): Promise<
     due_date: string;
     amount: number;
     merchant: string | null;
+    label: string | null;
     account_id: string | null;
     category_id: string | null;
     frequency: RecurringFrequency;
@@ -1297,6 +1298,7 @@ export async function seedScenario(scenarioId: string, userId: string): Promise<
             COALESCE(r.amount, e.amount) as amount,
             e.nature as nature,
             e.merchant_name as merchant,
+            e.description as label,
             e.account_id as account_id,
             e.category_id as category_id,
             r.frequency as frequency,
@@ -1328,13 +1330,28 @@ export async function seedScenario(scenarioId: string, userId: string): Promise<
     );
     if (!date || date > scenario.horizon_date) continue;
     if (r.end_date && date > r.end_date) continue;
+    // Named as on the Reminders screen: what the reminder is for, then who is paid.
+    const name = r.label?.trim() || r.merchant?.trim() || "Reminder";
     const existing = await db.getFirstAsync<{ id: string }>(
       `SELECT id FROM simulation_entries
        WHERE scenario_id = ? AND seed_source_id = ? AND source = 'seeded_reminder';`,
       scenarioId,
       r.rule_id,
     );
-    if (existing) continue;
+    if (existing) {
+      // Rows planned before 5.6.1 read "<merchant> · planned from reminder". Rename those on
+      // Refresh; a name the owner typed in is left alone.
+      await db.runAsync(
+        `UPDATE simulation_entries SET description = ?
+         WHERE scenario_id = ? AND seed_source_id IN (?, ?) AND source = 'seeded_reminder'
+           AND description LIKE '%planned from reminder';`,
+        name,
+        scenarioId,
+        r.rule_id,
+        existing.id, // the later months are copies of the first row, pointing at its id
+      );
+      continue;
+    }
     // Carrying the rule's own frequency onto the seeded entry (rather than
     // seeding just this one due date) means expandRecurringEntries below
     // fills in every remaining cycle up to the scenario horizon, not only
@@ -1347,7 +1364,7 @@ export async function seedScenario(scenarioId: string, userId: string): Promise<
       account_id: r.account_id ?? (await fallbackAccount()),
       category_id: r.category_id,
       merchant_name: r.merchant,
-      description: r.merchant ? `${r.merchant} · planned from reminder` : "Planned from reminder",
+      description: name,
       source: "seeded_reminder",
       seed_source_id: r.rule_id,
       frequency: r.frequency,
