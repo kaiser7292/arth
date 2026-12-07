@@ -57,6 +57,23 @@ type ViewMode = "list" | "add_entry" | "settle";
 type EntryType = "debit" | "credit";
 
 
+/** Day, month or year for how far the entries reach: up to 31 days, up to 12 months, longer. */
+function ledgerAutoGroup(entries: readonly HisaabEntry[]): "date" | "month" | "year" {
+  if (entries.length === 0) return "date";
+  let lo = entries[0].date.slice(0, 10);
+  let hi = lo;
+  for (const e of entries) {
+    const d = e.date.slice(0, 10);
+    if (d < lo) lo = d;
+    if (d > hi) hi = d;
+  }
+  const [ly, lm, ld] = lo.split("-").map(Number);
+  const [hy, hm, hd] = hi.split("-").map(Number);
+  const days = Math.round((Date.UTC(hy, hm - 1, hd) - Date.UTC(ly, lm - 1, ld)) / 864e5) + 1;
+  if (days <= 31) return "date";
+  return (hy - ly) * 12 + (hm - lm) + 1 > 12 ? "year" : "month";
+}
+
 const HISAAB_TYPE_LABELS: Record<string, string> = { debit: "You paid", credit: "They paid", settlement: "Settlements" };
 const newestFirst = (a: HisaabEntry, b: HisaabEntry) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at);
 const HISAAB_SORTS: ListSort<HisaabEntry>[] = [
@@ -356,6 +373,7 @@ export default function LedgerScreen() {
     () => [
       { id: "date", label: "Date", keyOf: (e) => e.date.slice(0, 10), labelOf: transactionDayLabel, group: true, groupOrder: "first" },
       { id: "month", label: "Month", keyOf: (e) => e.date.slice(0, 7), labelOf: (k) => formatMonthLabel(k, "long"), group: true, groupOrder: "first" },
+      { id: "year", label: "Year", keyOf: (e) => e.date.slice(0, 4), labelOf: (k) => k, group: true, groupOrder: "first" },
       { id: "type", label: "Transaction type", keyOf: (e) => e.type, labelOf: (k) => HISAAB_TYPE_LABELS[k] ?? k, group: true, filter: true },
       {
         id: "category",
@@ -384,8 +402,10 @@ export default function LedgerScreen() {
     searchPlaceholder: "Search name or >5000",
     sorts: HISAAB_SORTS,
     amountOf: hisaabAmount,
-    // Grouped by day unless you pick another grouping (owner, Nov 2026).
+    // As on Transactions (owner, Dec 2026): by day, month or year for how far the entries reach,
+    // until you pick a grouping, which lasts while the ledger is open.
     defaultGroup: "date",
+    autoGroup: ledgerAutoGroup(entries),
     // Dates decide what gets loaded and the opening and closing balance, so they stay this screen's.
     extraFilter: {
       sections: [{ key: "dates", label: "Dates", type: "dates", options: [], selectedIds: filterActive ? [appliedFrom, appliedTo] : [] }],

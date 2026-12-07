@@ -41,6 +41,7 @@ export function useListTools<T>({
   defaultSort,
   sort: outsideSort,
   defaultGroup = NONE,
+  autoGroup,
   noGrouping = true,
   startOpen = false,
   allClosed = false,
@@ -58,6 +59,11 @@ export function useListTools<T>({
   /** For rows that come sorted from the database: the screen keeps the choice. */
   sort?: ToolbarChoice<string>;
   defaultGroup?: string;
+  /**
+   * The grouping the list takes until the owner picks one, as on the Transactions tab: a pick lasts
+   * while the screen is open and isn't remembered. Leave out to remember the pick (defaultGroup).
+   */
+  autoGroup?: string;
   /** Offer "None" as a way to group. */
   noGrouping?: boolean;
   /** Every group starts open, for short lists you look things up in. Otherwise only the first does. */
@@ -79,7 +85,17 @@ export function useListTools<T>({
   const sortIds = useMemo(() => (sorts ?? []).map((s) => s.id), [sorts]);
   const firstSort = defaultSort ?? sortIds[0] ?? "";
 
-  const [groupBy, setGroupBy] = useGroupBy<string>(screen, groupIds, defaultGroup);
+  const [storedGroup, setStoredGroup] = useGroupBy<string>(screen, groupIds, defaultGroup);
+  const [pickedGroup, setPickedGroup] = useState<string | null>(null);
+  const groupBy = autoGroup
+    ? pickedGroup && groupIds.includes(pickedGroup)
+      ? pickedGroup
+      : groupIds.includes(autoGroup)
+        ? autoGroup
+        : defaultGroup
+    : storedGroup;
+  // Picking the automatic grouping (Apply and Reset do) is no pick: it keeps following the rows.
+  const setGroupBy = autoGroup ? (v: string) => setPickedGroup(v === autoGroup ? null : v) : setStoredGroup;
   const [sortBy, setSortBy] = useGroupBy<string>(`sort_${screen}`, sortIds, firstSort);
 
   const shown = useMemo(() => {
@@ -143,7 +159,7 @@ export function useListTools<T>({
     groupIds.length > 1
       ? {
           value: groupBy,
-          defaultValue: defaultGroup,
+          defaultValue: autoGroup && groupIds.includes(autoGroup) ? autoGroup : defaultGroup,
           options: groupIds.map((id) => ({ value: id, label: id === NONE ? "None" : (groupFields.find((f) => f.id === id)?.label ?? id) })),
           onChange: setGroupBy,
         }
