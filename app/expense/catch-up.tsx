@@ -884,7 +884,9 @@ export default function CatchUpScreen() {
         <CatchUpDone
           stats={stats}
           onViewSpending={() => leaveAfterCommit(() => router.replace("/(tabs)/budget"))}
-          onClose={() => leaveAfterCommit(() => router.back())}
+          // Opened from the widget or a notification there is no screen behind Catch Up, and
+          // router.back() did nothing: Done looked dead. Go Home instead.
+          onClose={() => leaveAfterCommit(() => (router.canGoBack() ? router.back() : router.replace("/(tabs)")))}
         />
       </ScreenContainer>
     );

@@ -207,6 +207,9 @@ export function SwipePager({ pages, activeIndex, onIndexChange, children, traili
             ref={contentRef}
             horizontal
             pagingEnabled
+            // Each outer ScrollView needs it too, or a tap with the keyboard open (a page's search
+            // box) only closes the keyboard.
+            keyboardShouldPersistTaps="handled"
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={16}
             decelerationRate="fast"
