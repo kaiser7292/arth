@@ -905,7 +905,10 @@ export default function ExpenseDetailScreen() {
         } else {
           // One person is stored on the expense; clear a split among several first.
           if (multiSplitSummary) await removeMultiSplit(id);
-          await splitExistingExpense(id, save.config);
+          const result = await splitExistingExpense(id, save.config);
+          if (result.householdBill) {
+            toast(`${result.householdBill.from} already recorded this. Linked to their entry: they owe you ${formatAmount(result.householdBill.owed)}`);
+          }
         }
         await reloadSplit();
       } catch (e) {
@@ -913,7 +916,7 @@ export default function ExpenseDetailScreen() {
         alert("Error", formatError("Apply split", e));
       }
     },
-    [id, expense, multiSplitSummary, reloadSplit],
+    [id, expense, multiSplitSummary, reloadSplit, toast],
   );
 
   // Forecast lifecycle actions

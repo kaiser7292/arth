@@ -39,6 +39,8 @@ interface CatchUpCardViewProps {
   categoryByAi?: boolean;
   /** On-device AI's idea of what the payment was, with the action it opens. */
   aiHint?: { label: string; onPress: () => void; onDismiss: () => void } | null;
+  /** Someone in the household already recorded this as paid by you; approving links it. */
+  householdNote?: string | null;
   onPickCategory: () => void;
   /** Edit the merchant right on the card; open the payment mode picker (pending / uncategorized only). */
   onPickMerchant: () => void;
@@ -100,6 +102,7 @@ export function CatchUpCardView({
   categoryId,
   categoryByAi,
   aiHint,
+  householdNote,
   onPickCategory,
   onPickMerchant,
   editingMerchant,
@@ -144,6 +147,15 @@ export function CatchUpCardView({
       </View>
 
       {(card.kind === "pending" || card.kind === "uncategorized") && isReadByAi(card.expense) && <ReadByAiChip />}
+
+      {householdNote && card.kind === "pending" && (
+        <View className="flex-row items-center rounded-control px-3 py-2 mb-3" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>
+          <Ionicons name="people-outline" size={14} color={theme.primary} />
+          <Text className="text-label font-semibold flex-1 ml-2" style={{ color: theme.primary }}>
+            {householdNote}
+          </Text>
+        </View>
+      )}
 
       {aiHint && (card.kind === "pending" || card.kind === "uncategorized") && (
         <View className="flex-row items-center rounded-control px-3 py-2 mb-3" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>

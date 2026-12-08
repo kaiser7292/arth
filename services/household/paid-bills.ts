@@ -4,7 +4,7 @@ import { bumpDataVersion } from "@/services/settings";
 import { settingsStorage } from "@/services/storage";
 import { generateUUID } from "@/utils/uuid";
 import { getMemberLinks } from "./shares";
-import { bestCategoryMatch, getItems, getMembers } from "./store";
+import { bestCategoryMatch, getActiveHousehold, getItems, getMembers } from "./store";
 import type { Household, HouseholdItem } from "./types";
 
 /**
@@ -346,4 +346,287 @@ export async function autoFilePaidBills(
     n++;
   }
   return n;
+}
+
+// ─── The same bill, met from my side ─────────────────────────────────────────────────────────
+// Without these, a bill Aastha recorded as paid by me could be counted twice on my phone: once
+// from her (the Hisaab entry mirror.ts writes) and once from me, when I split my own bank
+// transaction with her in Catch Up, or add the bill to an account and then approve the bank SMS.
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysApart = (a: string, b: string) =>
+  Math.abs(
+    Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10)) -
+      Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)),
+  ) / DAY_MS;
+
+function forget(ref: string): void {
+  const s = skipped();
+  if (!s.delete(ref)) return;
+  settingsStorage.set(SKIPPED_KEY, JSON.stringify([...s]));
+}
+
+/** Leave this bill as a Hisaab entry only: syncing won't file it against a transaction again. */
+export function skipBillRef(ref: string): void {
+  const s = skipped();
+  if (s.has(ref)) return;
+  s.add(ref);
+  settingsStorage.set(SKIPPED_KEY, JSON.stringify([...s]));
+}
+
+interface ExpenseSide {
+  id: string;
+  whole: number;
+  date: string;
+  merchant: string | null;
+  description: string | null;
+  account: string | null;
+  nature: string;
+  household_ref: string | null;
+  split_person_id: string | null;
+  split_hisaab_entry_id: string | null;
+  multi: number;
+}
+
+async function expenseSide(expenseId: string): Promise<ExpenseSide | null> {
+  return getDatabase().getFirstAsync<ExpenseSide>(
+    `SELECT e.id, COALESCE(e.split_original_amount, e.amount) AS whole, e.date, e.merchant_name AS merchant, e.description,
+            COALESCE(a.account_label, a.bank_name || ' ' || a.account_identifier) AS account,
+            e.nature, e.household_ref, e.split_person_id, e.split_hisaab_entry_id,
+            EXISTS (SELECT 1 FROM expense_splits s WHERE s.expense_id = e.id) AS multi
+     FROM expenses e
+     LEFT JOIN financial_accounts a ON a.id = e.account_id
+     WHERE e.id = ? AND e.deleted_at IS NULL;`,
+    expenseId,
+  );
+}
+
+/** The household entry this transaction is already filed against, if any. */
+async function householdEntryOf(
+  e: Pick<ExpenseSide, "split_hisaab_entry_id">,
+): Promise<{ id: string; ref: string; personId: string } | null> {
+  if (!e.split_hisaab_entry_id) return null;
+  const row = await getDatabase().getFirstAsync<{ id: string; household_ref: string | null; hisaab_person_id: string }>(
+    "SELECT id, household_ref, hisaab_person_id FROM hisaab_entries WHERE id = ?;",
+    e.split_hisaab_entry_id,
+  );
+  return row?.household_ref ? { id: row.id, ref: row.household_ref, personId: row.hisaab_person_id } : null;
+}
+
+/**
+ * The one bill another member says I paid that this transaction must be, or null when it isn't
+ * clear. The same rule syncing files by (clearMatch): same amount, within a few days, and no other
+ * transaction of mine that could be it just as well. Works for a pending transaction too.
+ */
+export async function billForExpense(
+  expenseId: string,
+  opts: { personId?: string } = {},
+): Promise<PaidBill | null> {
+  const h = await getActiveHousehold();
+  if (!h) return null;
+  const e = await expenseSide(expenseId);
+  if (!e || e.nature !== "realized" || e.household_ref || e.multi) return null;
+  if (await householdEntryOf(e)) return null;
+  const person = opts.personId ?? e.split_person_id;
+  const bills = (await getUnfiledPaidBills(h)).filter(
+    (b) =>
+      Math.abs(b.bill - e.whole) < 0.5 &&
+      daysApart(b.date, e.date.slice(0, 10)) <= AUTO_DAYS &&
+      (!person || b.personId === person),
+  );
+  let bill: PaidBill | null = bills.length === 1 ? bills[0] : null;
+  if (!bill && bills.length > 1 && e.merchant) {
+    const want = words(e.merchant);
+    const named = bills.filter((b) => [...words(b.merchant)].some((w) => want.has(w)));
+    bill = named.length === 1 ? named[0] : null;
+  }
+  if (!bill) return null;
+  const me: PaidBillCandidate = {
+    id: e.id,
+    amount: e.whole,
+    date: e.date,
+    merchant: e.merchant,
+    description: e.description,
+    account: e.account,
+  };
+  const others = (await candidatesFor(bill, AUTO_DAYS)).filter((c) => c.id !== e.id);
+  return clearMatch(bill, [me, ...others])?.id === e.id ? bill : null;
+}
+
+/**
+ * File the bill against this transaction. A split I made myself with the same person goes first,
+ * with its Hisaab entry: her entry takes its place. Returns false when the transaction is split
+ * with someone else, or several people, and is left as it is.
+ */
+export async function linkExpenseToBill(bill: PaidBill, expenseId: string): Promise<boolean> {
+  const e = await expenseSide(expenseId);
+  if (!e || e.multi) return false;
+  const filed = await householdEntryOf(e);
+  if (filed) return filed.id === bill.entryId;
+  if (e.split_hisaab_entry_id) {
+    if (e.split_person_id !== bill.personId) return false;
+    const db = getDatabase();
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `UPDATE expenses SET amount = split_original_amount, split_original_amount = NULL, split_person_id = NULL, split_pct = NULL,
+           split_hisaab_entry_id = NULL, split_mode = NULL, split_exact_amount = NULL, updated_at = datetime('now')
+         WHERE id = ? AND split_original_amount IS NOT NULL;`,
+        expenseId,
+      );
+      await db.runAsync("DELETE FROM hisaab_entries WHERE id = ? AND household_ref IS NULL;", e.split_hisaab_entry_id);
+    });
+  }
+  await linkExpense(bill, expenseId);
+  forget(bill.ref);
+  bumpDataVersion();
+  return true;
+}
+
+/**
+ * Splitting a transaction with someone in the household. When they already recorded it as paid by
+ * me, their entry is the split: it's filed here instead of a second entry being made. Their amount
+ * stands, because it's already on both phones. Returns what was filed, or null to split as usual.
+ * A transaction already filed against their entry stays filed when the split is with them again;
+ * split with someone else, it's let go and the bill stays in Hisaab only.
+ */
+export async function splitWithHouseholdBill(
+  expenseId: string,
+  split: { personId: string; paidBy: string },
+): Promise<{ from: string; owed: number } | null> {
+  const e = await expenseSide(expenseId);
+  if (!e) return null;
+  const filed = await householdEntryOf(e);
+  if (filed) {
+    if (split.paidBy === "me" && filed.personId === split.personId) {
+      const bill = await getDatabase().getFirstAsync<{ amount: number }>(
+        "SELECT amount FROM hisaab_entries WHERE id = ?;",
+        filed.id,
+      );
+      const name = await getDatabase().getFirstAsync<{ name: string }>(
+        "SELECT name FROM hisaab_persons WHERE id = ?;",
+        filed.personId,
+      );
+      return { from: name?.name ?? "They", owed: round2(bill?.amount ?? 0) };
+    }
+    await releaseEntry(filed.id);
+    return null;
+  }
+  if (split.paidBy !== "me") return null;
+  const bill = await billForExpense(expenseId, { personId: split.personId });
+  if (!bill || !(await linkExpenseToBill(bill, expenseId))) return null;
+  return { from: bill.from, owed: bill.owed };
+}
+
+/**
+ * My transaction is no longer filed against this household entry (split taken off, rejected or
+ * deleted): it's mine in full again, the entry stays (it's theirs), and syncing leaves it alone.
+ */
+export async function releaseEntry(entryId: string): Promise<void> {
+  const entry = await getDatabase().getFirstAsync<{ household_ref: string | null }>(
+    "SELECT household_ref FROM hisaab_entries WHERE id = ?;",
+    entryId,
+  );
+  if (!entry?.household_ref) return;
+  await unlinkEntry(entryId);
+  skipBillRef(entry.household_ref);
+  bumpDataVersion();
+}
+
+/**
+ * Just approved: file each unsplit transaction that can only be one bill, without waiting for the
+ * next sync. One I split myself is left for "Use their entry", so a split I chose isn't swapped
+ * behind my back. Returns how many it filed.
+ */
+export async function fileApprovedToBills(expenseIds: string[]): Promise<number> {
+  if (expenseIds.length === 0 || !(await getActiveHousehold())) return 0;
+  let n = 0;
+  for (const id of expenseIds) {
+    const e = await expenseSide(id);
+    if (!e || e.split_hisaab_entry_id) continue;
+    const bill = await billForExpense(id);
+    if (bill && (await linkExpenseToBill(bill, id))) n++;
+  }
+  return n;
+}
+
+/**
+ * My transactions this bill could be that I already split with the same person myself. Each counts
+ * the bill twice in my Hisaab; "Use their entry" puts it right.
+ */
+export async function splitCandidatesFor(
+  bill: PaidBill,
+  days: number = PICK_DAYS,
+  userId: string = DEFAULT_USER_ID,
+): Promise<PaidBillCandidate[]> {
+  return getDatabase().getAllAsync<PaidBillCandidate>(
+    `SELECT e.id, COALESCE(e.split_original_amount, e.amount) AS amount, e.date, e.merchant_name AS merchant, e.description,
+            COALESCE(a.account_label, a.bank_name || ' ' || a.account_identifier) AS account
+     FROM expenses e
+     JOIN hisaab_entries he ON he.id = e.split_hisaab_entry_id AND he.household_ref IS NULL
+     LEFT JOIN financial_accounts a ON a.id = e.account_id
+     WHERE e.user_id = ? AND e.status = 'approved' AND e.nature = 'realized' AND e.deleted_at IS NULL
+       AND e.household_ref IS NULL AND e.split_person_id = ?
+       AND NOT EXISTS (SELECT 1 FROM expense_splits s WHERE s.expense_id = e.id)
+       AND ABS(COALESCE(e.split_original_amount, e.amount) - ?) < 0.5
+       AND date(e.date) BETWEEN date(?, ?) AND date(?, ?)
+     ORDER BY ABS(julianday(date(e.date)) - julianday(?)), e.date DESC
+     LIMIT 20;`,
+    userId,
+    bill.personId,
+    bill.bill,
+    bill.date,
+    `-${days} days`,
+    bill.date,
+    `+${days} days`,
+    bill.date,
+  );
+}
+
+/**
+ * The bank's message about a bill I added to an account from "Paid for them": it fills that
+ * transaction in instead of arriving as a second one. Same amount, within a few days, the same
+ * account (or none set), and no message on it yet. Only when exactly one fits.
+ */
+export async function claimSmsForPaidBill(sms: {
+  userId: string;
+  type: string;
+  amount: number;
+  accountId: string | null;
+  date: string;
+  rawBody: string;
+  rawMerchant: string | null;
+  transactionTime: string;
+}): Promise<{ expenseId: string; hasAccount: boolean } | null> {
+  if (sms.type !== "upi_debit" && sms.type !== "debit") return null;
+  const db = getDatabase();
+  const rows = await db.getAllAsync<{ id: string; account_id: string | null }>(
+    `SELECT e.id, e.account_id FROM expenses e
+     WHERE e.user_id = ? AND e.deleted_at IS NULL AND e.nature = 'realized' AND e.source = 'manual'
+       AND e.raw_source_text IS NULL AND e.household_ref IS NULL
+       AND EXISTS (SELECT 1 FROM hisaab_entries he WHERE he.linked_expense_id = e.id AND he.household_ref IS NOT NULL)
+       AND ABS(COALESCE(e.split_original_amount, e.amount) - ?) < 0.5
+       AND date(e.date) BETWEEN date(?, ?) AND date(?, ?)
+       AND (e.account_id IS NULL OR ? IS NULL OR e.account_id = ?)
+     LIMIT 2;`,
+    sms.userId,
+    sms.amount,
+    sms.date,
+    `-${AUTO_DAYS} days`,
+    sms.date,
+    `+${AUTO_DAYS} days`,
+    sms.accountId,
+    sms.accountId,
+  );
+  if (rows.length !== 1) return null;
+  const row = rows[0];
+  await db.runAsync(
+    `UPDATE expenses SET account_id = COALESCE(account_id, ?), raw_source_text = ?, raw_merchant_name = COALESCE(raw_merchant_name, ?),
+       transaction_time = COALESCE(NULLIF(?, '00:00:00'), transaction_time), updated_at = datetime('now') WHERE id = ?;`,
+    sms.accountId,
+    sms.rawBody,
+    sms.rawMerchant,
+    sms.transactionTime,
+    row.id,
+  );
+  return { expenseId: row.id, hasAccount: !!(row.account_id ?? sms.accountId) };
 }

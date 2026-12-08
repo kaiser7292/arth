@@ -17,6 +17,13 @@ export async function removeSplit(expenseId: string): Promise<void> {
   const expense = await getExpenseById(expenseId);
   if (!expense || !expense.split_original_amount || !expense.split_hisaab_entry_id) return;
 
+  // Filed against a bill someone in the household recorded: the entry is theirs and stays.
+  if (await isHouseholdEntry(expense.split_hisaab_entry_id)) {
+    const { releaseEntry } = await import("@/services/household/paid-bills");
+    await releaseEntry(expense.split_hisaab_entry_id);
+    return;
+  }
+
   await db.withTransactionAsync(async () => {
     // Restore expense to original amount and clear split fields
     await db.runAsync(
@@ -52,8 +59,13 @@ export async function deleteSplitExpense(expenseId: string): Promise<void> {
         `UPDATE expenses SET split_hisaab_entry_id = NULL WHERE id = ?;`,
         expenseId,
       );
+      // An entry from someone in the household is theirs: it stays, just no longer filed here.
       await db.runAsync(
-        `DELETE FROM hisaab_entries WHERE id = ?;`,
+        `UPDATE hisaab_entries SET linked_expense_id = NULL WHERE id = ? AND household_ref IS NOT NULL;`,
+        expense.split_hisaab_entry_id,
+      );
+      await db.runAsync(
+        `DELETE FROM hisaab_entries WHERE id = ? AND household_ref IS NULL;`,
         expense.split_hisaab_entry_id,
       );
     }
@@ -182,17 +194,28 @@ export async function splitExistingExpense(
   expenseId: string,
   config: SplitConfig,
   options?: { skipAutoApprove?: boolean },
-): Promise<void> {
+): Promise<SplitResult> {
   const db = getDatabase();
   const expense = await getExpenseById(expenseId);
-  if (!expense) return;
+  if (!expense) return {};
+
+  // Someone in the household already recorded this as paid by me: their entry is the split, so
+  // Hisaab doesn't count the bill twice (services/household/paid-bills.ts).
+  const { splitWithHouseholdBill } = await import("@/services/household/paid-bills");
+  const householdBill = await splitWithHouseholdBill(expenseId, config);
+  if (householdBill) {
+    await approveUnlessSkipped(expenseId, options);
+    return { householdBill };
+  }
+  // Let go of a household entry just now (split with someone else): read the row again.
+  Object.assign(expense, (await getExpenseById(expenseId)) ?? {});
 
   // If already split, remove old split first
   if (expense.split_hisaab_entry_id) {
     await removeSplit(expenseId);
     // Re-fetch after removal to get original amount
     const refreshed = await getExpenseById(expenseId);
-    if (!refreshed) return;
+    if (!refreshed) return {};
     Object.assign(expense, refreshed);
   }
 
@@ -200,7 +223,7 @@ export async function splitExistingExpense(
   const { myBudgetAmount, hisaabAmount, hisaabType, splitPct } =
     computeSplitAmounts(totalAmount, config);
 
-  if (hisaabAmount === 0) return;
+  if (hisaabAmount === 0) return {};
 
   const hisaabEntryId = generateUUID();
 
@@ -247,15 +270,32 @@ export async function splitExistingExpense(
   });
   bumpDataVersion();
 
-  if (!options?.skipAutoApprove) {
-    const statusRow = await db.getFirstAsync<{ status: string }>(
-      `SELECT status FROM expenses WHERE id = ?;`, expenseId,
-    );
-    if (statusRow?.status === "pending_review") {
-      const { approveExpense } = await import("@/services/expense-crud");
-      await approveExpense(expenseId);
-    }
+  await approveUnlessSkipped(expenseId, options);
+  return {};
+}
+
+/** What a split did. `householdBill`: filed against an entry someone in the household made. */
+export interface SplitResult {
+  householdBill?: { from: string; owed: number };
+}
+
+async function approveUnlessSkipped(expenseId: string, options?: { skipAutoApprove?: boolean }): Promise<void> {
+  if (options?.skipAutoApprove) return;
+  const statusRow = await getDatabase().getFirstAsync<{ status: string }>(
+    `SELECT status FROM expenses WHERE id = ?;`, expenseId,
+  );
+  if (statusRow?.status === "pending_review") {
+    const { approveExpense } = await import("@/services/expense-crud");
+    await approveExpense(expenseId);
   }
+}
+
+async function isHouseholdEntry(entryId: string): Promise<boolean> {
+  const row = await getDatabase().getFirstAsync<{ household_ref: string | null }>(
+    "SELECT household_ref FROM hisaab_entries WHERE id = ?;",
+    entryId,
+  );
+  return !!row?.household_ref;
 }
 
 // ═══════════════════════════════════════════════

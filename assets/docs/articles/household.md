@@ -68,6 +68,8 @@ Separately, **Shared with Home** on a Catch Up card or a transaction's screen sa
 
 If you split a bill as **paid by** another member (you used their card, or they paid at the counter), it goes to the household as their bill, and you owe them your share. On their phone, Arth looks for the matching transaction (the same amount within a few days, usually from their card's SMS) and splits it: the card keeps the whole bill, their budget only their share. If it can't tell which transaction it was, **Together** asks them: pick the transaction, pick the account it was paid from, or keep it in Hisaab only.
 
+It's counted once, however their own copy arrives. A Catch Up card for that payment says who recorded it, and approving it splits it there and then. Splitting it with you by hand uses your entry instead of adding a second one, and a bank SMS for a bill they already added to an account fills that transaction in rather than arriving as a new one. If they had split it themselves before you recorded it, **Together** offers **Use your entry**, so it isn't counted twice.
+
 ## Together
 
 Home shows your household's month: spent together, each person's part, who owes whom and the latest shared spends. Tap it for **Together**: every shared transaction from everyone, newest first, with what it means between you ("you owe ₹1,150"). Personal spending only shows if its owner shares every transaction. **All transactions** looks like your Transactions list: each day with its total, a summary you can break down by category, person or merchant, search by name or amount, and a **Filter** where you can pick several people, categories or merchants at once. Tap your own transaction to open it, or anyone else's to see what was shared: who paid, the split and who owes what.

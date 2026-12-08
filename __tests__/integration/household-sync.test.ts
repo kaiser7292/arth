@@ -495,6 +495,138 @@ test("a bill put on Sourav's card is filed against his card transaction, and bot
   expect((await getBalances(sh))[0].amount).toBe(0);
 });
 
+test("a bill Aastha recorded as Sourav's is counted once, however his own copy arrives", async () => {
+  const { getMemberLinks } = require("../../services/household/shares");
+  const { splitExistingExpense, removeSplit } = require("../../services/expense-splits");
+  const { approveExpense } = require("../../services/expense-crud");
+  const { getBalances } = require("../../services/household/settle");
+  const pb = require("../../services/household/paid-bills");
+
+  // Aastha records four bills Sourav paid, each split equally: she owes him half.
+  on(aastha);
+  const ah = (await getActiveHousehold())!;
+  const souravId = (await getMembers(ah.id)).find((m) => m.name === "Sourav")!.id;
+  const souravPerson = (await getMemberLinks(ah.id)).get(souravId);
+  const shopping = "cat-shoppinggifts";
+  const theirs = async (amount: number, merchant: string) => {
+    on(aastha);
+    const id = addSpend(aastha, shopping, amount, merchant);
+    await splitExistingExpense(id, { paidBy: souravPerson, splitMode: "equal", personId: souravPerson }, { skipAutoApprove: true });
+    return id;
+  };
+  const both = async () => {
+    for (let i = 0; i < 2; i++) {
+      await sync(aastha);
+      await sync(sourav);
+    }
+  };
+  const mine: string[] = [];
+  const card = (sourav.db.prepare("SELECT id FROM categories WHERE name = 'Shopping'").get() as { id: string }).id;
+  const bankSms = (amount: number, merchant: string) => {
+    const id = `exp-${++n}`;
+    sourav.db
+      .prepare(
+        `INSERT INTO expenses (id, user_id, amount, date, category_id, status, nature, source, merchant_name, raw_source_text, created_at, updated_at)
+         VALUES (?, 'default-user', ?, ?, ?, 'pending_review', 'realized', 'sms_auto', ?, 'Rs spent on card XX1234', datetime('now'), datetime('now'))`,
+      )
+      .run(id, amount, today(), card, merchant);
+    mine.push(id);
+    return id;
+  };
+  const row = (id: string) =>
+    sourav.db.prepare("SELECT amount, split_original_amount FROM expenses WHERE id = ?").get(id) as { amount: number; split_original_amount: number | null };
+  const entriesFor = (id: string) =>
+    sourav.db.prepare("SELECT household_ref IS NOT NULL AS theirs FROM hisaab_entries WHERE linked_expense_id = ?").all(id) as { theirs: number }[];
+  const sentBack = async (merchant: string) => (await othersItems(aastha)).filter((i) => i.merchant === merchant);
+
+  const ours = [await theirs(1000, "ZARA"), await theirs(800, "SWIGGY")];
+  on(sourav);
+  const sh = (await getActiveHousehold())!;
+  const aasthaPerson = (await getMemberLinks(sh.id)).get(ah.my_member_id);
+  const zara = bankSms(1000, "ZARA RETAIL");
+  const swiggy = bankSms(800, "SWIGGY");
+  await both();
+
+  // 1. Split in Catch Up with Aastha: her entry becomes the split, not a second one.
+  on(sourav);
+  expect((await pb.billForExpense(zara))?.merchant).toBe("ZARA");
+  const out = await splitExistingExpense(zara, { paidBy: "me", splitMode: "equal", personId: aasthaPerson }, { skipAutoApprove: true });
+  expect(out.householdBill).toEqual({ from: "Aastha", owed: 500 });
+  expect(row(zara)).toEqual({ amount: 500, split_original_amount: 1000 });
+  expect(entriesFor(zara)).toEqual([{ theirs: 1 }]);
+  await approveExpense(zara);
+  expect(entriesFor(zara)).toEqual([{ theirs: 1 }]);
+
+  // 2. Approved without a split: filed at once, before any sync.
+  await approveExpense(swiggy);
+  expect(row(swiggy)).toEqual({ amount: 400, split_original_amount: 800 });
+  expect(entriesFor(swiggy)).toEqual([{ theirs: 1 }]);
+
+  // Neither goes back to Aastha as a second copy of her bill.
+  await both();
+  expect(await sentBack("ZARA RETAIL")).toEqual([]);
+  expect(await sentBack("SWIGGY")).toEqual([]);
+
+  // 3. Added to the card from "Paid for them" first: the bank SMS fills that one in.
+  ours.push(await theirs(640, "UBER"));
+  await both();
+  on(sourav);
+  const uber = (await pb.getUnfiledPaidBills(sh)).find((b: { merchant: string }) => b.merchant === "UBER");
+  const added = await pb.fileToAccount(uber, "acc-hdfc");
+  mine.push(added);
+  const sms = { userId: "default-user", type: "debit", amount: 640, date: today(), rawBody: "Rs 640 spent on card XX1234 at UBER", rawMerchant: "UBER", transactionTime: "10:15:00" };
+  expect(await pb.claimSmsForPaidBill({ ...sms, accountId: "acc-other" })).toBeNull();
+  expect(await pb.claimSmsForPaidBill({ ...sms, accountId: "acc-hdfc" })).toEqual({ expenseId: added, hasAccount: true });
+  expect(sourav.db.prepare("SELECT raw_source_text, transaction_time FROM expenses WHERE id = ?").get(added)).toEqual({
+    raw_source_text: sms.rawBody,
+    transaction_time: "10:15:00",
+  });
+  expect(await pb.claimSmsForPaidBill({ ...sms, accountId: "acc-hdfc" })).toBeNull();
+
+  // 4. Split by Sourav before Aastha recorded it (the old way): "Use Aastha's entry" puts it right.
+  on(sourav);
+  const croma = addSpend(sourav, card, 1200, "CROMA");
+  mine.push(croma);
+  await splitExistingExpense(croma, { paidBy: "me", splitMode: "equal", personId: aasthaPerson }, { skipAutoApprove: true });
+  expect(entriesFor(croma)).toEqual([{ theirs: 0 }]);
+  ours.push(await theirs(1200, "CROMA"));
+  await both();
+  on(sourav);
+  const cromaBill = (await pb.getUnfiledPaidBills(sh)).find((b: { merchant: string }) => b.merchant === "CROMA");
+  expect((await pb.splitCandidatesFor(cromaBill)).map((c: { id: string }) => c.id)).toEqual([croma]);
+  expect(await pb.linkExpenseToBill(cromaBill, croma)).toBe(true);
+  expect(entriesFor(croma)).toEqual([{ theirs: 1 }]);
+  await both();
+  expect(await sentBack("CROMA")).toEqual([]);
+
+  // Each bill counted once: 500 + 400 + 320 + 600, the same on both phones.
+  on(sourav);
+  expect((await getBalances(sh))[0].amount).toBe(1820);
+  on(aastha);
+  expect((await getBalances(ah))[0].amount).toBe(-1820);
+
+  // 5. Taking the split off his copy: her entry stays, his transaction is his in full, and syncing
+  // doesn't file it again.
+  on(sourav);
+  await removeSplit(zara);
+  expect(row(zara)).toEqual({ amount: 1000, split_original_amount: null });
+  expect(sourav.db.prepare("SELECT COUNT(*) AS n FROM hisaab_entries WHERE household_ref IS NOT NULL AND merchant_name = 'ZARA'").get()).toEqual({ n: 1 });
+  await both();
+  expect(row(zara)).toEqual({ amount: 1000, split_original_amount: null });
+  on(sourav);
+  expect(await pb.billForExpense(zara)).toBeNull();
+
+  // Back to square for the next steps.
+  on(aastha);
+  for (const id of ours) await removeSplit(id);
+  aastha.db.prepare(`DELETE FROM expenses WHERE id IN (${ours.map(() => "?").join(",")})`).run(...ours);
+  await both();
+  sourav.db.prepare(`DELETE FROM expenses WHERE id IN (${mine.map(() => "?").join(",")})`).run(...mine);
+  await both();
+  on(sourav);
+  expect((await getBalances(sh))[0].amount).toBe(0);
+});
+
 test("a budget starts once the other accepts it; goals add up each person's part", async () => {
   const plans = require("../../services/household/plans");
   const month = today().slice(0, 7);
