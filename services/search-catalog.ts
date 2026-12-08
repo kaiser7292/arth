@@ -23,7 +23,7 @@ export interface CatalogEntry {
   target?: SearchTarget;
   /** Not a screen: the search screen carries this out itself. */
   action?: "toggleAmounts";
-  only?: "household" | "ios" | "android" | "on-device-ai";
+  only?: "household" | "ios" | "android" | "on-device-ai" | "email-reading";
 }
 
 const add = (id: string, title: string, icon: string, pathname: string, words?: string, params?: Record<string, string>, only?: CatalogEntry["only"]): CatalogEntry => ({
@@ -290,6 +290,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("cards-setting", "Customise Arth", "options-outline", "/settings/customise", "home cards tabs features"),
   go("region-go", "Region", "globe-outline", "/settings/region"),
   go("speed", "Speed diagnostics", "speedometer-outline", "/settings/speed", "slow loading performance diagnostics"),
+  go("email-spike", "Email connection test", "mail-outline", "/settings/email-spike", "imap gmail spike bank emails", undefined, "email-reading"),
   go("start-date", "Start date", "calendar-clear-outline", "/settings/start-date", "ignore before counting from"),
   go("notif-go", "Notifications", "notifications-outline", "/settings/notifications"),
   go("calendar-go", "Calendar sync", "calendar-outline", "/settings/calendar-sync"),
@@ -322,6 +323,7 @@ export function availableCatalog(): CatalogEntry[] {
     if (e.only === "ios") return Platform.OS === "ios";
     if (e.only === "android") return Platform.OS === "android";
     if (e.only === "on-device-ai") return aiReadingBuilt();
+    if (e.only === "email-reading") return getFlag("email_reading") && Platform.OS === "android";
     return true;
   });
 }

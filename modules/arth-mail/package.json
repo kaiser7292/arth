@@ -1,0 +1,8 @@
+{
+  "name": "arth-mail",
+  "version": "1.0.0",
+  "description": "An encrypted connection to a short list of mail servers, with the server's name checked, for reading bank emails over IMAP (Android).",
+  "main": "index.ts",
+  "license": "UNLICENSED",
+  "private": true
+}

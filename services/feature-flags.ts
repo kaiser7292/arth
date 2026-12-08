@@ -47,6 +47,8 @@ export const V15_FLAGS = {
   broker_history: true,
   /** On-device AI (docs/GEMINI_NANO_PROPOSAL.md, Phase 1): Gemini Nano reads the messages patterns and templates can't, and helps onboarding. Off = no Settings row, nothing queued, onboarding as before. Phones without Gemini Nano never see it either way. */
   ai_nano: true,
+  /** Email reading over IMAP, stages 2 to 4 (docs/EMAIL_IMAP_PROPOSAL.md section 17). Off for everyone until the owner has used it for two statement cycles. On = the IMAP spike screen (Search "imap"), later the Bank emails setup. Android only. */
+  email_reading: false,
 } as const;
 
 // Type name kept generic (not "V15FlagName") since V15_FLAGS now also holds v17+ flags.
