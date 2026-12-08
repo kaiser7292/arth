@@ -165,7 +165,7 @@ chore(scope): description
 ```
 
 ### Working Reference Versions
-The latest GitHub release (currently v2.11.3) ships an APK that the user trusts as a known-good baseline. When a regression appears, diffing against the working tag is faster than guessing — `git diff <tag>..HEAD -- <path>`.
+The latest GitHub release tag (currently v5.8.0) marks the known-good baseline. Since 4.45.0 releases ship through Play only, so the GitHub release holds notes, not an APK. When a regression appears, diffing against the working tag is faster than guessing — `git diff <tag>..HEAD -- <path>`.
 
 ---
 
