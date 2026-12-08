@@ -78,16 +78,11 @@
 │   ├── integration/            # Integration tests (~14 files)
 │   └── fixtures/               # Test data fixtures
 ├── docs/                       # Version documentation
-│   ├── MVP/                    # PRD, TDD, MASTER_PLAN, DEVOPS, SECURITY, TEST_STRATEGY
-│   ├── V1/ through V17/       # Per-version docs (PRD, TDD, MASTER_PLAN)
+│   ├── archive/                # MVP/ and V1/ through V17/ per-version docs, old v1.x release notes
 │   └── internal/               # Internal planning docs
-├── bin/                        # Build scripts
-│   ├── build-apk.sh            # Direct Gradle build wrapper
-│   └── artha-release.keystore  # Signing keystore (committed, stable)
 ├── plugins/                    # Expo config plugins
 │   ├── withDisableBackup.js    # Disable Android auto-backup
-├── .claude/                    # Claude Code project settings
-└── .maestro/                   # E2E test flows (Maestro, placeholder)
+└── .claude/                    # Claude Code project settings
 ```
 
 ## Data Flow

@@ -123,8 +123,10 @@ npx expo start
 
 ### 11. First Build
 ```bash
-./bin/build-apk.sh
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease
 ```
+See `.context/BUILD_AND_RELEASE.md` for signing and the Play bundle.
 
 ## Environment Variables Summary
 
