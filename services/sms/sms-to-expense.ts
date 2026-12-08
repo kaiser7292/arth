@@ -542,6 +542,35 @@ async function createFromSms(
         return { success: true, expenseId: null, isCredit: false, error: null };
       }
 
+      // A bill someone in the household recorded as paid by me, that I already added to this
+      // account from "Paid for them": this is the bank's message about it, not a second payment.
+      // Optional: if the check fails, the message is added for review as usual.
+      const filed = await import("@/services/household/paid-bills")
+        .then((m) =>
+          m.claimSmsForPaidBill({
+            userId,
+            type: parsed.type,
+            amount: parsed.amount,
+            accountId: accountId ?? null,
+            date,
+            rawBody,
+            rawMerchant: rawMerchantName,
+            transactionTime,
+          }),
+        )
+        .catch((e) => {
+          logger.warn("Household bill check for SMS failed (non-fatal):", e);
+          return null;
+        });
+      if (filed) {
+        if (!filed.hasAccount) {
+          await linkExpenseToAccount(userId, filed.expenseId, parsed.cardLast4, parsed.bank, parsed.accountNickname);
+        }
+        await markSmsProcessed(pendingSmsId, filed.expenseId);
+        await bumpDataVersion();
+        return { success: true, expenseId: null, isCredit: false, error: null };
+      }
+
       // Discover the account first so we can use account_id for matching
       const matchAccountId = accountId ?? null;
       const matchResult = await findMatchingForecast(

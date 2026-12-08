@@ -1033,6 +1033,8 @@ export async function approveExpense(id: string): Promise<void> {
   // Smart-rule loan/bucket links for SMS expenses are deferred to approval.
   await applyDeferredRuleLinks([id]);
 
+  await fileToHouseholdBills([id]);
+
   // An approved AI reading may complete a format on-device AI can hand over to a template.
   import("@/services/ai/tasks/graduate-template")
     .then((m) => m.considerGraduating([id]))
@@ -1061,6 +1063,19 @@ export async function approveExpense(id: string): Promise<void> {
 }
 
 /**
+ * A bill someone in the household recorded as paid by me is filed against my transaction once I
+ * approve it, so the split shows at once instead of after the next sync.
+ */
+async function fileToHouseholdBills(ids: string[]): Promise<void> {
+  try {
+    const { fileApprovedToBills } = await import("@/services/household/paid-bills");
+    await fileApprovedToBills(ids);
+  } catch (e) {
+    logger.warn("Filing household bills on approve failed (non-fatal):", e);
+  }
+}
+
+/**
  * Reject an expense — sets status to 'rejected'.
  */
 export async function rejectExpense(id: string): Promise<void> {
@@ -1072,7 +1087,12 @@ export async function rejectExpense(id: string): Promise<void> {
       id,
     );
     if (splitRow?.split_hisaab_entry_id) {
-      await db.runAsync(`DELETE FROM hisaab_entries WHERE id = ?;`, splitRow.split_hisaab_entry_id);
+      // An entry from someone in the household is theirs: it stays, just no longer filed here.
+      await db.runAsync(
+        `UPDATE hisaab_entries SET linked_expense_id = NULL WHERE id = ? AND household_ref IS NOT NULL;`,
+        splitRow.split_hisaab_entry_id,
+      );
+      await db.runAsync(`DELETE FROM hisaab_entries WHERE id = ? AND household_ref IS NULL;`, splitRow.split_hisaab_entry_id);
     }
 
     // Clean up expense_splits bridge rows (multi-split, created by smart rules retroactive apply)
@@ -1160,6 +1180,8 @@ export async function approveExpenses(ids: string[]): Promise<void> {
 
   // Smart-rule loan/bucket links for SMS expenses are deferred to approval.
   await applyDeferredRuleLinks(ids);
+
+  await fileToHouseholdBills(ids);
 
   // An approved AI reading may complete a format on-device AI can hand over to a template.
   import("@/services/ai/tasks/graduate-template")

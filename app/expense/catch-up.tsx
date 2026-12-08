@@ -211,6 +211,23 @@ export default function CatchUpScreen() {
   const [aiCategoryIds, setAiCategoryIds] = useState<Set<string>>(new Set());
   /** On-device AI's idea of what each card's payment was (null: none, or dismissed). */
   const [aiContext, setAiContext] = useState<Record<string, PaymentContext | null>>({});
+  // A bill someone in the household recorded as paid by me: say so, since approving files it there.
+  const [householdNotes, setHouseholdNotes] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    if (!cardExpense || card?.kind !== "pending" || cardExpense.split_hisaab_entry_id || cardExpense.id in householdNotes) return;
+    const id = cardExpense.id;
+    import("@/services/household/paid-bills")
+      .then((m) => m.billForExpense(id))
+      .then((b) =>
+        setHouseholdNotes((n) => ({
+          ...n,
+          [id]: b
+            ? `${b.from} recorded this${b.merchant ? ` at ${b.merchant}` : ""}: they owe you ${formatAmount(b.owed)}. Approving links it to their entry.`
+            : null,
+        })),
+      )
+      .catch(() => setHouseholdNotes((n) => ({ ...n, [id]: null })));
+  }, [card?.kind, cardExpense, householdNotes]);
   useEffect(() => {
     if (!cardExpense || cardExpense.id in aiContext) return;
     const id = cardExpense.id;
@@ -436,8 +453,16 @@ export default function CatchUpScreen() {
   );
 
   const saveSplit = useCallback(
-    (id: string, config: SplitConfig) => writeSplit(id, () => saveCardSplit(id, config), "Couldn't save the split"),
-    [writeSplit],
+    (id: string, config: SplitConfig) =>
+      writeSplit(
+        id,
+        () =>
+          saveCardSplit(id, config, (b) =>
+            toast(`${b.from} already recorded this. Linked to their entry: they owe you ${formatAmount(b.owed)}`),
+          ),
+        "Couldn't save the split",
+      ),
+    [writeSplit, toast],
   );
 
   const removeSplitFromCard = useCallback(
@@ -1030,6 +1055,7 @@ export default function CatchUpScreen() {
                 },
               };
             })()}
+            householdNote={cardExpense && !cardExpense.split_hisaab_entry_id ? householdNotes[cardExpense.id] : null}
             categoryByAi={
               !!cardExpense && aiCategoryIds.has(cardExpense.id) && !(cardExpense.id in picked) && !cardExpense.category_id
             }

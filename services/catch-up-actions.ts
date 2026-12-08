@@ -67,8 +67,14 @@ export async function assignCategory(
  * Split set on the card. Written straight away like the description, but a pending item stays
  * pending: approving is still the swipe. Returns the row as it now stands (amount = your share).
  */
-export async function saveCardSplit(expenseId: string, config: SplitConfig): Promise<Expense | null> {
-  await splitExistingExpense(expenseId, config, { skipAutoApprove: true });
+export async function saveCardSplit(
+  expenseId: string,
+  config: SplitConfig,
+  onHouseholdBill?: (bill: { from: string; owed: number }) => void,
+): Promise<Expense | null> {
+  const result = await splitExistingExpense(expenseId, config, { skipAutoApprove: true });
+  // Someone in the household had already recorded it: their entry became the split.
+  if (result?.householdBill) onHouseholdBill?.(result.householdBill);
   return getExpenseById(expenseId);
 }
 

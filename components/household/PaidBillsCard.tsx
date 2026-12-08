@@ -17,7 +17,9 @@ import {
   fileToAccount,
   fileWithExpense,
   getUnfiledPaidBills,
+  linkExpenseToBill,
   skipPaidBill,
+  splitCandidatesFor,
   type PaidBill,
   type PaidBillCandidate,
 } from "@/services/household/paid-bills";
@@ -96,6 +98,8 @@ export function PaidBillSheet({
   const theme = useTheme();
   const toast = useToast();
   const [candidates, setCandidates] = useState<PaidBillCandidate[]>([]);
+  /** My transactions I already split with them myself: the bill counts twice until one goes. */
+  const [splitByMe, setSplitByMe] = useState<PaidBillCandidate[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [showAccounts, setShowAccounts] = useState(false);
 
@@ -103,7 +107,9 @@ export function PaidBillSheet({
     if (!bill) return;
     setShowAccounts(false);
     setCandidates([]);
+    setSplitByMe([]);
     candidatesFor(bill).then(setCandidates).catch(() => setCandidates([]));
+    splitCandidatesFor(bill).then(setSplitByMe).catch(() => setSplitByMe([]));
     getActiveAccounts(DEFAULT_USER_ID).then(setAccounts).catch(() => setAccounts([]));
   }, [bill]);
 
@@ -207,6 +213,30 @@ export function PaidBillSheet({
                     }
                   />
                 ))}
+                {splitByMe.length > 0 && (
+                  <>
+                    <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-5 pt-4 pb-1">
+                      Already split by you
+                    </Text>
+                    <Text className="text-xs text-muted-foreground px-5 pb-1">
+                      You split this with {bill.from} yourself, so your Hisaab counts it twice. Use{" "}
+                      {bill.from}'s entry and yours goes.
+                    </Text>
+                    {splitByMe.map((c) => (
+                      <Row
+                        key={c.id}
+                        icon="git-merge-outline"
+                        title={`Use ${bill.from}'s entry: ${c.merchant || c.description || "Transaction"}`}
+                        sub={[formatDateShort(c.date), c.account].filter(Boolean).join(" · ")}
+                        onPress={() =>
+                          void done(async () => {
+                            if (!(await linkExpenseToBill(bill, c.id))) throw new Error("That transaction is split another way.");
+                          }, `Now counted once: ${bill.from} owes you ${formatAmount(bill.owed)}`)
+                        }
+                      />
+                    ))}
+                  </>
+                )}
                 <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-5 pt-4 pb-1">
                   Not there?
                 </Text>
