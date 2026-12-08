@@ -42,8 +42,8 @@ The app was rebranded from **Artha** to **Arth** (commit `815a3e2`, 2026-05-22) 
 | KV Store | react-native-mmkv (settings, device-local prefs) |
 | SMS | react-native-get-sms-android (Android only) |
 | Testing | Jest + React Native Testing Library |
-| Build | GitHub Actions (auto) + local Gradle (manual) |
-| Branch | staging → main |
+| Build | Local Gradle (Android); GitHub Actions for the unsigned iPhone test build |
+| Branch | feature branches → master |
 
 ---
 
@@ -86,7 +86,7 @@ artha/
 ├── __tests__/              # Jest tests (unit + integration)
 ├── .context/               # Detailed project documentation (READ THESE)
 ├── docs/                   # Website (souravbaid.com), design proposals; docs/archive/ holds old per-version docs
-└── .github/workflows/      # CI/CD (build-apk.yml)
+└── .github/workflows/      # Unsigned iPhone test build (build-ios-unsigned.yml)
 ```
 
 ---
@@ -154,7 +154,7 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-release.ps1
 gh release create vX.Y.Z --title "vX.Y.Z" --notes "..."
 ```
 Arth is distributed only through Google Play (since 4.45.0, Nov 2026): never attach an APK to a GitHub release. Gradle's APK (`app-arm64-v8a-release.apk`) is for the owner's own device testing; the AAB is `android/app/build/outputs/bundle/release/app-release.aab`. See `.context/BUILD_AND_RELEASE.md` for full details.
-GitHub Actions auto-builds on push to staging/main (not master).
+GitHub Actions does not build Android; the only workflow is the hand-started unsigned iPhone build.
 
 ### Git Convention
 ```

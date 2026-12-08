@@ -208,8 +208,6 @@ chore(scope): description
 chore(release): bump version to X.Y.Z
 ```
 
-## GitHub Actions (not used for master)
+## GitHub Actions
 
-CI only fires on pushes to `staging` or `main` — NOT `master`. The self-hosted runner must be online. For `master` branch work (the normal case), use the manual steps above.
-
-**Workflow file:** `.github/workflows/build-apk.yml`
+There is no Android build on GitHub: Android releases are built locally with the steps above. The only workflow is `.github/workflows/build-ios-unsigned.yml`, an unsigned iPhone test build started by hand.
