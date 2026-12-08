@@ -4,7 +4,7 @@
 
 - **Framework:** Jest + jest-expo
 - **UI Testing Library:** @testing-library/react-native
-- **E2E:** Maestro (placeholder — `.maestro/.gitkeep` exists, not actively used)
+- **E2E:** none (device testing is done by hand)
 - **Total Test Files:** 69 (55 unit + 14 integration)
 - **Total Tests:** 1335+ passing
 

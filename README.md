@@ -6,7 +6,7 @@
 
 ### Your finances. Your way. A private, offline-first money app for India.
 
-Your bank SMS become transactions, your accounts, cards, loans and investments add up to one net worth, and you can share money with your household — all on your phone. No account, no subscription, no ads, nothing anyone else can read.
+Your bank SMS become transactions, your accounts, cards, loans and investments add up to one net worth, and you can share money with your household, all on your phone. No account, no subscription, no ads, nothing anyone else can read.
 
 <p>
   <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth"><img src="https://img.shields.io/badge/Get%20it%20on-Google%20Play-0F766E?style=for-the-badge&logo=googleplay&logoColor=white" alt="Get Arth on Google Play"></a>
@@ -34,7 +34,7 @@ Your bank SMS become transactions, your accounts, cards, loans and investments a
 
 </div>
 
-**Arth reads the transaction SMS you already get and does the typing for you.** Every debit, credit and card spend waits for your nod before it counts. When your bank changes its message format you don't wait for an update: show Arth one message and it reads that format from then on. Everything else — budgets, net worth, loans, tax, the family ledger — builds on that.
+**Arth reads the transaction SMS you already get and does the typing for you.** Every debit, credit and card spend waits for your nod before it counts. When your bank changes its message format you don't wait for an update: show Arth one message and it reads that format from then on. Budgets, net worth, loans, tax and the family ledger all build on that.
 
 ## Screenshots
 
@@ -63,59 +63,59 @@ Your bank SMS become transactions, your accounts, cards, loans and investments a
 
 ## What you can do
 
-### Track — your SMS, Arth does the typing
+### Track: your SMS, Arth does the typing
 
 - **Reads your transaction SMS** from 25+ Indian banks (private and PSU), cards, wallets, EPF and insurance. A format it hasn't seen? Teach it with one message using **Smart SMS Templates**.
-- **Catch Up** — new transactions one card at a time: swipe right to approve, left to skip, with a suggested category, split and Undo.
+- **Catch Up**: New transactions, one card at a time. Swipe right to approve, left to skip, with a suggested category, split and Undo.
 - **Approve from the notification** without opening the app; amounts stay hidden while the app lock is on.
-- **Smart Rules** — categorise by merchant, amount or account, auto-approve, and split with the right person. Set once, runs forever.
-- **From a picture or your voice** — share a payment screenshot, photograph a receipt, or say "420 on petrol". Read on the phone.
-- **Statement reconciliation** — import a bank or card statement PDF and see what matches, what's missing and what's extra.
-- **Knows what isn't spending** — FD openings, SIP debits, card bill payments and transfers between your own accounts are paired up, not counted as spending.
+- **Smart Rules**: Categorise by merchant, amount or account, auto-approve, and split with the right person. Set once, runs forever.
+- **From a picture or your voice**: Share a payment screenshot, photograph a receipt, or say "420 on petrol". Read on the phone.
+- **Statement reconciliation**: Import a bank or card statement PDF and see what matches, what's missing and what's extra.
+- **Knows what isn't spending**: FD openings, SIP debits, card bill payments and transfers between your own accounts are paired up, not counted as spending.
 - **Home-screen widgets** for budget left, new approvals and quick add.
 
-### Together — share money with your household
+### Together: share money with your household
 
 - **Households of up to five**, joined with a QR code or a link. Everyone keeps their own Arth on their own phone.
-- **You choose what's shared** — per category or per transaction. Everything else stays personal.
-- **Split once, agree everywhere** — your share lands in your budget, theirs in their Hisaab, and settle-ups move both phones.
-- **Hisaab, the family ledger** — money lent and borrowed, running balances, settle by UPI, and a PDF to send.
-- **End-to-end encrypted** — sealed on your phone; the relay can't read it and deletes it once everyone has it.
+- **You choose what's shared**: Per category or per transaction. Everything else stays personal.
+- **Split once, agree everywhere**: Your share lands in your budget, theirs in their Hisaab, and settle-ups move both phones.
+- **Hisaab, the family ledger**: Money lent and borrowed, running balances, settle by UPI, and a PDF to send.
+- **End-to-end encrypted**: Sealed on your phone; the relay can't read it and deletes it once everyone has it.
 
-### Plan — know where the month lands
+### Plan: know where the month lands
 
-- **My Month** and **Safe to spend** — what you can spend a day until salary, after card dues, bills and money kept aside.
+- **My Month** and **Safe to spend** show what you can spend a day until salary, after card dues, bills and money kept aside.
 - **Budgets** with rolling surplus, a spending split, and month, 3-month, 6-month or yearly views.
-- **Month-end projection** from bills it has learnt plus your usual pace — transfers, EMIs and investments never inflate it.
+- **Month-end projection** from bills it has learnt plus your usual pace. Transfers, EMIs and investments never inflate it.
 - **Yearly plan** for the Indian financial year (April–March) or your own, with investment buckets and life milestones.
-- **Cash-flow simulator** — see each account's balance day by day before a big decision.
+- **Cash-flow simulator**: See each account's balance day by day before a big decision.
 
-### Grow — everything you own, on one sheet
+### Grow: everything you own, on one sheet
 
-- **Broker sync** for Zerodha Kite, Angel One and ZebPay — holdings, mutual funds, SIPs and orders, fetched from your phone with your own API key.
+- **Broker sync** for Zerodha Kite, Angel One and ZebPay: holdings, mutual funds, SIPs and orders, fetched from your phone with your own API key.
 - **Fixed deposits, PPF, NPS, EPF, gold and bonds**, with FD openings and closures recognised from SMS.
 - **Net worth over time**, with each month's change split into money saved, market gains and loans paid down.
 - **Balance sheet**, market chart, demat month-by-month and realised capital gains.
 
-### Protect — the serious stuff, handled properly
+### Protect: the serious stuff, handled properly
 
-- **Loan engine** — full amortisation, prepayments (reduce EMI or tenure) and exact interest saved.
+- **Loan engine**: Full amortisation, prepayments (reduce EMI or tenure) and exact interest saved.
 - **Insurance coverage** checked against what your income and loans say you need.
-- **Income tax calculator** — salary, business or freelance income under both regimes, with advance tax.
-- **Password Vault** for net-banking logins, statement passwords and broker TOTP codes — encrypted on the phone.
+- **Income tax calculator**: Salary, business or freelance income under both regimes, with advance tax.
+- **Password Vault** for net-banking logins, statement passwords and broker TOTP codes, encrypted on the phone.
 - **Encrypted backups** (AES-256-GCM), scheduled, restorable on a new phone; app lock and a recycle bin.
 
-### Understand — then it starts telling you things
+### Understand: then it starts telling you things
 
-- **Insights and patterns** — what changed, where you're over, which merchants crept up.
-- **Reports** — Financial Health grade, retirement readiness, loan payoff order, spending personality; each exports to PDF.
-- **Year in Review** — your financial year as an animated story with music, shareable with amounts hidden.
-- **Ask your AI assistant** — export a clean copy for Claude, ChatGPT or Gemini, paste the reply back, and nothing changes until you tap Apply.
-- **Make Arth yours** — switch off the features, tabs and cards you don't use.
+- **Insights and patterns**: What changed, where you're over, which merchants crept up.
+- **Reports**: Financial Health grade, retirement readiness, loan payoff order, spending personality; each exports to PDF.
+- **Year in Review**: Your financial year as an animated story with music, shareable with amounts hidden.
+- **Ask your AI assistant**: Export a clean copy for Claude, ChatGPT or Gemini, paste the reply back, and nothing changes until you tap Apply.
+- **Make Arth yours**: Switch off the features, tabs and cards you don't use.
 
 ## Latest release
 
-**Arth 5.8.0** (7 Dec 2026) — Budget switches between a month, 3 months, 6 months or the year from one button; demat accounts swipe between Snapshot, Holding and History; Hisaab settles by UPI and groups entries by day, month or year; many filters fold into one line.
+**Arth 5.8.0** (7 Dec 2026): Budget switches between a month, 3 months, 6 months or the year from one button; demat accounts swipe between Snapshot, Holding and History; Hisaab settles by UPI and groups entries by day, month or year; many filters fold into one line.
 
 Every version's notes: [What's new](https://souravbaid.com/whats-new.html) · [GitHub Releases](https://github.com/kaiser7292/arth/releases).
 
@@ -125,13 +125,13 @@ Every version's notes: [What's new](https://souravbaid.com/whats-new.html) · [G
   <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth"><img src="https://img.shields.io/badge/Get%20it%20on-Google%20Play-0F766E?style=for-the-badge&logo=googleplay&logoColor=white" alt="Get Arth on Google Play"></a>
 </p>
 
-Arth is distributed **only through Google Play**, which delivers updates and keeps your data. GitHub releases carry notes only — there is no APK to download here.
+Arth is distributed **only through Google Play**, which delivers updates and keeps your data. GitHub releases carry notes only; there is no APK to download here.
 
 > **Moving from an old install?** Versions up to 4.4.0 used the package `com.souravbaid.artha`, which Android treats as a different app. Make a backup there (Settings ▸ Backup and Data) and restore it in Arth from Google Play.
 
 ## Privacy and network use
 
-- **Your data lives on your phone** — in a local SQLite database. No account, no analytics, no ads, no telemetry.
+- **Your data lives on your phone**, in a local SQLite database. No account, no analytics, no ads, no telemetry.
 - **SMS are read on the phone** and never uploaded. Arth only reads messages from bank senders and senders you add.
 - **Everything works offline.** Arth goes online only for features that have to, and only when you use them: household sync (end-to-end encrypted, through a relay that holds only sealed envelopes and never stores IPs or plaintext), broker sync (straight to your broker with your own key), and voice entry if your phone's speech service is online.
 - **Backups are encrypted** with a password you set, and Android cloud backup is turned off.
@@ -160,9 +160,9 @@ Bank SMS ─▶ sms-reader ─▶ sms-parser ─▶ sms-orchestrator ─▶ sms-
                           your templates)  log every SMS)       Smart Rules)       edit / reject)
 ```
 
-- **Review queue** — nothing auto-detected counts until you approve it.
-- **Balances count forward from what you confirmed** — one balance book (`services/balance-book.ts`) works out every bank, wallet, pension and deposit balance, so every screen agrees.
-- **Soft delete everywhere** — deleted items wait in the recycle bin until you erase them.
+- **Review queue**: Nothing auto-detected counts until you approve it.
+- **Balances count forward from what you confirmed**: One balance book (`services/balance-book.ts`) works out every bank, wallet, pension and deposit balance, so every screen agrees.
+- **Soft delete everywhere**: Deleted items wait in the recycle bin until you erase them.
 
 ## Build and run from source
 
@@ -203,7 +203,7 @@ npm run typecheck     # TypeScript
 |---|---|
 | `app/` | Screens, using Expo Router file-based routing (tabs, expense, reconciliation, goals, insights, hisaab, settings…) |
 | `components/` | Reusable UI, grouped by area |
-| `services/` | Business logic — SMS pipeline, balances, loans, backup, household sync |
+| `services/` | Business logic: SMS pipeline, balances, loans, backup, household sync |
 | `database/` | SQLite schema and numbered migrations |
 | `plugins/` | Expo config plugins for the Android build |
 | `relay/` | The household sync relay (Cloudflare Worker) |
@@ -217,7 +217,7 @@ npm run typecheck     # TypeScript
 Issues and ideas are welcome.
 
 - [Report a bug or request a feature](https://github.com/kaiser7292/arth/issues/new).
-- Bank SMS not recognised? Use **Send to developer** in the app — names, account numbers and balances are hidden before it reaches your email app.
+- Bank SMS not recognised? Use **Send to developer** in the app. Names, account numbers and balances are hidden before it reaches your email app.
 - Browse [open issues](https://github.com/kaiser7292/arth/issues) or [get in touch](https://souravbaid.com/contact.html).
 
 If Arth is useful to you, starring the repository helps others find it.
@@ -239,13 +239,13 @@ No. Messages are read and parsed on your phone, and your data stays in a databas
 <details>
 <summary><strong>Which banks does Arth understand?</strong></summary>
 
-25+ Indian banks out of the box — 14 private and 11 PSU banks — plus EPFO, insurance and utility messages. For anything else, teach Arth a format once with a Smart SMS Template, or let the optional on-device AI read what it doesn't recognise.
+25+ Indian banks out of the box (14 private and 11 PSU banks), plus EPFO, insurance and utility messages. For anything else, teach Arth a format once with a Smart SMS Template, or let the optional on-device AI read what it doesn't recognise.
 </details>
 
 <details>
 <summary><strong>Does it work on iPhone?</strong></summary>
 
-Arth for iPhone is built and being tested now. To bring it to the App Store, Arth is looking for a partner with an Apple Developer account — [get in touch](https://souravbaid.com/contact.html) if that could be you. Reading bank SMS is Android-only.
+Arth for iPhone is built and being tested now. To bring it to the App Store, Arth is looking for a partner with an Apple Developer account, so [get in touch](https://souravbaid.com/contact.html) if that could be you. Reading bank SMS is Android-only.
 </details>
 
 <details>
@@ -257,7 +257,7 @@ Make an encrypted backup in Settings ▸ Backup and Data, move the file to the n
 <details>
 <summary><strong>Can I use Arth's code in my own product?</strong></summary>
 
-Personal and non-commercial use is free. Commercial use needs written permission first — see the licence below.
+Personal and non-commercial use is free. Commercial use needs written permission first. See the licence below.
 </details>
 
 More answers on the [FAQ page](https://souravbaid.com/faq.html).

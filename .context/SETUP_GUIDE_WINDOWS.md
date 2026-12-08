@@ -267,7 +267,7 @@ The project uses GitHub Actions for automated APK builds, on a **self-hosted run
 - **Staging**: Changes package name to `com.souravbaid.arth.staging`, app name to "Arth Stg"
 - **Main**: Uses production package name `com.souravbaid.arth`, app name "Arth"
 - **Output**: Creates GitHub release with APK
-- This is the only working build path on Windows — `bin/build-apk.sh` is macOS-only (hardcoded Mac SDK paths) and there is no `build-apk.bat`.
+- For local builds follow `.context/BUILD_AND_RELEASE.md` (PowerShell steps).
 
 ### Workflow
 1. Push changes to staging → GitHub Actions builds staging APK → Creates release → Uploads APK
@@ -277,7 +277,7 @@ The project uses GitHub Actions for automated APK builds, on a **self-hosted run
 ## Troubleshooting
 
 ### "node not recognized" during npm install
-Use the `install-deps.bat` script which sets PATH and NODE_PATH properly.
+Set PATH and NODE_PATH first, as in the install step above.
 
 ### Android SDK license not accepted
 Use Android Studio SDK Manager GUI to accept licenses manually.
@@ -302,12 +302,6 @@ This is normal - the android directory will still be generated. Check if it exis
 - **Android Studio SDK Manager GUI** is required for license acceptance
 - **GitHub Actions** handles automated builds, reducing need for local builds
 
-## Available Batch Scripts
+## Batch Scripts
 
-| Script | Purpose |
-|--------|---------|
-| `install-deps.bat` | Install npm dependencies with proper PATH |
-| `setup-env.bat` | Set environment variables for Java, Android, Node.js |
-| `prebuild-android.bat` | Run expo prebuild to generate android/ directory |
-| `configure-android.bat` | Configure local.properties and tailwind config |
-| `build-apk.bat` | Build release APK using Gradle |
+The batch scripts above are not kept in the repo; create them locally from the snippets if you want them. The release build itself is the PowerShell sequence in `.context/BUILD_AND_RELEASE.md`.
