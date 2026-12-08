@@ -85,7 +85,7 @@ artha/
 ├── assets/                 # Images, fonts, bundled data, help articles
 ├── __tests__/              # Jest tests (unit + integration)
 ├── .context/               # Detailed project documentation (READ THESE)
-├── docs/                   # Historical version docs (PRD/TDD/MASTER_PLAN per version)
+├── docs/                   # Website (souravbaid.com), design proposals; docs/archive/ holds old per-version docs
 └── .github/workflows/      # CI/CD (build-apk.yml)
 ```
 

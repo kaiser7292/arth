@@ -19,7 +19,7 @@ This document provides explicit, detailed patterns for any LLM or developer work
 | Unit test | `__tests__/unit/name.test.ts` | `__tests__/unit/loan-engine.test.ts` |
 | Integration test | `__tests__/integration/name.test.ts` | `__tests__/integration/expense.test.ts` |
 | Help article | `assets/docs/articles/slug.md` | `assets/docs/articles/simulator.md` |
-| Build script | `bin/name.sh` | `bin/build-apk.sh` |
+| Build script | `scripts/name.ps1` | `scripts/verify-release.ps1` |
 | Expo config plugin | `plugins/withName.js` | `plugins/withDisableBackup.js` |
 
 ### Naming Conventions
