@@ -180,12 +180,14 @@ function directionFromText(text: string): "debit" | "credit" | null {
 //  3. Direction: CR/DR markers → +/- sign column → balance delta → narration keywords
 //  4. Narration: columns between date and first amount, excluding time, markers, serials
 
-function parseStructuredRows(
+export function parseStructuredRows(
   allRows: string[][]
 ): { rows: StatementRow[]; closing: number | null } {
   const results: StatementRow[] = [];
   let prevBalance: number | null = null;
   let closing: number | null = null;
+  /** Lines a narration may still wrap onto (the last row's, until a dated row or something else). */
+  let wrapLeft = 0;
 
   const isTime = (s: string) => /^\d{2}:\d{2}$/.test(s.trim());
   const isSign = (s: string) => /^[+\-]$/.test(s.trim());
@@ -196,19 +198,37 @@ function parseStructuredRows(
   for (const cols of allRows) {
     const rowFlat = cols.join(" ");
 
+    // A page footer, a page's header or a summary ends the narration above it.
+    const flatTrim = rowFlat.trim();
+    if (/^page\s*(no\.?\s*)?\d+/i.test(flatTrim) || /\bpage\s*\d+\s*(of|\/)\s*\d+/i.test(flatTrim) || /^\**\s*(summary|end of statement)/i.test(flatTrim)) {
+      wrapLeft = 0;
+      continue;
+    }
+    // A page header's lines ("Customer ID : …", "Statement of Account", "SOME BANK LTD"), not a
+    // narration wrapping ("CC STATEMENT PAYMENT", "XYZ BRANCH").
+    if (
+      /^\s*(statement|customer|branch|generated|address|ifsc|account\s*(no|number|type))\b/i.test(rowFlat) ||
+      /\bstatement of account\b|\bbank\s+(ltd|limited)\b/i.test(rowFlat)
+    ) wrapLeft = 0;
+
     // ── Opening/closing balance marker rows (no transaction to extract) ──
     // B/F (Balance Forward) — ICICI Savings: date | "B/F" | opening_balance
     // Opening Balance — Axis Bank: "Opening Balance" | amount
     // Your Opening Balance — SBI: "Your Opening Balance on DD-MM-YY: amount"
     if (/\bB[\/\.]F\b/i.test(rowFlat) || /(?:your\s+)?opening\s+balance/i.test(rowFlat)) {
-      for (const c of cols) {
-        const n = parsePdfAmount(c);
-        if (n !== null) { prevBalance = n; break; }
+      // Banks repeat it in every page's header: only the first, before any transaction, is the opening.
+      if (results.length === 0) {
+        for (const c of cols) {
+          const n = parsePdfAmount(c);
+          if (n !== null) { prevBalance = n; break; }
+        }
       }
+      wrapLeft = 0;
       continue;
     }
     // Closing balance rows — skip but capture balance (last real txn already captured it)
     if (/(?:your\s+)?closing\s+balance/i.test(rowFlat)) {
+      wrapLeft = 0;
       for (let i = cols.length - 1; i >= 0; i--) {
         const n = parsePdfAmount(cols[i]);
         if (n !== null && n >= 0) { closing = n; break; }
@@ -225,32 +245,48 @@ function parseStructuredRows(
       const d = parsePdfDate(raw);
       if (d) { dateIdx = i; parsedDate = d; break; }
     }
-    if (dateIdx === -1 || !parsedDate) continue;
+    if (dateIdx === -1 || !parsedDate) {
+      // A narration wrapped onto the next line: one column of text, no amount.
+      const last = results[results.length - 1];
+      if (wrapLeft > 0 && last && cols.length === 1 && parsePdfAmount(cols[0]) === null) {
+        last.narration = `${last.narration} ${cols[0].trim()}`.replace(/\s{2,}/g, " ").trim();
+        wrapLeft--;
+      } else {
+        wrapLeft = 0;
+      }
+      continue;
+    }
+    wrapLeft = 0;
+
+    // An amount before the date: another table (a deposit's details, a summary), not a transaction.
+    if (cols.slice(0, dateIdx).some((c) => parsePdfAmount(c) !== null)) continue;
 
     // ── 2. Amounts ──
-    const decimalAmts: Array<{ idx: number; val: number }> = [];
+    // Zeros are kept: "0.00" in the other column still says where the balance column is.
+    const allAmts: Array<{ idx: number; val: number }> = [];
     for (let i = dateIdx + 1; i < cols.length; i++) {
       const c = cols[i].trim();
       if (isDirMark(c) || isSign(c) || isTinyGlyph(c)) continue;
       const n = parsePdfAmount(c);
-      if (n !== null && n > 0) decimalAmts.push({ idx: i, val: n });
+      if (n !== null) allAmts.push({ idx: i, val: n });
     }
+    const decimalAmts = allAmts.filter((a) => a.val > 0);
     if (!decimalAmts.length) continue;
 
     let txAmount: number;
     let balance: number | null = null;
 
-    if (decimalAmts.length === 1) {
+    if (allAmts.length >= 3) {
+      // Savings style: withdrawal | deposit | balance. The balance may be 0.00.
+      balance = allAmts[allAmts.length - 1].val;
+      const d = allAmts[allAmts.length - 3].val;
+      const c2 = allAmts[allAmts.length - 2].val;
+      txAmount = d > 0 ? d : c2;
+    } else if (decimalAmts.length === 1) {
       txAmount = decimalAmts[0].val;
-    } else if (decimalAmts.length === 2) {
+    } else {
       txAmount = decimalAmts[0].val;
       balance = decimalAmts[1].val;
-    } else {
-      // 3+: savings style — last = balance, find non-zero of the prior two
-      balance = decimalAmts[decimalAmts.length - 1].val;
-      const d = decimalAmts[decimalAmts.length - 3].val;
-      const c2 = decimalAmts[decimalAmts.length - 2].val;
-      txAmount = d > 0 ? d : c2;
     }
 
     // ── 3. Direction ──
@@ -280,7 +316,7 @@ function parseStructuredRows(
     }
 
     // ── 4. Narration ──
-    const amtSet = new Set(decimalAmts.map((a) => a.idx));
+    const amtSet = new Set(allAmts.map((a) => a.idx));
     const narration = cols
       .slice(dateIdx + 1)
       .filter((c, ri) => {
@@ -300,6 +336,7 @@ function parseStructuredRows(
 
     if (txAmount > 0) {
       results.push({ date: parsedDate, amount: txAmount, direction, narration });
+      wrapLeft = 3;
     }
     if (balance !== null) { prevBalance = balance; closing = balance; }
   }
@@ -380,7 +417,96 @@ function parseRawTextFallback(
 
 // ─── Bank / account detection ─────────────────────────────────────────────────
 
-function detectBank(text: string): string | null {
+// ─── A statement with no transactions ─────────────────────────────────────────
+
+const DATE_TOKEN = String.raw`(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}|\d{1,2}[\s\-][A-Za-z]{3}[\s\-]\d{2,4})`;
+
+/** "Statement Period : 01-11-2026 To 30-11-2026", "Statement From: 01/11/2026 To 30/11/2026". */
+export function statementPeriod(text: string): { startDate: string; endDate: string } | null {
+  const m = text.match(new RegExp(String.raw`(?:period|from)\s*:?\s*(?:from\s*)?${DATE_TOKEN}\s*(?:to|-|–)\s*${DATE_TOKEN}`, "i"));
+  if (!m) return null;
+  const startDate = parsePdfDate(m[1].replace(/[\s-](?=[A-Za-z])|(?<=[A-Za-z])[\s-]/g, " "));
+  const endDate = parsePdfDate(m[2].replace(/[\s-](?=[A-Za-z])|(?<=[A-Za-z])[\s-]/g, " "));
+  return startDate && endDate && startDate <= endDate ? { startDate, endDate } : null;
+}
+
+/** A summary header's money columns, in order. */
+type SummaryCol = "opening" | "closing" | "moved" | null;
+function summaryCol(cell: string): SummaryCol {
+  if (/opening\s+balance/i.test(cell)) return "opening";
+  if (/closing\s+balance/i.test(cell)) return "closing";
+  if (/\b(debits?|credits?|withdrawals?|deposits?)\b/i.test(cell)) return "moved";
+  return null;
+}
+
+/**
+ * A statement whose period had no transactions: its period and closing balance. Kept only when:
+ *  - its opening and closing balances are both there and equal, as they must be when nothing happened;
+ *  - a summary's debit and credit totals, if it shows them, are zero;
+ *  - no line anywhere has a date and an amount together, which would be a transaction Arth
+ *    couldn't read (a month whose transactions cancel out also leaves the balance unchanged).
+ */
+export function readQuietStatement(rows: string[][], text: string): { startDate: string; endDate: string; closing: number } | null {
+  const period = statementPeriod(text);
+  if (!period) return null;
+
+  // A transaction-shaped line: a cell that starts with a date, and an amount on the same line.
+  const startsWithDate = new RegExp(String.raw`^\s*${DATE_TOKEN}(?![\d/.\-])`);
+  const dated = rows.some(
+    (r) => r.some((c) => startsWithDate.test(c)) && r.some((c) => parsePdfAmount(c) !== null),
+  );
+  if (dated) return null;
+
+  let opening: number | null = null;
+  let closing: number | null = null;
+
+  // A summary table: "Opening Balance | [Debits | Credits |] Closing Balance" with the figures on
+  // a row below. The header's money columns are matched, in order, to the row's last figures.
+  const headerIdx = rows.findIndex((r) => r.some((c) => /opening\s+balance/i.test(c)) && r.some((c) => /closing\s+balance/i.test(c)));
+  const cols = headerIdx >= 0 ? rows[headerIdx].map(summaryCol).filter((c): c is Exclude<SummaryCol, null> => c !== null) : [];
+  // Both headings in cells of their own; merged into one cell, the figures can't be told apart.
+  if (cols.includes("opening") && cols.includes("closing")) {
+    for (const r of rows.slice(headerIdx + 1, headerIdx + 4)) {
+      const amts = r.map(parsePdfAmount).filter((n): n is number => n !== null);
+      if (amts.length < cols.length) continue;
+      const vals = amts.slice(amts.length - cols.length);
+      if (vals.some((v, i) => cols[i] === "moved" && v !== 0)) return null;
+      opening = vals[cols.indexOf("opening")];
+      closing = vals[cols.lastIndexOf("closing")];
+      break;
+    }
+  }
+  // Or written out: "Opening Balance: 5,000.00" … "Closing Balance: 5,000.00".
+  if (opening === null || closing === null) {
+    const o = text.match(/opening\s+balance\s*[:\-]?\s*(?:₹|rs\.?|inr)?\s*([\d,]+\.\d{2})/i);
+    const c = text.match(/closing\s+balance\s*[:\-]?\s*(?:₹|rs\.?|inr)?\s*([\d,]+\.\d{2})/i);
+    if (o && c) {
+      opening = parsePdfAmount(o[1]);
+      closing = parsePdfAmount(c[1]);
+    }
+  }
+  if (opening == null || closing == null || !Number.isFinite(opening) || !Number.isFinite(closing) || Math.abs(opening - closing) > 0.005) return null;
+  return { ...period, closing };
+}
+
+/** A depository's or registrar's holdings statement, not a bank's. */
+export function looksLikeCas(text: string): boolean {
+  const t = text.toLowerCase();
+  if (/cas id\s*:/.test(t)) return true;
+  // A depository's statement lists holdings by ISIN under an NSDL or CDSL header; a bank's
+  // combined statement (savings, FD and a linked demat) may share the title but not those.
+  // A registrar's mutual fund CAS (CAMS, KFintech) lists folios and ISINs without a depository header.
+  if (!t.includes("consolidated account statement") || !/\bisin\b/.test(t)) return false;
+  return /\b(nsdl|cdsl|cams|kfintech|karvy)\b/.test(t) || /\bfolio/.test(t);
+}
+
+/** Banks by the first four letters of their IFSC. */
+const IFSC_BANKS: Record<string, string> = {
+  HDFC: "HDFC", ICIC: "ICICI", UTIB: "Axis", SBIN: "SBI", IDFB: "IDFC FIRST", KKBK: "Kotak", YESB: "Yes Bank",
+  INDB: "IndusInd", FDRL: "Federal", PUNB: "PNB", BARB: "BOB", DCBL: "DCB",
+};
+
+export function detectBank(text: string): string | null {
   const t = text.toLowerCase();
   if (t.includes("hdfc bank")) return "HDFC";
   if (t.includes("icici bank")) return "ICICI";
@@ -393,10 +519,18 @@ function detectBank(text: string): string | null {
   if (t.includes("federal bank")) return "Federal";
   if (t.includes("punjab national bank")) return "PNB";
   if (t.includes("bank of baroda")) return "BOB";
+  if (t.includes("dcb bank")) return "DCB";
+  // The statement's own IFSC, labelled as such (narrations carry other banks' IFSCs).
+  const ifsc = text.match(/IFSC(?:\s*code)?\s*[:\-]?\s*([A-Z]{4})0[A-Z0-9]{6}/i);
+  if (ifsc) return IFSC_BANKS[ifsc[1].toUpperCase()] ?? null;
   return null;
 }
 
-function detectSuffix(text: string): string | null {
+export function detectSuffix(text: string): string | null {
+  // The statement's own number, labelled ("Account Number: 50100012345678"), before any masked
+  // number: narrations carry other people's masked accounts.
+  const own = text.match(/account\s*(?:no|number)\.?\s*[:\-]\s*([0-9Xx*]{6,})/i);
+  if (own && /\d{4}$/.test(own[1])) return own[1].slice(-4);
   // Standard fully-masked: XXXXXXXX4593, XXXXXXX2604 (4+ X's then 4–6 digits)
   let m = text.match(/[Xx]{4,}(\d{4,6})\b/);
   if (m) return m[1].slice(-4);
@@ -429,12 +563,21 @@ export async function parsePdfStatement(
   // Primary path: coordinate-based structured extraction
   let result: { rows: StatementRow[]; closing: number | null } | null = null;
   let fullText = "";
+  let extracted: string[][] = [];
 
   try {
     const rows = await extractPdfRows(fileUri, password);
+    extracted = rows;
 
     // Flatten to text for bank/suffix detection
     fullText = rows.map((r) => r.join(" ")).join("\n");
+
+    if (looksLikeCas(fullText)) {
+      throw new ParseError(
+        "This is a CAS (your demat and mutual fund holdings), not a bank or card statement. " +
+        "Reconciliation needs a statement with transactions from your bank.",
+      );
+    }
 
     if (fullText.replace(/\s/g, "").length < 50) {
       throw new ParseError(
@@ -470,6 +613,19 @@ export async function parsePdfStatement(
   }
 
   if (!result.rows.length) {
+    // A month with nothing in it: still worth having, to confirm the balance.
+    const quiet = readQuietStatement(extracted, fullText);
+    if (quiet) {
+      return {
+        rows: [],
+        detectedBank: detectBank(fullText),
+        detectedAccountSuffix: detectSuffix(fullText),
+        startDate: quiet.startDate,
+        endDate: quiet.endDate,
+        closingBalance: quiet.closing,
+        format: "pdf" as ImportFormat,
+      };
+    }
     throw new ParseError(
       "Could not find any transactions in this PDF. " +
       "Please check that it is a digital bank statement with a transaction table.",

@@ -9,7 +9,7 @@ import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { generateUUID } from "@/utils/uuid";
 
-export type AiJobKind = "category" | "merchant_merge" | "context" | "template" | "month_note";
+export type AiJobKind = "category" | "merchant_merge" | "context" | "template" | "month_note" | "stmt_row";
 export type AiJobStatus = "queued" | "retry" | "done" | "rejected" | "error" | "accepted" | "dismissed";
 
 export interface AiJob {

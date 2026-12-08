@@ -14,6 +14,7 @@ import { failAiJob, finishAiJob, queuedAiJobs, type AiJob } from "./jobs";
 import { fileMerchantsWithNano, MERCHANTS_PER_PROMPT } from "./tasks/merchant-category";
 import { runMergeJobs } from "./tasks/merchant-merge";
 import { runContextJobs } from "./tasks/payment-context";
+import { runStatementRowJobs } from "./tasks/statement-rows";
 
 /** Per run, so a long backlog doesn't hold the lane for minutes. */
 const CATEGORY_JOBS_PER_RUN = 40;
@@ -98,4 +99,4 @@ async function runContextJobsIfOn(h: JobRunHooks): Promise<number> {
   return isAiJobOn("context") ? runContextJobs(h) : 0;
 }
 
-const HANDLERS: ((h: JobRunHooks) => Promise<number>)[] = [runCategoryJobs, runMergeJobsIfOn, runContextJobsIfOn];
+const HANDLERS: ((h: JobRunHooks) => Promise<number>)[] = [runCategoryJobs, runMergeJobsIfOn, runContextJobsIfOn, runStatementRowJobs];

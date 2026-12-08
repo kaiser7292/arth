@@ -132,11 +132,23 @@ const AMOUNT_TOLERANCE = 1.0;   // ₹1
 const AUTO_DAY_TOLERANCE = 3;   // days
 const SUGGEST_DAY_TOLERANCE = 7;
 
+export interface MatchOptions {
+  /**
+   * Matching with nobody watching (a statement that arrived by email).
+   * A row matches only when exactly one Arth entry fits within the 7-day
+   * window and it is within 3 days. Otherwise the row is left unmatched for
+   * the owner to choose, rather than saving a guess (closest date, or a
+   * 4-7 day "suggested" match) as if it were settled.
+   */
+  unattended?: boolean;
+}
+
 export function matchStatementRows(
   stmtRows: StatementRow[],
   pool: ArthPoolEntry[],
   strictStartDate?: string,
   strictEndDate?: string,
+  options: MatchOptions = {},
 ): {
   results: MatchResult[];
   extraInArth: ArthPoolEntry[];
@@ -163,6 +175,14 @@ export function matchStatementRows(
     const ranked = candidates
       .map((a) => ({ entry: a, days: daysBetween(a.date, s.date) }))
       .sort((x, y) => x.days - y.days);
+
+    if (options.unattended) {
+      const fits = ranked.filter((r) => r.days <= SUGGEST_DAY_TOLERANCE);
+      if (fits.length !== 1 || fits[0].days > AUTO_DAY_TOLERANCE) {
+        results.push({ stmtRow: s, stmtIndex: i, matched: null, confidence: null, amountDiff: null, dateDiff: null });
+        continue;
+      }
+    }
 
     const best = ranked[0];
 
