@@ -13,13 +13,14 @@ import { settingsStorage as storage } from "./storage";
 
 // ─── Notification Categories ───
 
-export type NotificationCategory = "overdue_forecast" | "upcoming_due" | "scheduled_backup" | "new_transaction";
+export type NotificationCategory = "overdue_forecast" | "upcoming_due" | "scheduled_backup" | "new_transaction" | "bank_emails";
 
 const KEYS = {
   NOTIF_OVERDUE: "notif_overdue",
   NOTIF_UPCOMING: "notif_upcoming",
   NOTIF_SCHEDULED_BACKUP: "notif_scheduled_backup",
   NOTIF_NEW_TRANSACTION: "notif_new_transaction",
+  NOTIF_BANK_EMAILS: "notif_bank_emails",
 } as const;
 
 const CATEGORY_KEY_MAP: Record<NotificationCategory, string> = {
@@ -27,6 +28,7 @@ const CATEGORY_KEY_MAP: Record<NotificationCategory, string> = {
   upcoming_due: KEYS.NOTIF_UPCOMING,
   scheduled_backup: KEYS.NOTIF_SCHEDULED_BACKUP,
   new_transaction: KEYS.NOTIF_NEW_TRANSACTION,
+  bank_emails: KEYS.NOTIF_BANK_EMAILS,
 };
 
 // ─── Configuration ───

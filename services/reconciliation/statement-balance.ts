@@ -10,7 +10,8 @@ import type { ReconciliationSession } from "./reconciliation-crud";
  * A confirmed balance freezes everything dated before it, so it's offered only when:
  *  1. Arth's balance at the statement's last day equals the statement's closing balance;
  *  2. no statement row is still unmatched (adding one later would be locked out of the balance);
- *  3. the statement didn't come from email: those wait for the sender check of stage 2;
+ *  3. a statement from email passed the strict sender check directly (not through forwarding)
+ *     and opened with the account's saved statement password;
  *  4. the account has no balance for that day's end or later, so an old statement can't undo a newer one.
  * Banks and wallets only: card balances keep their own month chain.
  */
@@ -47,7 +48,15 @@ export async function getStatementBalanceOffer(session: ReconciliationSession): 
 
   if (date >= todayIso()) return { kind: "agrees", reason: "The statement's last day isn't over yet." };
   if (session.origin === "email") {
-    return { kind: "agrees", reason: "Balances from emailed statements can be saved once Arth checks the sender." };
+    const email = session.email_message_id
+      ? await db.getFirstAsync<{ genuine: string; reader: string | null }>(`SELECT genuine, reader FROM email_messages WHERE id = ?;`, session.email_message_id)
+      : null;
+    if (email?.genuine !== "pass") {
+      return { kind: "agrees", reason: "The email's sender was confirmed only through forwarding, so this balance isn't saved." };
+    }
+    if (email.reader !== "saved_password") {
+      return { kind: "agrees", reason: "The statement wasn't locked with your saved password, so this balance isn't saved." };
+    }
   }
   const unmatched = await db.getFirstAsync<{ n: number }>(
     "SELECT COUNT(*) AS n FROM reconciliation_items WHERE session_id = ? AND status = 'unmatched';",

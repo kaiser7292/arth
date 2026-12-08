@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { emailReadingAvailable, getConnectedAddress } from "@/services/email/settings";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -445,7 +446,15 @@ export default function TransactionMessagesScreen() {
 
         <SectionLabel>History</SectionLabel>
         <Card>
-          <Row title="Scan history" subtitle="Every scan, message by message, and what happened to each" onPress={() => router.push("/settings/sms-scan-runs")} first />
+          {emailReadingAvailable() && (
+            <Row
+              title="Bank emails"
+              subtitle={getConnectedAddress() ?? "Check Arth against your bank's emails and statements"}
+              onPress={() => router.push("/settings/email")}
+              first
+            />
+          )}
+          <Row title="Scan history" subtitle="Every scan, message by message, and what happened to each" onPress={() => router.push("/settings/sms-scan-runs")} first={!emailReadingAvailable()} />
         </Card>
       </ScrollView>
 

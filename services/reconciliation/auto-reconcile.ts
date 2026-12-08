@@ -1,3 +1,4 @@
+import { getDatabase } from "@/database";
 import { settingsStorage } from "@/services/storage";
 import { todayIso } from "@/utils/local-date";
 import { bulkInsertItems, createSession, findExistingSession, updateSession, type ReconOrigin } from "./reconciliation-crud";
@@ -53,6 +54,8 @@ export async function reconcileStatement(params: {
   unattended?: boolean;
   /** How the statement reached Arth. Default 'manual'. */
   origin?: ReconOrigin;
+  /** For origin 'email': the email it came from. */
+  emailMessageId?: string | null;
   onProgress?: (text: string) => void;
 }): Promise<ReconcileResult> {
   const { accountId, parsed, onProgress } = params;
@@ -116,6 +119,9 @@ export async function reconcileStatement(params: {
   }
 
   await updateSession(sessionId, { total_stmt_count: results.length, matched_count: matched });
+  if (params.emailMessageId) {
+    await getDatabase().runAsync(`UPDATE reconciliation_sessions SET email_message_id = ? WHERE id = ?;`, params.emailMessageId, sessionId);
+  }
 
   return {
     sessionId,

@@ -1,0 +1,1508 @@
+{
+ "_comment": "Known senders of bank, card, CAS and investment emails (docs/EMAIL_IMAP_PROPOSAL.md Appendix A). Domains only, never personal addresses. A domain matches exactly or as a parent: alerts.sbi.co.in belongs to sbi.co.in. 'bank' is the name Arth's SMS readers use, for account matching. 'filter' is which Gmail filter in setup covers it.",
+ "version": 1,
+ "orgs": [
+  {
+   "id": "sbi",
+   "name": "State Bank of India",
+   "kind": "bank",
+   "bank": "SBI",
+   "domains": [
+    "sbi.co.in",
+    "onlinesbi.sbi",
+    "sbi.bank.in"
+   ]
+  },
+  {
+   "id": "pnb",
+   "name": "Punjab National Bank",
+   "kind": "bank",
+   "bank": "Punjab National Bank",
+   "domains": [
+    "pnb.co.in",
+    "pnbindia.in",
+    "pnb.bank.in"
+   ]
+  },
+  {
+   "id": "bob",
+   "name": "Bank of Baroda",
+   "kind": "bank",
+   "bank": "Bank of Baroda",
+   "domains": [
+    "bankofbaroda.com",
+    "bankofbaroda.co.in",
+    "bankofbaroda.bank.in"
+   ]
+  },
+  {
+   "id": "canara",
+   "name": "Canara Bank",
+   "kind": "bank",
+   "bank": "Canara Bank",
+   "domains": [
+    "canarabank.com",
+    "canarabank.in",
+    "canarabank.bank.in",
+    "canara.bank.in"
+   ]
+  },
+  {
+   "id": "union",
+   "name": "Union Bank of India",
+   "kind": "bank",
+   "bank": "Union Bank of India",
+   "domains": [
+    "unionbankofindia.co.in",
+    "unionbankofindia.com",
+    "unionbankofindia.bank.in"
+   ]
+  },
+  {
+   "id": "boi",
+   "name": "Bank of India",
+   "kind": "bank",
+   "bank": "Bank of India",
+   "domains": [
+    "bankofindia.co.in",
+    "bankofindia.com",
+    "bankofindia.bank.in"
+   ]
+  },
+  {
+   "id": "indianbank",
+   "name": "Indian Bank",
+   "kind": "bank",
+   "bank": "Indian Bank",
+   "domains": [
+    "indianbank.co.in",
+    "indianbank.in",
+    "indianbank.bank.in"
+   ]
+  },
+  {
+   "id": "central",
+   "name": "Central Bank of India",
+   "kind": "bank",
+   "bank": "Central Bank of India",
+   "domains": [
+    "centralbank.co.in",
+    "centralbank.bank.in"
+   ]
+  },
+  {
+   "id": "iob",
+   "name": "Indian Overseas Bank",
+   "kind": "bank",
+   "bank": "Indian Overseas Bank",
+   "domains": [
+    "iob.in",
+    "iob.bank.in"
+   ]
+  },
+  {
+   "id": "uco",
+   "name": "UCO Bank",
+   "kind": "bank",
+   "bank": "UCO Bank",
+   "domains": [
+    "ucobank.com",
+    "ucobank.co.in",
+    "uco.bank.in"
+   ]
+  },
+  {
+   "id": "mahabank",
+   "name": "Bank of Maharashtra",
+   "kind": "bank",
+   "bank": "Bank of Maharashtra",
+   "domains": [
+    "mahabank.co.in",
+    "bankofmaharashtra.in",
+    "bankofmaharashtra.bank.in"
+   ]
+  },
+  {
+   "id": "psb",
+   "name": "Punjab & Sind Bank",
+   "kind": "bank",
+   "bank": "Punjab & Sind Bank",
+   "domains": [
+    "psbindia.com",
+    "psb.bank.in"
+   ]
+  },
+  {
+   "id": "hdfc",
+   "name": "HDFC Bank",
+   "kind": "bank",
+   "bank": "HDFC Bank",
+   "domains": [
+    "hdfcbank.net",
+    "hdfcbank.com",
+    "hdfcbank.bank.in",
+    "hdfc.bank.in",
+    "mycardshdfcbank.co"
+   ]
+  },
+  {
+   "id": "icici",
+   "name": "ICICI Bank",
+   "kind": "bank",
+   "bank": "ICICI Bank",
+   "domains": [
+    "icicibank.com",
+    "icici.bank.in"
+   ]
+  },
+  {
+   "id": "axis",
+   "name": "Axis Bank",
+   "kind": "bank",
+   "bank": "Axis Bank",
+   "domains": [
+    "axisbank.com",
+    "axis.bank.in"
+   ]
+  },
+  {
+   "id": "kotak",
+   "name": "Kotak Mahindra Bank",
+   "kind": "bank",
+   "bank": "Kotak Mahindra Bank",
+   "domains": [
+    "kotak.com",
+    "kotakbank.com",
+    "kotak.bank.in",
+    "kotak.in",
+    "kotakalert.bank.in"
+   ]
+  },
+  {
+   "id": "yes",
+   "name": "Yes Bank",
+   "kind": "bank",
+   "bank": "Yes Bank",
+   "domains": [
+    "yesbank.in",
+    "yes.bank.in"
+   ]
+  },
+  {
+   "id": "indusind",
+   "name": "IndusInd Bank",
+   "kind": "bank",
+   "bank": "IndusInd Bank",
+   "domains": [
+    "indusind.com",
+    "indusind.bank.in"
+   ]
+  },
+  {
+   "id": "idfcfirst",
+   "name": "IDFC FIRST Bank",
+   "kind": "bank",
+   "bank": "IDFC FIRST Bank",
+   "domains": [
+    "idfcfirstbank.com",
+    "idfcbank.com",
+    "idfcfirst.bank.in"
+   ]
+  },
+  {
+   "id": "bandhan",
+   "name": "Bandhan Bank",
+   "kind": "bank",
+   "bank": "Bandhan Bank",
+   "domains": [
+    "bandhanbank.com",
+    "bandhan.bank.in"
+   ]
+  },
+  {
+   "id": "federal",
+   "name": "Federal Bank",
+   "kind": "bank",
+   "bank": "Federal Bank",
+   "domains": [
+    "federalbank.co.in",
+    "federal.bank.in"
+   ]
+  },
+  {
+   "id": "sib",
+   "name": "South Indian Bank",
+   "kind": "bank",
+   "bank": "South Indian Bank",
+   "domains": [
+    "southindianbank.com",
+    "sib.bank.in",
+    "southindianbank.bank.in"
+   ]
+  },
+  {
+   "id": "karnataka",
+   "name": "Karnataka Bank",
+   "kind": "bank",
+   "bank": "Karnataka Bank",
+   "domains": [
+    "ktkbank.com",
+    "karnatakabank.com",
+    "karnatakabank.bank.in"
+   ]
+  },
+  {
+   "id": "kvb",
+   "name": "Karur Vysya Bank",
+   "kind": "bank",
+   "bank": "Karur Vysya Bank",
+   "domains": [
+    "kvb.co.in",
+    "kvb.bank.in"
+   ]
+  },
+  {
+   "id": "tmb",
+   "name": "Tamilnad Mercantile Bank",
+   "kind": "bank",
+   "bank": "Tamilnad Mercantile Bank",
+   "domains": [
+    "tmb.in",
+    "tmb.bank.in"
+   ]
+  },
+  {
+   "id": "cub",
+   "name": "City Union Bank",
+   "kind": "bank",
+   "bank": "City Union Bank",
+   "domains": [
+    "cityunionbank.com",
+    "cityunionbank.bank.in",
+    "cub.bank.in"
+   ]
+  },
+  {
+   "id": "dcb",
+   "name": "DCB Bank",
+   "kind": "bank",
+   "bank": "DCB Bank",
+   "domains": [
+    "dcbbank.com",
+    "dcb.bank.in"
+   ]
+  },
+  {
+   "id": "rbl",
+   "name": "RBL Bank",
+   "kind": "bank",
+   "bank": "RBL Bank",
+   "domains": [
+    "rblbank.com",
+    "rbl.bank.in"
+   ]
+  },
+  {
+   "id": "jk",
+   "name": "Jammu & Kashmir Bank",
+   "kind": "bank",
+   "bank": "Jammu & Kashmir Bank",
+   "domains": [
+    "jkbank.com",
+    "jkb.bank.in"
+   ]
+  },
+  {
+   "id": "dhan",
+   "name": "Dhanlaxmi Bank",
+   "kind": "bank",
+   "bank": "Dhanlaxmi Bank",
+   "domains": [
+    "dhanbank.com",
+    "dhanbank.co.in",
+    "dhan.bank.in"
+   ]
+  },
+  {
+   "id": "csb",
+   "name": "CSB Bank",
+   "kind": "bank",
+   "bank": "CSB Bank",
+   "domains": [
+    "csb.co.in",
+    "csb.bank.in"
+   ]
+  },
+  {
+   "id": "nainital",
+   "name": "Nainital Bank",
+   "kind": "bank",
+   "bank": "Nainital Bank",
+   "domains": [
+    "nainitalbank.co.in",
+    "nainitalbank.bank.in"
+   ]
+  },
+  {
+   "id": "idbi",
+   "name": "IDBI Bank",
+   "kind": "bank",
+   "bank": "IDBI Bank",
+   "domains": [
+    "idbibank.in",
+    "idbi.co.in",
+    "idbibank.com",
+    "idbi.bank.in"
+   ]
+  },
+  {
+   "id": "sbm",
+   "name": "SBM Bank India",
+   "kind": "bank",
+   "bank": "SBM Bank India",
+   "domains": [
+    "sbmbank.co.in",
+    "sbm.bank.in"
+   ]
+  },
+  {
+   "id": "au",
+   "name": "AU Small Finance Bank",
+   "kind": "bank",
+   "bank": "AU Small Finance Bank",
+   "domains": [
+    "aubank.in",
+    "fincarebank.com",
+    "au.bank.in"
+   ]
+  },
+  {
+   "id": "equitas",
+   "name": "Equitas Small Finance Bank",
+   "kind": "bank",
+   "bank": "Equitas Small Finance Bank",
+   "domains": [
+    "equitasbank.com",
+    "equitas.bank.in"
+   ]
+  },
+  {
+   "id": "ujjivan",
+   "name": "Ujjivan Small Finance Bank",
+   "kind": "bank",
+   "bank": "Ujjivan Small Finance Bank",
+   "domains": [
+    "ujjivansfb.in",
+    "ujjivan.bank.in",
+    "ujjivansfb.bank.in"
+   ]
+  },
+  {
+   "id": "jana",
+   "name": "Jana Small Finance Bank",
+   "kind": "bank",
+   "bank": "Jana Small Finance Bank",
+   "domains": [
+    "janabank.com",
+    "jana.bank.in"
+   ]
+  },
+  {
+   "id": "suryoday",
+   "name": "Suryoday Small Finance Bank",
+   "kind": "bank",
+   "bank": "Suryoday Small Finance Bank",
+   "domains": [
+    "suryodaybank.com",
+    "suryoday.bank.in"
+   ]
+  },
+  {
+   "id": "esaf",
+   "name": "ESAF Small Finance Bank",
+   "kind": "bank",
+   "bank": "ESAF Small Finance Bank",
+   "domains": [
+    "esafbank.com",
+    "esaf.bank.in"
+   ]
+  },
+  {
+   "id": "utkarsh",
+   "name": "Utkarsh Small Finance Bank",
+   "kind": "bank",
+   "bank": "Utkarsh Small Finance Bank",
+   "domains": [
+    "utkarsh.bank",
+    "utkarsh.bank.in"
+   ]
+  },
+  {
+   "id": "capital",
+   "name": "Capital Small Finance Bank",
+   "kind": "bank",
+   "bank": "Capital Small Finance Bank",
+   "domains": [
+    "capitalbank.co.in",
+    "capital.bank.in"
+   ]
+  },
+  {
+   "id": "unity",
+   "name": "Unity Small Finance Bank",
+   "kind": "bank",
+   "bank": "Unity Small Finance Bank",
+   "domains": [
+    "unitybank.co.in",
+    "theunitybank.com",
+    "unity.bank.in"
+   ]
+  },
+  {
+   "id": "shivalik",
+   "name": "Shivalik Small Finance Bank",
+   "kind": "bank",
+   "bank": "Shivalik Small Finance Bank",
+   "domains": [
+    "shivalikbank.com",
+    "shivalik.bank.in"
+   ]
+  },
+  {
+   "id": "slice",
+   "name": "slice",
+   "kind": "bank",
+   "bank": "slice",
+   "domains": [
+    "nesfb.com",
+    "sliceit.com",
+    "slice.bank.in"
+   ]
+  },
+  {
+   "id": "airtelbank",
+   "name": "Airtel Payments Bank",
+   "kind": "bank",
+   "bank": "Airtel Payments Bank",
+   "domains": [
+    "airtelbank.com",
+    "airtel.bank.in"
+   ]
+  },
+  {
+   "id": "ippb",
+   "name": "India Post Payments Bank",
+   "kind": "bank",
+   "bank": "India Post Payments Bank",
+   "domains": [
+    "ippbonline.com",
+    "ippbonline.in",
+    "ippbonline.bank.in"
+   ]
+  },
+  {
+   "id": "paytmbank",
+   "name": "Paytm Payments Bank",
+   "kind": "bank",
+   "bank": "Paytm Payments Bank",
+   "domains": [
+    "paytmbank.com"
+   ]
+  },
+  {
+   "id": "fino",
+   "name": "Fino Payments Bank",
+   "kind": "bank",
+   "bank": "Fino Payments Bank",
+   "domains": [
+    "finobank.com",
+    "fino.bank.in"
+   ]
+  },
+  {
+   "id": "jiopb",
+   "name": "Jio Payments Bank",
+   "kind": "bank",
+   "bank": "Jio Payments Bank",
+   "domains": [
+    "jiopaymentsbank.com",
+    "jiopayments.bank.in"
+   ]
+  },
+  {
+   "id": "nsdlpb",
+   "name": "NSDL Payments Bank",
+   "kind": "bank",
+   "bank": "NSDL Payments Bank",
+   "domains": [
+    "nsdlbank.co.in",
+    "nsdlbank.com"
+   ]
+  },
+  {
+   "id": "hsbc",
+   "name": "HSBC",
+   "kind": "bank",
+   "bank": "HSBC",
+   "domains": [
+    "hsbc.co.in",
+    "hsbc.com",
+    "hsbc.bank.in"
+   ]
+  },
+  {
+   "id": "sc",
+   "name": "Standard Chartered",
+   "kind": "bank",
+   "bank": "Standard Chartered",
+   "domains": [
+    "sc.com",
+    "standardchartered.com",
+    "sc.bank.in"
+   ]
+  },
+  {
+   "id": "dbs",
+   "name": "DBS Bank India",
+   "kind": "bank",
+   "bank": "DBS Bank India",
+   "domains": [
+    "dbs.com",
+    "dbs.bank.in"
+   ]
+  },
+  {
+   "id": "citi",
+   "name": "Citi Bank",
+   "kind": "bank",
+   "bank": "Citi Bank",
+   "domains": [
+    "citibank.co.in",
+    "citi.com",
+    "citibank.com",
+    "citi.bank.in"
+   ]
+  },
+  {
+   "id": "deutsche",
+   "name": "Deutsche Bank India",
+   "kind": "bank",
+   "bank": "Deutsche Bank India",
+   "domains": [
+    "db.com",
+    "deutschebank.co.in",
+    "deutsche.bank.in"
+   ]
+  },
+  {
+   "id": "saraswat",
+   "name": "Saraswat Co-op Bank",
+   "kind": "bank",
+   "bank": "Saraswat Co-op Bank",
+   "domains": [
+    "saraswatbank.com",
+    "saraswat.bank.in"
+   ]
+  },
+  {
+   "id": "svc",
+   "name": "SVC Co-op Bank",
+   "kind": "bank",
+   "bank": "SVC Co-op Bank",
+   "domains": [
+    "svcbank.com",
+    "svc.bank.in"
+   ]
+  },
+  {
+   "id": "cosmos",
+   "name": "Cosmos Co-op Bank",
+   "kind": "bank",
+   "bank": "Cosmos Co-op Bank",
+   "domains": [
+    "cosmosbank.com",
+    "cosmosbank.in",
+    "cosmos.bank.in"
+   ]
+  },
+  {
+   "id": "sbicard",
+   "name": "SBI Card",
+   "kind": "card",
+   "bank": "SBI Card",
+   "domains": [
+    "sbicard.com",
+    "sbicard.in"
+   ]
+  },
+  {
+   "id": "amex",
+   "name": "American Express",
+   "kind": "card",
+   "bank": "American Express",
+   "domains": [
+    "americanexpress.com",
+    "aexp.com",
+    "americanexpress.co.in",
+    "americanexpress.bank.in"
+   ]
+  },
+  {
+   "id": "onecard",
+   "name": "OneCard",
+   "kind": "card",
+   "bank": "OneCard",
+   "domains": [
+    "getonecard.app",
+    "fplabs.tech",
+    "onecard.app"
+   ]
+  },
+  {
+   "id": "scapia",
+   "name": "Scapia",
+   "kind": "card",
+   "bank": "Scapia",
+   "domains": [
+    "scapia.cards"
+   ]
+  },
+  {
+   "id": "jupiter",
+   "name": "Jupiter",
+   "kind": "card",
+   "bank": "Jupiter",
+   "domains": [
+    "jupiter.money"
+   ]
+  },
+  {
+   "id": "fi",
+   "name": "Fi",
+   "kind": "card",
+   "bank": "Fi",
+   "domains": [
+    "fi.money",
+    "epifi.com"
+   ]
+  },
+  {
+   "id": "uni",
+   "name": "Uni",
+   "kind": "card",
+   "bank": "Uni",
+   "domains": [
+    "uni.cards",
+    "unicards.in"
+   ]
+  },
+  {
+   "id": "nsdl",
+   "name": "NSDL",
+   "kind": "depository",
+   "bank": "NSDL",
+   "domains": [
+    "nsdl.co.in",
+    "nsdl.com"
+   ]
+  },
+  {
+   "id": "cdsl",
+   "name": "CDSL",
+   "kind": "depository",
+   "bank": "CDSL",
+   "domains": [
+    "cdslindia.com",
+    "cdslindia.co.in",
+    "cdslstatement.com"
+   ]
+  },
+  {
+   "id": "cams",
+   "name": "CAMS",
+   "kind": "registrar",
+   "bank": "CAMS",
+   "domains": [
+    "camsonline.com",
+    "camsmail.com",
+    "camskra.com"
+   ]
+  },
+  {
+   "id": "kfintech",
+   "name": "KFintech",
+   "kind": "registrar",
+   "bank": "KFintech",
+   "domains": [
+    "kfintech.com",
+    "kfintech.in",
+    "karvy.com"
+   ]
+  },
+  {
+   "id": "mfcentral",
+   "name": "MFCentral",
+   "kind": "registrar",
+   "bank": "MFCentral",
+   "domains": [
+    "mfcentral.com",
+    "mfcentral.in"
+   ]
+  },
+  {
+   "id": "registrar:bigshareonline.com",
+   "name": "Bigshare Services",
+   "kind": "registrar",
+   "bank": "bigshareonline.com",
+   "domains": [
+    "bigshareonline.com"
+   ]
+  },
+  {
+   "id": "nps",
+   "name": "NPS",
+   "kind": "pension",
+   "bank": "NPS",
+   "domains": [
+    "proteantech.in",
+    "npscra.nsdl.co.in",
+    "npscra.kfintech.com",
+    "camsnps.com",
+    "npstrust.org.in"
+   ]
+  },
+  {
+   "id": "epfo",
+   "name": "EPFO",
+   "kind": "pension",
+   "bank": "EPFO",
+   "domains": [
+    "epfindia.gov.in"
+   ]
+  },
+  {
+   "id": "mf:sbimf.com",
+   "name": "sbimf.com",
+   "kind": "fund",
+   "bank": "sbimf.com",
+   "domains": [
+    "sbimf.com"
+   ]
+  },
+  {
+   "id": "mf:icicipruamc.com",
+   "name": "icicipruamc.com",
+   "kind": "fund",
+   "bank": "icicipruamc.com",
+   "domains": [
+    "icicipruamc.com"
+   ]
+  },
+  {
+   "id": "mf:hdfcfund.com",
+   "name": "hdfcfund.com",
+   "kind": "fund",
+   "bank": "hdfcfund.com",
+   "domains": [
+    "hdfcfund.com"
+   ]
+  },
+  {
+   "id": "mf:nipponindiaim.com",
+   "name": "nipponindiaim.com",
+   "kind": "fund",
+   "bank": "nipponindiaim.com",
+   "domains": [
+    "nipponindiaim.com"
+   ]
+  },
+  {
+   "id": "mf:kotakmf.com",
+   "name": "kotakmf.com",
+   "kind": "fund",
+   "bank": "kotakmf.com",
+   "domains": [
+    "kotakmf.com"
+   ]
+  },
+  {
+   "id": "mf:adityabirlacapital.com",
+   "name": "adityabirlacapital.com",
+   "kind": "fund",
+   "bank": "adityabirlacapital.com",
+   "domains": [
+    "adityabirlacapital.com"
+   ]
+  },
+  {
+   "id": "mf:abslmf.com",
+   "name": "abslmf.com",
+   "kind": "fund",
+   "bank": "abslmf.com",
+   "domains": [
+    "abslmf.com"
+   ]
+  },
+  {
+   "id": "mf:axismf.com",
+   "name": "axismf.com",
+   "kind": "fund",
+   "bank": "axismf.com",
+   "domains": [
+    "axismf.com"
+   ]
+  },
+  {
+   "id": "mf:uti.co.in",
+   "name": "uti.co.in",
+   "kind": "fund",
+   "bank": "uti.co.in",
+   "domains": [
+    "uti.co.in"
+   ]
+  },
+  {
+   "id": "mf:utimf.com",
+   "name": "utimf.com",
+   "kind": "fund",
+   "bank": "utimf.com",
+   "domains": [
+    "utimf.com"
+   ]
+  },
+  {
+   "id": "mf:miraeassetmf.co.in",
+   "name": "miraeassetmf.co.in",
+   "kind": "fund",
+   "bank": "miraeassetmf.co.in",
+   "domains": [
+    "miraeassetmf.co.in"
+   ]
+  },
+  {
+   "id": "mf:dspim.com",
+   "name": "dspim.com",
+   "kind": "fund",
+   "bank": "dspim.com",
+   "domains": [
+    "dspim.com"
+   ]
+  },
+  {
+   "id": "mf:bandhanmf.com",
+   "name": "bandhanmf.com",
+   "kind": "fund",
+   "bank": "bandhanmf.com",
+   "domains": [
+    "bandhanmf.com"
+   ]
+  },
+  {
+   "id": "mf:idfcmf.com",
+   "name": "idfcmf.com",
+   "kind": "fund",
+   "bank": "idfcmf.com",
+   "domains": [
+    "idfcmf.com"
+   ]
+  },
+  {
+   "id": "mf:tataamc.com",
+   "name": "tataamc.com",
+   "kind": "fund",
+   "bank": "tataamc.com",
+   "domains": [
+    "tataamc.com"
+   ]
+  },
+  {
+   "id": "mf:edelweissmf.com",
+   "name": "edelweissmf.com",
+   "kind": "fund",
+   "bank": "edelweissmf.com",
+   "domains": [
+    "edelweissmf.com"
+   ]
+  },
+  {
+   "id": "mf:motilaloswalmf.com",
+   "name": "motilaloswalmf.com",
+   "kind": "fund",
+   "bank": "motilaloswalmf.com",
+   "domains": [
+    "motilaloswalmf.com"
+   ]
+  },
+  {
+   "id": "mf:ppfas.com",
+   "name": "ppfas.com",
+   "kind": "fund",
+   "bank": "ppfas.com",
+   "domains": [
+    "ppfas.com"
+   ]
+  },
+  {
+   "id": "mf:invescomutualfund.com",
+   "name": "invescomutualfund.com",
+   "kind": "fund",
+   "bank": "invescomutualfund.com",
+   "domains": [
+    "invescomutualfund.com"
+   ]
+  },
+  {
+   "id": "mf:assetmanagement.hsbc.co.in",
+   "name": "assetmanagement.hsbc.co.in",
+   "kind": "fund",
+   "bank": "assetmanagement.hsbc.co.in",
+   "domains": [
+    "assetmanagement.hsbc.co.in"
+   ]
+  },
+  {
+   "id": "mf:canararobeco.com",
+   "name": "canararobeco.com",
+   "kind": "fund",
+   "bank": "canararobeco.com",
+   "domains": [
+    "canararobeco.com"
+   ]
+  },
+  {
+   "id": "mf:franklintempletonindia.com",
+   "name": "franklintempletonindia.com",
+   "kind": "fund",
+   "bank": "franklintempletonindia.com",
+   "domains": [
+    "franklintempletonindia.com"
+   ]
+  },
+  {
+   "id": "mf:sundarammutual.com",
+   "name": "sundarammutual.com",
+   "kind": "fund",
+   "bank": "sundarammutual.com",
+   "domains": [
+    "sundarammutual.com"
+   ]
+  },
+  {
+   "id": "mf:licmf.com",
+   "name": "licmf.com",
+   "kind": "fund",
+   "bank": "licmf.com",
+   "domains": [
+    "licmf.com"
+   ]
+  },
+  {
+   "id": "mf:quantmutual.com",
+   "name": "quantmutual.com",
+   "kind": "fund",
+   "bank": "quantmutual.com",
+   "domains": [
+    "quantmutual.com"
+   ]
+  },
+  {
+   "id": "mf:barodabnpparibasmf.in",
+   "name": "barodabnpparibasmf.in",
+   "kind": "fund",
+   "bank": "barodabnpparibasmf.in",
+   "domains": [
+    "barodabnpparibasmf.in"
+   ]
+  },
+  {
+   "id": "mf:unionmf.com",
+   "name": "unionmf.com",
+   "kind": "fund",
+   "bank": "unionmf.com",
+   "domains": [
+    "unionmf.com"
+   ]
+  },
+  {
+   "id": "mf:mahindramanulife.com",
+   "name": "mahindramanulife.com",
+   "kind": "fund",
+   "bank": "mahindramanulife.com",
+   "domains": [
+    "mahindramanulife.com"
+   ]
+  },
+  {
+   "id": "mf:whiteoakamc.com",
+   "name": "whiteoakamc.com",
+   "kind": "fund",
+   "bank": "whiteoakamc.com",
+   "domains": [
+    "whiteoakamc.com"
+   ]
+  },
+  {
+   "id": "mf:navimutualfund.com",
+   "name": "navimutualfund.com",
+   "kind": "fund",
+   "bank": "navimutualfund.com",
+   "domains": [
+    "navimutualfund.com"
+   ]
+  },
+  {
+   "id": "mf:growwmf.in",
+   "name": "growwmf.in",
+   "kind": "fund",
+   "bank": "growwmf.in",
+   "domains": [
+    "growwmf.in"
+   ]
+  },
+  {
+   "id": "mf:zerodhafundhouse.com",
+   "name": "zerodhafundhouse.com",
+   "kind": "fund",
+   "bank": "zerodhafundhouse.com",
+   "domains": [
+    "zerodhafundhouse.com"
+   ]
+  },
+  {
+   "id": "mf:bajajamc.com",
+   "name": "bajajamc.com",
+   "kind": "fund",
+   "bank": "bajajamc.com",
+   "domains": [
+    "bajajamc.com"
+   ]
+  },
+  {
+   "id": "mf:360.one",
+   "name": "360.one",
+   "kind": "fund",
+   "bank": "360.one",
+   "domains": [
+    "360.one"
+   ]
+  },
+  {
+   "id": "mf:jmfinancialmf.com",
+   "name": "jmfinancialmf.com",
+   "kind": "fund",
+   "bank": "jmfinancialmf.com",
+   "domains": [
+    "jmfinancialmf.com"
+   ]
+  },
+  {
+   "id": "mf:itiamc.com",
+   "name": "itiamc.com",
+   "kind": "fund",
+   "bank": "itiamc.com",
+   "domains": [
+    "itiamc.com"
+   ]
+  },
+  {
+   "id": "mf:taurusmutualfund.com",
+   "name": "taurusmutualfund.com",
+   "kind": "fund",
+   "bank": "taurusmutualfund.com",
+   "domains": [
+    "taurusmutualfund.com"
+   ]
+  },
+  {
+   "id": "mf:quantumamc.com",
+   "name": "quantumamc.com",
+   "kind": "fund",
+   "bank": "quantumamc.com",
+   "domains": [
+    "quantumamc.com"
+   ]
+  },
+  {
+   "id": "mf:samcomf.com",
+   "name": "samcomf.com",
+   "kind": "fund",
+   "bank": "samcomf.com",
+   "domains": [
+    "samcomf.com"
+   ]
+  },
+  {
+   "id": "mf:trustmf.com",
+   "name": "trustmf.com",
+   "kind": "fund",
+   "bank": "trustmf.com",
+   "domains": [
+    "trustmf.com"
+   ]
+  },
+  {
+   "id": "mf:heliosmf.in",
+   "name": "heliosmf.in",
+   "kind": "fund",
+   "bank": "heliosmf.in",
+   "domains": [
+    "heliosmf.in"
+   ]
+  },
+  {
+   "id": "mf:oldbridgemf.com",
+   "name": "oldbridgemf.com",
+   "kind": "fund",
+   "bank": "oldbridgemf.com",
+   "domains": [
+    "oldbridgemf.com"
+   ]
+  },
+  {
+   "id": "mf:njmutualfund.com",
+   "name": "njmutualfund.com",
+   "kind": "fund",
+   "bank": "njmutualfund.com",
+   "domains": [
+    "njmutualfund.com"
+   ]
+  },
+  {
+   "id": "mf:shriramamc.in",
+   "name": "shriramamc.in",
+   "kind": "fund",
+   "bank": "shriramamc.in",
+   "domains": [
+    "shriramamc.in"
+   ]
+  },
+  {
+   "id": "mf:angelonemf.com",
+   "name": "angelonemf.com",
+   "kind": "fund",
+   "bank": "angelonemf.com",
+   "domains": [
+    "angelonemf.com"
+   ]
+  },
+  {
+   "id": "mf:boimf.in",
+   "name": "boimf.in",
+   "kind": "fund",
+   "bank": "boimf.in",
+   "domains": [
+    "boimf.in"
+   ]
+  },
+  {
+   "id": "mf:choicemf.com",
+   "name": "choicemf.com",
+   "kind": "fund",
+   "bank": "choicemf.com",
+   "domains": [
+    "choicemf.com"
+   ]
+  },
+  {
+   "id": "mf:unifimf.com",
+   "name": "unifimf.com",
+   "kind": "fund",
+   "bank": "unifimf.com",
+   "domains": [
+    "unifimf.com"
+   ]
+  },
+  {
+   "id": "mf:capitalmindmf.com",
+   "name": "capitalmindmf.com",
+   "kind": "fund",
+   "bank": "capitalmindmf.com",
+   "domains": [
+    "capitalmindmf.com"
+   ]
+  },
+  {
+   "id": "mf:jioblackrockamc.com",
+   "name": "jioblackrockamc.com",
+   "kind": "fund",
+   "bank": "jioblackrockamc.com",
+   "domains": [
+    "jioblackrockamc.com"
+   ]
+  },
+  {
+   "id": "broker:zerodha.com",
+   "name": "zerodha.com",
+   "kind": "broker",
+   "bank": "zerodha.com",
+   "domains": [
+    "zerodha.com",
+    "zerodha.net"
+   ]
+  },
+  {
+   "id": "broker:groww.in",
+   "name": "groww.in",
+   "kind": "broker",
+   "bank": "groww.in",
+   "domains": [
+    "groww.in"
+   ]
+  },
+  {
+   "id": "broker:upstox.com",
+   "name": "upstox.com",
+   "kind": "broker",
+   "bank": "upstox.com",
+   "domains": [
+    "upstox.com",
+    "rksv.in"
+   ]
+  },
+  {
+   "id": "broker:angelone.in",
+   "name": "angelone.in",
+   "kind": "broker",
+   "bank": "angelone.in",
+   "domains": [
+    "angelone.in",
+    "angelbroking.com",
+    "angeltrade.in",
+    "angelbroking.in",
+    "angel-broking.co.in"
+   ]
+  },
+  {
+   "id": "broker:icicidirect.com",
+   "name": "icicidirect.com",
+   "kind": "broker",
+   "bank": "icicidirect.com",
+   "domains": [
+    "icicidirect.com",
+    "icicisecurities.com"
+   ]
+  },
+  {
+   "id": "broker:hdfcsec.com",
+   "name": "hdfcsec.com",
+   "kind": "broker",
+   "bank": "hdfcsec.com",
+   "domains": [
+    "hdfcsec.com"
+   ]
+  },
+  {
+   "id": "broker:kotaksecurities.com",
+   "name": "kotaksecurities.com",
+   "kind": "broker",
+   "bank": "kotaksecurities.com",
+   "domains": [
+    "kotaksecurities.com",
+    "kotakneo.com"
+   ]
+  },
+  {
+   "id": "broker:dhan.co",
+   "name": "dhan.co",
+   "kind": "broker",
+   "bank": "dhan.co",
+   "domains": [
+    "dhan.co"
+   ]
+  },
+  {
+   "id": "broker:5paisa.com",
+   "name": "5paisa.com",
+   "kind": "broker",
+   "bank": "5paisa.com",
+   "domains": [
+    "5paisa.com"
+   ]
+  },
+  {
+   "id": "broker:motilaloswal.com",
+   "name": "motilaloswal.com",
+   "kind": "broker",
+   "bank": "motilaloswal.com",
+   "domains": [
+    "motilaloswal.com"
+   ]
+  },
+  {
+   "id": "broker:paytmmoney.com",
+   "name": "paytmmoney.com",
+   "kind": "broker",
+   "bank": "paytmmoney.com",
+   "domains": [
+    "paytmmoney.com"
+   ]
+  },
+  {
+   "id": "exchange:nse",
+   "name": "NSE",
+   "kind": "broker",
+   "bank": "NSE",
+   "domains": [
+    "nse.co.in",
+    "nseindia.com"
+   ]
+  },
+  {
+   "id": "exchange:bse",
+   "name": "BSE",
+   "kind": "broker",
+   "bank": "BSE",
+   "domains": [
+    "bseindia.com",
+    "bseindia.in"
+   ]
+  },
+  {
+   "id": "wallet:paytm.com",
+   "name": "Paytm",
+   "kind": "wallet",
+   "bank": "Paytm",
+   "domains": [
+    "paytm.com"
+   ]
+  },
+  {
+   "id": "wallet:phonepe.com",
+   "name": "PhonePe",
+   "kind": "wallet",
+   "bank": "PhonePe",
+   "domains": [
+    "phonepe.com"
+   ]
+  },
+  {
+   "id": "wallet:amazonpay.in",
+   "name": "Amazon Pay",
+   "kind": "wallet",
+   "bank": "Amazon Pay",
+   "domains": [
+    "amazonpay.in"
+   ]
+  },
+  {
+   "id": "wallet:mobikwik.com",
+   "name": "MobiKwik",
+   "kind": "wallet",
+   "bank": "MobiKwik",
+   "domains": [
+    "mobikwik.com"
+   ]
+  },
+  {
+   "id": "ins:licindia.in",
+   "name": "licindia.in",
+   "kind": "insurer",
+   "bank": "licindia.in",
+   "domains": [
+    "licindia.in",
+    "licindia.com"
+   ]
+  },
+  {
+   "id": "ins:hdfclife.com",
+   "name": "hdfclife.com",
+   "kind": "insurer",
+   "bank": "hdfclife.com",
+   "domains": [
+    "hdfclife.com"
+   ]
+  },
+  {
+   "id": "ins:iciciprulife.com",
+   "name": "iciciprulife.com",
+   "kind": "insurer",
+   "bank": "iciciprulife.com",
+   "domains": [
+    "iciciprulife.com"
+   ]
+  },
+  {
+   "id": "ins:sbilife.co.in",
+   "name": "sbilife.co.in",
+   "kind": "insurer",
+   "bank": "sbilife.co.in",
+   "domains": [
+    "sbilife.co.in"
+   ]
+  },
+  {
+   "id": "ins:axismaxlife.com",
+   "name": "axismaxlife.com",
+   "kind": "insurer",
+   "bank": "axismaxlife.com",
+   "domains": [
+    "axismaxlife.com",
+    "maxlifeinsurance.com"
+   ]
+  },
+  {
+   "id": "ins:tataaia.com",
+   "name": "tataaia.com",
+   "kind": "insurer",
+   "bank": "tataaia.com",
+   "domains": [
+    "tataaia.com"
+   ]
+  },
+  {
+   "id": "ins:bajajallianzlife.com",
+   "name": "bajajallianzlife.com",
+   "kind": "insurer",
+   "bank": "bajajallianzlife.com",
+   "domains": [
+    "bajajallianzlife.com",
+    "bajajlifeinsurance.com"
+   ]
+  },
+  {
+   "id": "ins:starhealth.in",
+   "name": "starhealth.in",
+   "kind": "insurer",
+   "bank": "starhealth.in",
+   "domains": [
+    "starhealth.in"
+   ]
+  },
+  {
+   "id": "ins:nivabupa.com",
+   "name": "nivabupa.com",
+   "kind": "insurer",
+   "bank": "nivabupa.com",
+   "domains": [
+    "nivabupa.com"
+   ]
+  },
+  {
+   "id": "ins:careinsurance.com",
+   "name": "careinsurance.com",
+   "kind": "insurer",
+   "bank": "careinsurance.com",
+   "domains": [
+    "careinsurance.com"
+   ]
+  },
+  {
+   "id": "ins:icicilombard.com",
+   "name": "icicilombard.com",
+   "kind": "insurer",
+   "bank": "icicilombard.com",
+   "domains": [
+    "icicilombard.com"
+   ]
+  },
+  {
+   "id": "ins:hdfcergo.com",
+   "name": "hdfcergo.com",
+   "kind": "insurer",
+   "bank": "hdfcergo.com",
+   "domains": [
+    "hdfcergo.com"
+   ]
+  }
+ ]
+}

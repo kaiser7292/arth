@@ -106,7 +106,7 @@ function classifyExpense(
   // Primary action — what the user actively did with this record.
   if (row.deleted_at) {
     actions.push("deleted");
-  } else if (row.status === "approved" && row.source === "sms_auto") {
+  } else if (row.status === "approved" && (row.source === "sms_auto" || row.source === "email_auto")) {
     actions.push("approved");
   } else if (row.status === "approved") {
     actions.push("created");
@@ -264,7 +264,7 @@ export async function getAuditLog(
     all.push({
       id: r.id,
       objectType: "forecast",
-      sourceType: r.source === "sms_auto" ? "sms" : "manual",
+      sourceType: r.source === "sms_auto" || r.source === "email_auto" ? "sms" : "manual",
       actionType,
       date: r.due_date ?? r.created_at.slice(0, 10),
       actionTimestamp: r.updated_at || r.created_at,
@@ -432,7 +432,7 @@ export async function getAuditLog(
     all.push({
       id: `edit_${r.id}`,
       objectType: "expense",
-      sourceType: exp.source === "sms_auto" ? "sms" : "manual",
+      sourceType: exp.source === "sms_auto" || exp.source === "email_auto" ? "sms" : "manual",
       actionType: "edited",
       date: exp.date,
       actionTimestamp: r.edited_at,

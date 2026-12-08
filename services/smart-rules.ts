@@ -733,7 +733,7 @@ export async function applyDeferredRuleLinks(expenseIds: string[]): Promise<void
     const rows = await db.getAllAsync<{ id: string; user_id: string; applied_rule_ids: string | null }>(
       `SELECT id, user_id, applied_rule_ids FROM expenses
        WHERE id IN (${placeholders})
-         AND source = 'sms_auto' AND nature = 'realized'
+         AND source IN ('sms_auto', 'email_auto') AND nature = 'realized'
          AND deleted_at IS NULL AND applied_rule_ids IS NOT NULL;`,
       ...expenseIds,
     );

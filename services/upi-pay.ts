@@ -198,7 +198,7 @@ async function recordConfirmed(payment: PendingUpiPayment): Promise<{ expenseId:
      JOIN pending_sms s ON s.expense_id = e.id
      LEFT JOIN financial_accounts fa ON fa.id = e.account_id
      LEFT JOIN payment_modes pm ON pm.id = e.payment_mode_id
-     WHERE e.user_id = ? AND e.nature = 'realized' AND e.source = 'sms_auto' AND e.deleted_at IS NULL
+     WHERE e.user_id = ? AND e.nature = 'realized' AND e.source IN ('sms_auto', 'email_auto') AND e.deleted_at IS NULL
        AND e.raw_source_text IS NOT NULL AND e.status IN ('pending_review', 'approved') AND ABS(e.amount - ?) < 0.005
        AND s.sms_date >= ? AND s.sms_date <= ?
        AND (? IS NULL OR e.account_id IS NULL OR e.account_id = ?)

@@ -674,7 +674,7 @@ export default function ExpenseDetailScreen() {
       // Record category correction for SMS-sourced expenses (smart categorization learning)
       if (
         originalExpense &&
-        originalExpense.source === "sms_auto" &&
+        (originalExpense.source === "sms_auto" || originalExpense.source === "email_auto") &&
         categoryId &&
         categoryId !== originalExpense.category_id &&
         originalExpense.description

@@ -7,7 +7,7 @@
  * Design decisions:
  * - sms_scan_details references pending_sms.id when available (no body duplication)
  * - Stores a 120-char body preview for display purposes (avoids JOIN overhead in list)
- * - Retention: 30 most recent runs kept per source (SMS scans and AI scans each keep their own 30,
+ * - Retention: 30 most recent runs kept per source (SMS, AI and email checks each keep their own 30,
  *   so a few AI test runs never push the SMS history out); older are purged on each new save
  * - source "ai": an on-device AI (Gemini Nano) reading run. Its details use the ai_*
  *   categories and keep the AI's reading as JSON in ai_result (migration 096)
@@ -28,9 +28,20 @@ export type ScanDetailCategory =
   | "ai_not_money"
   | "ai_ignored"
   | "ai_rejected"
-  | "ai_error";
+  | "ai_error"
+  // Email checks (source "email", docs/EMAIL_IMAP_PROPOSAL.md section 12). message_ref = email_messages.id.
+  | "email_matched"
+  | "email_suggested"
+  | "email_missing"
+  | "email_waiting"
+  | "email_needs_look"
+  | "email_statement"
+  | "email_couldnt_read"
+  | "email_handled"
+  | "email_ignored"
+  | "email_error";
 
-export type ScanSource = "sms" | "ai";
+export type ScanSource = "sms" | "ai" | "email";
 
 export interface ScanDetail {
   pendingSmsId?: string | null;
@@ -239,8 +250,8 @@ async function purgeOldRuns(userId: string, source: ScanSource): Promise<void> {
   );
 }
 
-/** Newest first. Both sources by default: SMS and AI runs each keep 30, so the default fits both. */
-export async function getScanRuns(userId: string, limit = 60, source?: ScanSource): Promise<ScanRunRow[]> {
+/** Newest first. Every source by default: SMS, AI and email runs each keep 30, so the default fits all. */
+export async function getScanRuns(userId: string, limit = 90, source?: ScanSource): Promise<ScanRunRow[]> {
   const db = getDatabase();
   const runs = await db.getAllAsync<Omit<ScanRunRow, "category_counts" | "added_count">>(
     `SELECT * FROM sms_scan_runs WHERE user_id = ?${source ? " AND source = ?" : ""}

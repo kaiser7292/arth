@@ -6,6 +6,7 @@
  * Only stores last 4 digits — never full account numbers.
  */
 
+import { forgetAccountInEmail } from "@/services/email/forget";
 import { getDatabase } from "@/database";
 import type { MonthlyTotal } from "@/services/expense-types";
 import { bumpDataVersion } from "@/services/settings";
@@ -182,6 +183,26 @@ export function isValidAccountType(type: string): type is AccountType {
 }
 
 /**
+ * Same account number? Compared on the last 3 or 4 digits, so "304" and "9304" (one ICICI message
+ * says XX304, another XX9304, for the same account) match. Shared with email alert matching.
+ */
+export function sameAccountDigits(stored: string | null | undefined, digits: string): boolean {
+  const have = (stored ?? "").replace(/\D/g, "");
+  const want = digits.replace(/\D/g, "");
+  const n = Math.min(4, have.length, want.length);
+  return n >= 3 && have.slice(-n) === want.slice(-n);
+}
+
+/** Same bank, compared loosely: "HDFC" from a template = "HDFC Bank" from a built-in pattern. */
+export function sameBankName(a: string | null | undefined, b: string | null | undefined): boolean {
+  const key = (name: string | null | undefined) =>
+    (name ?? "").toLowerCase().replace(/\b(bank|ltd|limited|of|india|the)\b/g, "").replace(/[^a-z0-9]/g, "");
+  const x = key(a);
+  const y = key(b);
+  return x.length > 0 && y.length > 0 && (x === y || x.startsWith(y) || y.startsWith(x));
+}
+
+/**
  * Discover or update a financial account from parsed SMS data.
  * Creates the account if it doesn't exist, updates balance/limit info if it does.
  * Returns the account ID.
@@ -224,22 +245,12 @@ export async function discoverOrUpdateAccount(
      ORDER BY is_active DESC, created_at ASC;`,
     userId,
   );
-  const digitsMatch = (id: string) => {
-    const have = (id ?? "").replace(/\D/g, "");
-    const n = Math.min(4, have.length, want.length);
-    return n >= 3 && have.slice(-n) === want.slice(-n);
-  };
+  const digitsMatch = (id: string) => sameAccountDigits(id, want);
   const candidates = [
     ...all.filter((a) => a.account_identifier === parsed.cardLast4),
     ...all.filter((a) => a.account_identifier !== parsed.cardLast4 && digitsMatch(a.account_identifier)),
   ];
-  const bankKey = (name: string | null | undefined) =>
-    (name ?? "").toLowerCase().replace(/\b(bank|ltd|limited|of|india|the)\b/g, "").replace(/[^a-z0-9]/g, "");
-  const sameBank = (name: string) => {
-    const x = bankKey(name);
-    const y = bankKey(parsed.bank);
-    return x.length > 0 && y.length > 0 && (x === y || x.startsWith(y) || y.startsWith(x));
-  };
+  const sameBank = (name: string) => sameBankName(name, parsed.bank);
   const provesCard = parsed.creditLimit != null || parsed.availableCreditLimit != null;
   const existing =
     candidates.find((c) => sameBank(c.bank_name) && c.account_type === accountType) ??
@@ -670,7 +681,7 @@ export async function getAccountLatestStaleCheckDates(
        AND status IN ('approved', 'pending_review')
        AND date >= ? AND date <= ?
        AND (
-         (source = 'sms_auto' AND nature = 'realized')
+         (source IN ('sms_auto', 'email_auto') AND nature = 'realized')
          OR nature = 'credit'
        )
      GROUP BY account_id;`,
@@ -890,6 +901,7 @@ export async function hardDeleteAccount(accountId: string): Promise<boolean> {
     await db.runAsync("DELETE FROM account_credits WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM account_month_balances WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM balance_checkpoints WHERE account_id = ?;", accountId);
+    await forgetAccountInEmail(db, accountId);
     await db.runAsync("DELETE FROM account_payment_modes WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM demat_portfolio_snapshots WHERE account_id = ?;", accountId);
     // Unlink expenses (don't delete them)

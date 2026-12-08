@@ -26,6 +26,8 @@ export interface ReconciliationSession {
   pre_arth_cutoff: string | null;
   /** How the statement reached Arth (migration 103). */
   origin: ReconOrigin;
+  /** The bank email it came from, for origin 'email' (migration 104). */
+  email_message_id?: string | null;
   created_at: string;
   completed_at: string | null;
   deleted_at: string | null;

@@ -21,7 +21,7 @@ import { getDatabase } from "@/database";
 import { autoPopulateAccountMode, findPaymentModeByType } from "@/services/account-master";
 import { findMatchingForecast, findRefundTarget } from "@/services/expense";
 import { applyPartPaymentToRepaymentForecast, findMatchingRepaymentForecast, markRepaymentAsPaid } from "@/services/expense-forecasts";
-import { discoverOrUpdateAccount, handlePaymentReceived, linkExpenseToAccount, updateAccountDues, updateNachInfo } from "@/services/financial-account";
+import { discoverOrUpdateAccount, handlePaymentReceived, linkExpenseToAccount, updateAccountDues, updateAccountFromSMS, updateNachInfo } from "@/services/financial-account";
 import { cleanMerchantName, normalizeMerchantName } from "@/services/merchant-alias";
 import { bumpDataVersion } from "@/services/settings";
 import { categorizeByMerchant } from "@/services/smart-categorizer";
@@ -113,6 +113,30 @@ async function createFromSms(
     }
     await markSmsIgnored(pendingSmsId);
     return { success: true, expenseId: null, isCredit: false, error: null };
+  }
+
+  // An alert email may have added this transaction already (docs/EMAIL_IMAP_PROPOSAL.md 7.4): the
+  // SMS joins it rather than adding a second one, and changes nothing on it.
+  try {
+    const own = await getDatabase().getFirstAsync<{ sms_id: string }>(`SELECT sms_id FROM pending_sms WHERE id = ?;`, pendingSmsId);
+    if (own && !own.sms_id.startsWith("email:")) {
+      const { findEmailTransactionForSms, joinSmsToEmail } = await import("@/services/email/sms-join");
+      const joined = await findEmailTransactionForSms(parsed, smsDate ? formatLocalDate(new Date(smsDate)) : null);
+      if (joined) {
+        // The SMS still brings the account's latest balance ("Avl Bal"), which alert emails rarely
+        // carry. Only the joined transaction's own account is updated: no account is created,
+        // reactivated or re-typed here.
+        try {
+          if (joined.accountId) await updateAccountFromSMS(joined.accountId, parsed, pendingSmsId);
+        } catch (e) {
+          logger.warn("Balance from a joined SMS wasn't saved (non-fatal):", e);
+        }
+        await joinSmsToEmail(pendingSmsId, joined);
+        return { success: true, expenseId: null, isCredit: false, error: null };
+      }
+    }
+  } catch (e) {
+    logger.warn("Checking for a transaction from email failed (non-fatal):", e);
   }
 
   // Credit SMS — create a pending_review credit expense.

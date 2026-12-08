@@ -27,6 +27,7 @@ import {
   type ScanDetailCategory,
 } from "@/services/sms";
 import { listRules } from "@/services/smart-rules";
+import { getEmailMessagesByIds, type EmailMessageRow } from "@/services/email/store";
 import { formatAmount } from "@/utils/format";
 import { formatDate } from "@/utils/date";
 import { isoDate } from "@/utils/local-date";
@@ -41,10 +42,24 @@ const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [
   { value: "sms", label: "SMS" },
   { value: "ai", label: "AI" },
 ];
+const EMAIL_OPTION: { value: SourceFilter; label: string } = { value: "email", label: "Email" };
 
 const SMS_CATEGORIES: ScanDetailCategory[] = ["hardcoded", "template", "filtered", "unrecognized", "skipped"];
 const AI_CATEGORIES: ScanDetailCategory[] = ["ai_transaction", "ai_not_money", "ai_ignored", "ai_rejected", "ai_error"];
+const EMAIL_CATEGORIES: ScanDetailCategory[] = [
+  "email_matched",
+  "email_suggested",
+  "email_missing",
+  "email_waiting",
+  "email_needs_look",
+  "email_statement",
+  "email_couldnt_read",
+  "email_handled",
+  "email_ignored",
+  "email_error",
+];
 const isAiCategory = (c: string) => c.startsWith("ai_");
+const isEmailCategory = (c: string) => c.startsWith("email_");
 
 /** created_at is SQLite UTC ("YYYY-MM-DD HH:MM:SS"). The T form parses reliably on Hermes. */
 function runCreatedAt(createdAt: string): Date {
@@ -65,6 +80,16 @@ function countsOf(run: ScanRunRow): Record<ScanDetailCategory, number> {
     ai_ignored: c.ai_ignored ?? 0,
     ai_rejected: c.ai_rejected ?? 0,
     ai_error: c.ai_error ?? 0,
+    email_matched: c.email_matched ?? 0,
+    email_suggested: c.email_suggested ?? 0,
+    email_missing: c.email_missing ?? 0,
+    email_waiting: c.email_waiting ?? 0,
+    email_needs_look: c.email_needs_look ?? 0,
+    email_statement: c.email_statement ?? 0,
+    email_couldnt_read: c.email_couldnt_read ?? 0,
+    email_handled: c.email_handled ?? 0,
+    email_ignored: c.email_ignored ?? 0,
+    email_error: c.email_error ?? 0,
   };
 }
 
@@ -121,6 +146,17 @@ const CATEGORY_META: Record<
   ai_ignored: { label: "On ignored accounts", icon: "eye-off-outline", colorKey: "warning" },
   ai_rejected: { label: "Couldn't use the reading", icon: "alert-circle-outline", colorKey: "warning" },
   ai_error: { label: "No answer", icon: "close-circle-outline", colorKey: "danger" },
+  // Email checks (docs/EMAIL_IMAP_PROPOSAL.md section 12).
+  email_matched: { label: "In Arth", icon: "checkmark-circle-outline", colorKey: "success" },
+  email_suggested: { label: "Details to add", icon: "create-outline", colorKey: "info" },
+  email_missing: { label: "Missing from Arth", icon: "add-circle-outline", colorKey: "warning" },
+  email_waiting: { label: "Waiting", icon: "hourglass-outline", colorKey: "info" },
+  email_needs_look: { label: "Needs a look", icon: "eye-outline", colorKey: "warning" },
+  email_statement: { label: "Statements", icon: "document-text-outline", colorKey: "info" },
+  email_couldnt_read: { label: "Couldn't read", icon: "help-circle-outline", colorKey: "danger" },
+  email_handled: { label: "Already handled", icon: "checkmark-done-outline", colorKey: "success" },
+  email_ignored: { label: "Ignored", icon: "eye-off-outline", colorKey: "warning" },
+  email_error: { label: "Error", icon: "close-circle-outline", colorKey: "danger" },
 };
 
 export default function SmsScanRunsScreen() {
@@ -133,6 +169,9 @@ export default function SmsScanRunsScreen() {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const shownRuns = useMemo(() => (sourceFilter === "all" ? runs : runs.filter((r) => r.source === sourceFilter)), [runs, sourceFilter]);
   const hasAiRuns = runs.some((r) => r.source === "ai");
+  const hasEmailRuns = runs.some((r) => r.source === "email");
+  const sourceOptions = useMemo(() => (hasEmailRuns ? [...SOURCE_OPTIONS.slice(0, 2), EMAIL_OPTION, SOURCE_OPTIONS[2]] : SOURCE_OPTIONS), [hasEmailRuns]);
+  const [emailRows, setEmailRows] = useState<Map<string, EmailMessageRow>>(new Map());
   const toast = useToast();
   const [openAiId, setOpenAiId] = useState<string | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
@@ -192,6 +231,11 @@ export default function SmsScanRunsScreen() {
     setDetailsLoading(true);
     const [d, rules] = await Promise.all([getScanRunDetails(run.id), listRules()]);
     setDetails(d);
+    if (run.source === "email") {
+      const ids = d.map((x) => x.message_ref).filter((x): x is string => !!x);
+      const rows = await getEmailMessagesByIds(ids).catch(() => new Map<string, EmailMessageRow>());
+      if (openRunRef.current === run.id) setEmailRows(rows);
+    }
     const templateIds = d.map((x) => x.matched_template_id).filter((x): x is string => !!x);
     const sources = await templateSourcesOf(templateIds).catch(() => ({}));
     // Another run opened meanwhile: its labels, not these.
@@ -284,6 +328,7 @@ export default function SmsScanRunsScreen() {
 
   function renderRunCard({ item }: { item: ScanRunRow }) {
     if (item.source === "ai") return renderAiRunCard(item);
+    if (item.source === "email") return renderEmailRunCard(item);
     const accountLabel = item.account_ids
       ? `${JSON.parse(item.account_ids).length} account${JSON.parse(item.account_ids).length > 1 ? "s" : ""}`
       : "All accounts";
@@ -315,7 +360,7 @@ export default function SmsScanRunsScreen() {
               <Text className="text-body font-semibold text-foreground">
                 {item.is_manual ? "Manual scan" : "Auto scan"}
               </Text>
-              {hasAiRuns && <Chip variant="status" tone="neutral" label="SMS" className="ml-1.5" />}
+              {(hasAiRuns || hasEmailRuns) && <Chip variant="status" tone="neutral" label="SMS" className="ml-1.5" />}
             </View>
             {/* What came of it, at a glance (board "Scan history") */}
             {totalExpenses > 0 ? (
@@ -407,13 +452,55 @@ export default function SmsScanRunsScreen() {
     );
   }
 
+  // An email check: "14 read · 11 in Arth · 2 to review · 1 couldn't read" (section 12).
+  function renderEmailRunCard(item: ScanRunRow) {
+    const counts = countsOf(item);
+    const createdAt = runCreatedAt(item.created_at);
+    const timeStr = createdAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const dateStr = formatDate(isoDate(createdAt));
+    const inArth = counts.email_matched + counts.email_suggested;
+    return (
+      <Pressable onPress={() => openDrilldown(item)} className="mb-3" accessibilityRole="button">
+        <Card>
+          <View className="flex-row items-center justify-between mb-2">
+            <View className="flex-row items-center flex-1">
+              <View className="w-7 h-7 rounded-full items-center justify-center mr-2" style={{ backgroundColor: theme.alpha("primary", 0.09) }}>
+                <Ionicons name="mail-outline" size={14} color={theme.primary} />
+              </View>
+              <Text className="text-body font-semibold text-foreground">{item.is_manual ? "Email check" : "Auto email check"}</Text>
+              <Chip variant="status" tone="primary" label="Email" className="ml-1.5" />
+            </View>
+            {counts.email_missing > 0 ? (
+              <View className="rounded-pill px-2 justify-center" style={{ height: 22, backgroundColor: theme.alpha("warning", 0.1) }}>
+                <Text className="text-label font-semibold" style={{ color: theme.warning }}>{counts.email_missing} to review</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text className="text-label text-faint-foreground mb-2" numberOfLines={2}>
+            {dateStr} · {timeStr}
+          </Text>
+          <View className="flex-row flex-wrap items-center" style={{ gap: 4 }}>
+            <FunnelPill label={`${item.sms_read_count} read`} />
+            {inArth > 0 && <FunnelPill label={`${inArth} in Arth`} colorKey="success" />}
+            {counts.email_suggested > 0 && <FunnelPill label={`${counts.email_suggested} with details`} />}
+            {counts.email_statement > 0 && <FunnelPill label={`${counts.email_statement} statement${counts.email_statement === 1 ? "" : "s"}`} />}
+            {counts.email_needs_look > 0 && <FunnelPill label={`${counts.email_needs_look} need a look`} colorKey="warning" />}
+            {counts.email_couldnt_read > 0 && <FunnelPill label={`${counts.email_couldnt_read} couldn't read`} colorKey="danger" />}
+          </View>
+          {item.error && <Text className="text-label text-danger mt-1">{item.error}</Text>}
+        </Card>
+      </Pressable>
+    );
+  }
+
   // ─── Drilldown View ───
 
   function renderDrilldown() {
     if (!selectedRun) return null;
 
     const ai = selectedRun.source === "ai";
-    const categories = ai ? AI_CATEGORIES : SMS_CATEGORIES;
+    const email = selectedRun.source === "email";
+    const categories = ai ? AI_CATEGORIES : email ? EMAIL_CATEGORIES : SMS_CATEGORIES;
     const counts = countsOf(selectedRun);
 
     const filterReasons = details
@@ -436,11 +523,17 @@ export default function SmsScanRunsScreen() {
               {selectedRun.sms_read_count}
             </Text>
             <Text className="text-meta text-muted-foreground">
-              {ai ? "messages read by on-device AI" : "SMS read"}
+              {ai ? "messages read by on-device AI" : email ? "emails read" : "SMS read"}
             </Text>
           </View>
           {ai && selectedRun.label ? <Text className="text-label text-faint-foreground mt-0.5">{selectedRun.label}</Text> : null}
-          {ai ? (
+          {email ? (
+            <View className="mt-2 flex-row flex-wrap">
+              <MiniStat label="In Arth" value={counts.email_matched + counts.email_suggested} color={theme.success} />
+              <MiniStat label="To review" value={counts.email_missing} color={theme.warning} />
+              <MiniStat label="Statements" value={counts.email_statement} color={theme.primary} />
+            </View>
+          ) : ai ? (
             <View className="mt-2 flex-row flex-wrap">
               <MiniStat label="Money" value={counts.ai_transaction} color={theme.success} />
               <MiniStat label="Not money" value={counts.ai_not_money} color={theme.mutedForeground} />
@@ -470,7 +563,7 @@ export default function SmsScanRunsScreen() {
               Completed in {secs(selectedRun.duration_ms)}
             </Text>
           )}
-          {ai && selectedRun.error ? <Text className="text-label text-warning mt-1">{selectedRun.error}</Text> : null}
+          {(ai || email) && selectedRun.error ? <Text className="text-label text-warning mt-1">{selectedRun.error}</Text> : null}
         </Card>
 
         {/* Category cards */}
@@ -528,7 +621,7 @@ export default function SmsScanRunsScreen() {
             ListEmptyComponent={
               <View className="items-center py-8">
                 <Text className="text-meta text-muted-foreground">
-                  {ai ? "No messages were read in this run" : "No SMS in this scan"}
+                  {ai ? "No messages were read in this run" : email ? "No new emails in this check" : "No SMS in this scan"}
                 </Text>
               </View>
             }
@@ -587,6 +680,8 @@ export default function SmsScanRunsScreen() {
           renderItem={({ item: row }) =>
             row.type === "heading" ? (
               <GroupHeading label={row.label} count={row.count} total={row.total} signed={false} inset={false} open={row.open} onToggle={row.onToggle} noun={row.noun} />
+            ) : isEmailCategory(row.item.category) ? (
+              <EmailDetailCard detail={row.item} />
             ) : isAiCategory(row.item.category) ? (
               <AiDetailCard detail={row.item} />
             ) : (
@@ -814,6 +909,71 @@ export default function SmsScanRunsScreen() {
     );
   }
 
+  // One email: what was read, which reader, and what came of it.
+  function EmailDetailCard({ detail }: { detail: ScanDetailRow }) {
+    const e = detail.message_ref ? emailRows.get(detail.message_ref) : undefined;
+    const dateStr = detail.sms_date ? new Date(detail.sms_date).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
+    const expenseId = e?.created_expense_id ?? e?.matched_expense_id ?? null;
+    return (
+      <View className="mb-2">
+        <Card>
+          <View className="flex-row items-center justify-between mb-1">
+            <Text className="text-label font-semibold text-muted-foreground flex-1 mr-2" numberOfLines={1}>
+              {detail.sms_address ?? "Unknown sender"}
+            </Text>
+            {dateStr && <Text className="text-label text-faint-foreground">{dateStr}</Text>}
+          </View>
+          {e?.subject ? (
+            <Text className="text-meta text-foreground mb-1.5" numberOfLines={2}>
+              {e.subject}
+            </Text>
+          ) : null}
+          {(detail.parsed_amount != null || e?.account_last4 || e?.reference_no || detail.parsed_merchant) && (
+            <View className="border-t border-border pt-2">
+              {detail.parsed_amount != null && (
+                <ParsedRow label="Amount" value={`${formatAmount(detail.parsed_amount)}${detail.parsed_type ? ` · ${detail.parsed_type}` : ""}`} />
+              )}
+              {e?.account_last4 && <ParsedRow label="Account" value={`••${e.account_last4}`} />}
+              {detail.parsed_merchant && <ParsedRow label="Merchant" value={detail.parsed_merchant} />}
+              {e?.reference_no && <ParsedRow label="Reference" value={e.reference_no} />}
+              {e?.reader && e.kind === "alert" && <ParsedRow label="Read by" value={e.reader === "pattern" ? "Pattern" : e.reader} isAccent />}
+              {e?.attachment_name && <ParsedRow label="File" value={e.attachment_name} />}
+              {e?.genuine === "arc_pass" && <ParsedRow label="Sender" value="Confirmed through forwarding" />}
+            </View>
+          )}
+          {detail.filter_reason ? <Text className="text-label text-muted-foreground mt-1.5">{detail.filter_reason}</Text> : null}
+          <View className="flex-row flex-wrap mt-1" style={{ gap: 12 }}>
+            {expenseId && (
+              <Pressable onPress={() => router.push(`/expense/${expenseId}`)} className="py-1.5" accessibilityRole="button">
+                <Text className="text-label font-medium" style={{ color: theme.primary }}>Open the transaction</Text>
+              </Pressable>
+            )}
+            {e?.recon_session_id && (
+              <Pressable onPress={() => router.push(`/settings/reconciliation/${e.recon_session_id}`)} className="py-1.5" accessibilityRole="button">
+                <Text className="text-label font-medium" style={{ color: theme.primary }}>Open the reconciliation</Text>
+              </Pressable>
+            )}
+            {detail.category === "email_suggested" && (
+              <Pressable onPress={() => router.push("/settings/email/details")} className="py-1.5" accessibilityRole="button">
+                <Text className="text-label font-medium" style={{ color: theme.primary }}>Details from email</Text>
+              </Pressable>
+            )}
+            {(e?.status === "needs_password" || e?.status === "needs_look") && (
+              <Pressable onPress={() => router.push("/settings/email")} className="py-1.5" accessibilityRole="button">
+                <Text className="text-label font-medium" style={{ color: theme.primary }}>Open Bank emails</Text>
+              </Pressable>
+            )}
+            {detail.category === "email_handled" && expenseId == null && e?.kind === "alert" && (
+              <Pressable onPress={() => router.push("/settings/recycle-bin")} className="py-1.5" accessibilityRole="button">
+                <Text className="text-label font-medium" style={{ color: theme.primary }}>Open the recycle bin</Text>
+              </Pressable>
+            )}
+          </View>
+        </Card>
+      </View>
+    );
+  }
+
   function ParsedRow({ label, value, isWarning, isAccent }: { label: string; value: string; isWarning?: boolean; isAccent?: boolean }) {
     const valueColor = isWarning
       ? theme.warning
@@ -895,7 +1055,7 @@ export default function SmsScanRunsScreen() {
     viewMode === "list"
       ? "Scan history"
       : viewMode === "drilldown" && selectedRun
-        ? `Scan · ${formatDate(isoDate(runCreatedAt(selectedRun.created_at)))}`
+        ? `${selectedRun.source === "email" ? "Email check" : "Scan"} · ${formatDate(isoDate(runCreatedAt(selectedRun.created_at)))}`
         : selectedCategory
           ? CATEGORY_META[selectedCategory].label
           : "Details";
@@ -936,16 +1096,16 @@ export default function SmsScanRunsScreen() {
               windowSize={7}
               data={shownRuns}
               ListHeaderComponent={
-                hasAiRuns ? (
+                hasAiRuns || hasEmailRuns ? (
                   <View className="mb-3">
-                    <Segmented options={SOURCE_OPTIONS} value={sourceFilter} onChange={setSourceFilter} />
+                    <Segmented options={sourceOptions} value={sourceFilter} onChange={setSourceFilter} />
                   </View>
                 ) : null
               }
               ListEmptyComponent={
                 <View className="items-center py-8">
                   <Text className="text-meta text-muted-foreground">
-                    {sourceFilter === "ai" ? "No AI scans yet" : "No SMS scans yet"}
+                    {sourceFilter === "ai" ? "No AI scans yet" : sourceFilter === "email" ? "No email checks yet" : "No SMS scans yet"}
                   </Text>
                 </View>
               }
