@@ -91,7 +91,7 @@ export const migration: Migration = {
     }
     await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_expenses_reference_no ON expenses(account_id, reference_no);`);
 
-    // Added after the first test builds: a database that already ran this migration gets it here.
+    // Belt and braces for a hand-made table without the column; runMigrations never re-runs 104 itself.
     const emailCols = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(email_messages);`);
     if (!emailCols.some((c) => c.name === "joined_sms_id")) {
       await db.execAsync(`ALTER TABLE email_messages ADD COLUMN joined_sms_id TEXT;`);
