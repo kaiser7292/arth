@@ -80,7 +80,7 @@ Build takes 3–8 minutes. Outputs:
 - APK (GitHub): `android/app/build/outputs/apk/release/app-arm64-v8a-release.apk`
 - AAB (Play Store): `android/app/build/outputs/bundle/release/app-release.aab`
 
-> **Note:** Both contain arm64-v8a code only. `withArmOnly` pins `reactNativeArchitectures=arm64-v8a` in `gradle.properties`; the React Native gradle plugin turns that into `ndk.abiFilters`, which filters prebuilt libraries (Hermes, libreactnative…) as well as compiled ones, for APK and AAB. This cuts the APK from ~210 MB to ~120 MB. 32-bit-only phones show "not compatible" on Play. The plugin also names the Gradle output `app-arm64-v8a-release.apk`; it's copied to `Arth-X.Y.Z.apk` for the GitHub release (Step 4).
+> **Note:** Both contain arm64-v8a code only. `withArmOnly` pins `reactNativeArchitectures=arm64-v8a` in `gradle.properties`; the React Native gradle plugin turns that into `ndk.abiFilters`, which filters prebuilt libraries (Hermes, libreactnative…) as well as compiled ones, for APK and AAB. This cuts the APK from ~210 MB to ~120 MB. 32-bit-only phones show "not compatible" on Play. The plugin also names the Gradle output `app-arm64-v8a-release.apk`. That APK is only for installing by hand; it never goes on a GitHub release (Step 4).
 
 ### Step 3b — Verify before publishing
 ```powershell
@@ -192,7 +192,7 @@ Release builds (APK and AAB) are signed with the **Arth release key** by the `wi
 - Build reads `~/.arth/signing.properties` (or the path in `ARTH_SIGNING_PROPERTIES`) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. Outside the repo; never commit it.
 - SHA-256 fingerprint: `4D:D5:90:CD:90:CA:6F:32:A9:3C:0B:6F:C6:A4:D4:DD:57:AA:52:72:97:74:01:6C:04:9C:34:E6:27:67:FA:EB`
 - A release build **fails** if the properties file is missing, rather than falling back to the public debug key (a debug-signed APK can't update release-signed installs). `ARTH_ALLOW_DEBUG_SIGNING=1` overrides this for throwaway builds.
-- GitHub Actions uses the same file: the self-hosted runner runs on this PC as the same Windows user.
+- GitHub Actions doesn't build Android and there is no self-hosted runner. The only workflow is the unsigned iPhone build (`build-ios-unsigned.yml`).
 - **The key cannot be recreated.** Losing it means no more updates on Play or GitHub. Backups: password manager + offline copy.
 
 Builds up to v4.1.6 were signed with the public debug key. Moving to the release key requires a one-time backup, uninstall, reinstall, restore.
