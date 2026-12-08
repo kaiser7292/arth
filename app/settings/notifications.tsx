@@ -6,6 +6,7 @@
  */
 
 import { useState, useCallback } from "react";
+import { emailReadingAvailable, getConnectedAddress } from "@/services/email/settings";
 
 import { View, Switch, ScrollView } from "react-native";
 import { isBrokerHistoryOn } from "@/services/broker-history/enabled";
@@ -82,6 +83,9 @@ export default function NotificationPreferencesScreen() {
   const [upcoming, setUpcoming] = useState(() => isNotificationEnabled("upcoming_due"));
   const [scheduledBackup, setScheduledBackup] = useState(() => isNotificationEnabled("scheduled_backup"));
   const [newTransaction, setNewTransaction] = useState(() => isNotificationEnabled("new_transaction"));
+  const [bankEmails, setBankEmails] = useState(() => isNotificationEnabled("bank_emails"));
+  // Shown once an inbox is connected (docs/EMAIL_IMAP_PROPOSAL.md 3.3).
+  const [emailConnected] = useState(() => emailReadingAvailable() && getConnectedAddress() != null);
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
 
   // Check permission on mount
@@ -120,6 +124,9 @@ export default function NotificationPreferencesScreen() {
       case "new_transaction":
         setNewTransaction(value);
         syncTransactionAlertTasks().catch(() => {});
+        break;
+      case "bank_emails":
+        setBankEmails(value);
         break;
     }
   }, [permissionGranted, alert]);
@@ -165,6 +172,18 @@ export default function NotificationPreferencesScreen() {
             enabled={newTransaction}
             onToggle={handleToggle}
           />
+
+          {emailConnected && (
+            <NotifToggle
+              icon="mail-outline"
+              iconColor={theme.primary}
+              title="Bank emails"
+              subtitle="Once per email check, only when something needs you: a missing transaction, a statement or details to add"
+              category="bank_emails"
+              enabled={bankEmails}
+              onToggle={handleToggle}
+            />
+          )}
 
           <NotifToggle
             icon="alert-circle-outline"

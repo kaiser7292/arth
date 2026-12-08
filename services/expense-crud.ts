@@ -1,4 +1,5 @@
 import { IN_RECYCLE_BIN } from "@/utils/start-date-marker";
+import { forgetExpensesInEmail } from "@/services/email/forget";
 import { getDatabase } from "@/database";
 import { FILL_MODE_FROM_ACCOUNT_SQL, FOLLOW_CATEGORY_SQL } from "@/services/expense-defaults";
 import { syncSettlementLinkedHisaabEntry } from "@/services/account-credit";
@@ -329,7 +330,7 @@ export async function updateExpense(
   // Auto-learn merchant alias: old SMS merchant name → user's preferred name
   if (
     input.merchant_name !== undefined &&
-    oldExpense?.source === "sms_auto" &&
+    (oldExpense?.source === "sms_auto" || oldExpense?.source === "email_auto") &&
     oldExpense.merchant_name &&
     input.merchant_name &&
     oldExpense.merchant_name !== input.merchant_name
@@ -629,6 +630,7 @@ export async function permanentlyDeleteExpense(id: string, opts: { keepPayback?:
     await db.runAsync("UPDATE expenses SET refund_of_expense_id = NULL WHERE refund_of_expense_id = ?;", id);
     await db.runAsync("UPDATE expenses SET matched_forecast_id = NULL WHERE matched_forecast_id = ?;", id);
     await db.runAsync("DELETE FROM pending_sms WHERE expense_id = ?;", id);
+    await forgetExpensesInEmail(db, "?", [id]);
     // On-device AI's questions about this transaction (category, what it was).
     await db.runAsync("DELETE FROM ai_jobs WHERE ref_id = ? AND kind IN ('category', 'context');", id);
     // v15.12.0: drop any "linked settlement" hisaab rows tied to this expense —
@@ -831,6 +833,7 @@ async function purgeWhere(condition: string, params: (string | number)[]): Promi
     await db.runAsync(`UPDATE expenses SET refund_of_expense_id = NULL WHERE refund_of_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
     await db.runAsync(`UPDATE expenses SET matched_forecast_id = NULL WHERE matched_forecast_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
     await db.runAsync(`UPDATE pending_sms SET expense_id = NULL WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
+    await forgetExpensesInEmail(db, `SELECT id FROM expenses WHERE ${condition}`, params);
     // v15.12.0: drop "linked settlement" rows before unlinking — same reason
     // as the single-row permanentlyDeleteExpense path.
     await db.runAsync(
@@ -1007,7 +1010,7 @@ export async function approveExpense(id: string): Promise<void> {
     id,
   );
 
-  if (row && row.nature === "credit" && !row.account_id && row.source === "sms_auto" && row.raw_source_text) {
+  if (row && row.nature === "credit" && !row.account_id && (row.source === "sms_auto" || row.source === "email_auto") && row.raw_source_text) {
     try {
       const parsed = parseBankSMS(row.raw_source_text);
       if (parsed && parsed.cardLast4) {
@@ -1143,7 +1146,7 @@ export async function approveExpenses(ids: string[]): Promise<void> {
     `SELECT id, user_id, raw_source_text FROM expenses
      WHERE id IN (${placeholders})
        AND nature = 'credit' AND account_id IS NULL
-       AND source = 'sms_auto' AND raw_source_text IS NOT NULL;`,
+       AND source IN ('sms_auto', 'email_auto') AND raw_source_text IS NOT NULL;`,
     ...ids,
   );
 
@@ -1476,7 +1479,7 @@ export async function remapExpenses(
     `SELECT id, raw_source_text FROM expenses
      WHERE user_id = ? AND deleted_at IS NULL
        AND payment_mode_id IS NULL
-       AND source = 'sms_auto'
+       AND source IN ('sms_auto', 'email_auto')
        AND raw_source_text IS NOT NULL
      ORDER BY date DESC;`,
     userId,

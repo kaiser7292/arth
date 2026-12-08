@@ -34,6 +34,8 @@ export const ALLOWED_DEEP_LINK_SCREENS = new Set([
   "settings/recurring-rules",
   "settings/audit-log",
   "settings/backup-restore",
+  "settings/email",
+  "settings/email/details",
   "settings/budget-config",
   "settings/home-cards",
   "insights",

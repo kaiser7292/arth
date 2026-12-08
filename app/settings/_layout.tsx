@@ -11,6 +11,10 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="categories" options={{ title: "Categories" }} />
       <Stack.Screen name="speed" options={{ title: "Speed diagnostics" }} />
       <Stack.Screen name="email-spike" options={{ title: "Email connection test" }} />
+      <Stack.Screen name="email/index" options={{ title: "Bank emails" }} />
+      <Stack.Screen name="email/connect" options={{ title: "Connect an inbox" }} />
+      <Stack.Screen name="email/details" options={{ title: "Details from email" }} />
+      <Stack.Screen name="email/password" options={{ title: "Statement from email" }} />
       <Stack.Screen name="category-edit" options={{ title: "Category" }} />
       <Stack.Screen name="category-organise" options={{ title: "Organise categories" }} />
       <Stack.Screen name="payment-modes" options={{ title: "Payment Modes" }} />

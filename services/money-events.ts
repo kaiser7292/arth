@@ -434,7 +434,7 @@ export async function recheckSelfTransfers(userId: string): Promise<number> {
   const db = getDatabase();
   const rows = await db.getAllAsync<{ id: string; nature: string; raw_source_text: string }>(
     `SELECT id, nature, raw_source_text FROM expenses
-      WHERE user_id = ? AND source = 'sms_auto' AND status = 'pending_review' AND deleted_at IS NULL
+      WHERE user_id = ? AND source IN ('sms_auto', 'email_auto') AND status = 'pending_review' AND deleted_at IS NULL
         AND nature IN ('realized', 'credit') AND raw_source_text IS NOT NULL
         AND money_event IS NULL AND (reclassified_as_transfer IS NULL OR reclassified_as_transfer = 0)
         AND refund_of_expense_id IS NULL

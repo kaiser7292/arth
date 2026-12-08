@@ -140,7 +140,7 @@ export async function getBalanceSourceInfo(
             AND deleted_at IS NULL
             AND date > ?
             AND (
-              (source = 'sms_auto' AND nature = 'realized')
+              (source IN ('sms_auto', 'email_auto') AND nature = 'realized')
               OR
               nature = 'credit'
             );`,

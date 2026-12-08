@@ -10,6 +10,7 @@
  */
 
 import { IN_RECYCLE_BIN } from "@/utils/start-date-marker";
+import { forgetExpensesInEmail } from "@/services/email/forget";
 import { getDatabase } from "@/database";
 import { bumpDataVersion } from "@/services/settings";
 import { round2 } from "@/utils/math";
@@ -313,6 +314,7 @@ export async function hardDeleteCredit(creditId: string): Promise<void> {
       `DELETE FROM pending_sms WHERE expense_id = ?;`,
       creditId,
     );
+    await forgetExpensesInEmail(db, "?", [creditId]);
     await db.runAsync(
       `DELETE FROM expenses WHERE id = ? AND nature = 'credit' AND ${IN_RECYCLE_BIN};`,
       creditId,
@@ -349,6 +351,7 @@ export async function purgeAllDeletedCredits(userId: string): Promise<number> {
        );`,
       userId,
     );
+    await forgetExpensesInEmail(db, `SELECT id FROM expenses WHERE user_id = ? AND nature = 'credit' AND ${IN_RECYCLE_BIN}`, [userId]);
     const result = await db.runAsync(
       `DELETE FROM expenses WHERE user_id = ? AND nature = 'credit' AND ${IN_RECYCLE_BIN};`,
       userId,

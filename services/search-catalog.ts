@@ -290,6 +290,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("cards-setting", "Customise Arth", "options-outline", "/settings/customise", "home cards tabs features"),
   go("region-go", "Region", "globe-outline", "/settings/region"),
   go("speed", "Speed diagnostics", "speedometer-outline", "/settings/speed", "slow loading performance diagnostics"),
+  go("bank-emails", "Bank emails", "mail-outline", "/settings/email", "imap gmail inbox statements alerts email", undefined, "email-reading"),
   go("email-spike", "Email connection test", "mail-outline", "/settings/email-spike", "imap gmail spike bank emails", undefined, "email-reading"),
   go("start-date", "Start date", "calendar-clear-outline", "/settings/start-date", "ignore before counting from"),
   go("notif-go", "Notifications", "notifications-outline", "/settings/notifications"),

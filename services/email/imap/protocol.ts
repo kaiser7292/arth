@@ -60,12 +60,24 @@ export function quote(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-/** Reads one complete response at a time from a stream of chunks, however the chunks are cut. */
+/**
+ * Reads one complete response at a time from a stream of chunks, however the chunks are cut.
+ * The buffer grows by doubling and is read from an offset, so a 15 MB attachment arriving in
+ * 64 KB chunks is copied a few times, not once per chunk.
+ */
 export class ResponseReader {
-  private buf: Uint8Array = new Uint8Array(0);
+  private buf: Uint8Array = new Uint8Array(64 * 1024);
+  private start = 0;
+  private end = 0;
   private ended = false;
+  /** Where the CRLF search stopped last time, so a long line isn't searched again from the start. */
+  private scanned = 0;
 
   constructor(private readonly source: () => Promise<Uint8Array | null>) {}
+
+  private get length(): number {
+    return this.end - this.start;
+  }
 
   private async fill(): Promise<void> {
     if (this.ended) throw new ImapError("The mail server closed the connection.", "closed");
@@ -74,38 +86,58 @@ export class ResponseReader {
       this.ended = true;
       throw new ImapError("The mail server closed the connection.", "closed");
     }
-    const next = new Uint8Array(this.buf.length + chunk.length);
-    next.set(this.buf);
-    next.set(chunk, this.buf.length);
-    this.buf = next;
+    if (this.end + chunk.length > this.buf.length) {
+      const needed = this.length + chunk.length;
+      if (needed > this.buf.length / 2 || this.start === 0) {
+        let size = this.buf.length;
+        while (size < needed * 2) size *= 2;
+        const next = new Uint8Array(size);
+        next.set(this.buf.subarray(this.start, this.end));
+        this.buf = next;
+      } else {
+        this.buf.copyWithin(0, this.start, this.end);
+      }
+      this.scanned -= this.start;
+      this.end -= this.start;
+      this.start = 0;
+    }
+    this.buf.set(chunk, this.end);
+    this.end += chunk.length;
   }
 
   private crlfAt(): number {
-    for (let i = 0; i + 1 < this.buf.length; i++) {
+    for (let i = Math.max(this.start, this.scanned); i + 1 < this.end; i++) {
       if (this.buf[i] === 0x0d && this.buf[i + 1] === 0x0a) return i;
     }
+    this.scanned = Math.max(this.start, this.end - 1);
     return -1;
+  }
+
+  private take(n: number): Uint8Array {
+    const out = this.buf.slice(this.start, this.start + n);
+    this.start += n;
+    this.scanned = this.start;
+    return out;
   }
 
   async next(): Promise<RawResponse> {
     let text = "";
     const literals: Uint8Array[] = [];
     for (;;) {
-      let end = this.crlfAt();
-      while (end < 0) {
+      let at = this.crlfAt();
+      while (at < 0) {
         await this.fill();
-        end = this.crlfAt();
+        at = this.crlfAt();
       }
-      const line = latin1(this.buf.subarray(0, end));
-      this.buf = this.buf.subarray(end + 2);
+      const line = latin1(this.take(at - this.start));
+      this.take(2);
       text += line;
       const m = /\{(\d+)\}$/.exec(line);
       if (!m) return { text, literals };
       const size = Number(m[1]);
       if (size > MAX_LITERAL_BYTES) throw new ImapError("The mail server sent something far larger than expected.", "protocol");
-      while (this.buf.length < size) await this.fill();
-      literals.push(this.buf.slice(0, size));
-      this.buf = this.buf.subarray(size);
+      while (this.length < size) await this.fill();
+      literals.push(this.take(size));
     }
   }
 }

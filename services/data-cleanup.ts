@@ -8,6 +8,7 @@
  */
 
 import { clearHealthSnapshot } from "@/services/reports/health-snapshot";
+import { forgetAllEmail, forgetExpensesInEmail } from "@/services/email/forget";
 import { getDatabase } from "@/database";
 import { dropBinnedPaybackEntries } from "@/services/hisaab-payback";
 import { bumpDataVersion } from "@/services/settings";
@@ -379,6 +380,7 @@ export async function cleanupData(
       await db.runAsync(`UPDATE expenses SET matched_forecast_id = NULL WHERE matched_forecast_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
       // Delete (not just unlink) pending_sms records so a rescan can re-detect the same SMS
       await db.runAsync(`DELETE FROM pending_sms WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
+      await forgetExpensesInEmail(db, `SELECT id FROM expenses WHERE ${condition}`, params);
       await dropBinnedPaybackEntries(db, condition, params);
       await db.runAsync(`UPDATE hisaab_entries SET linked_expense_id = NULL WHERE linked_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
       // Legacy column: pre-migration-005 hisaab entries may still reference these via linked_account_credit_id.
@@ -417,6 +419,7 @@ export async function cleanupData(
       // the credit, so skip that direction).
       await db.runAsync(`UPDATE hisaab_entries SET linked_expense_id = NULL WHERE linked_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
       await db.runAsync(`UPDATE hisaab_entries SET linked_account_credit_id = NULL WHERE linked_account_credit_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
+      await forgetExpensesInEmail(db, `SELECT id FROM expenses WHERE ${condition}`, params);
 
       const creditResult = await db.runAsync(`DELETE FROM expenses WHERE ${condition};`, ...params);
       result.creditsDeleted = creditResult.changes;
@@ -467,6 +470,7 @@ export async function cleanupData(
           "DELETE FROM pending_sms WHERE user_id = ?;",
           userId,
         );
+        await forgetAllEmail(db);
       } else if (endDate) {
         smsResult = await db.runAsync(
           "DELETE FROM pending_sms WHERE user_id = ? AND created_at >= ? AND created_at <= ?;",

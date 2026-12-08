@@ -20,6 +20,7 @@ import { removeArthAILeftovers } from "@/services/ai-removal";
 import { applyStartDate } from "@/services/start-date";
 import { runScheduledBackupIfDue, syncBackupBackgroundTask } from "@/services/backup-schedule";
 import { runAutoSyncDue, syncBrokerCaptureTask } from "@/services/broker-history/background";
+import { runEmailCheckOnOpen, syncEmailCheckTask } from "@/services/email/background";
 import { captureAllBrokers } from "@/services/broker-history/capture";
 import { syncBrokerReminders } from "@/services/broker-history/reminders";
 import { requestNotificationPermissions, setupNotificationChannel } from "@/services/notifications";
@@ -338,6 +339,7 @@ export default function RootLayout(): React.JSX.Element {
           syncNotifBackgroundTask().catch((e) => logger.warn("Notif background task sync failed:", e));
           syncBackupBackgroundTask().catch((e) => logger.warn("Backup background task sync failed:", e));
           syncBrokerCaptureTask().catch((e) => logger.warn("Broker capture task sync failed:", e));
+          syncEmailCheckTask().catch((e) => logger.warn("Email check task sync failed:", e));
           // Keep today's trades while they can still be fetched, a few seconds after launch so it
           // never competes with first paint. Each broker's trouble stays its own.
           setTimeout(() => {
@@ -410,6 +412,9 @@ export default function RootLayout(): React.JSX.Element {
         .catch(() => {});
       // iPhone: bank messages the Shortcuts automation handed over while Arth was closed.
       await importHandedMessages();
+      // Bank emails (docs/EMAIL_IMAP_PROPOSAL.md 3.1): after the SMS scan, if the last check was
+      // over 6 hours ago. In the background: no screen waits for it.
+      void timeJob("email check on opening", () => runEmailCheckOnOpen()).catch((e) => logger.warn("Email check on opening failed:", e));
       // The Shortcuts action's copy of the notification switch (missing on a fresh install).
       syncArrivalNotifyFile();
     };

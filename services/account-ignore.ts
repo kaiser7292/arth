@@ -93,7 +93,7 @@ export async function ignoreAccount(accountId: string): Promise<void> {
     for (const id of found.ids) {
       await db.runAsync(`UPDATE financial_accounts SET is_active = 0, updated_at = datetime('now') WHERE id = ?;`, id);
       await db.runAsync(
-        `UPDATE expenses SET deleted_at = ? WHERE account_id = ? AND source = 'sms_auto' AND deleted_at IS NULL;`,
+        `UPDATE expenses SET deleted_at = ? WHERE account_id = ? AND source IN ('sms_auto', 'email_auto') AND deleted_at IS NULL;`,
         at,
         id,
       );

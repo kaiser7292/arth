@@ -87,6 +87,9 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "parse_source", // migration 097 - "ai" when on-device AI read the message
     "ai_fields", // migration 097 - JSON list of fields the AI filled
     "in_confirmed_balance", // migration 102 - a confirmed balance that day already included it
+    "reference_no", // 104 - UPI/UTR reference, trimmed, capitals, no spaces
+    "payee_vpa", // 104 - the other side's UPI ID
+    "field_sources", // 104 - JSON: where each detail came from (sms/email/ai/statement/you)
   ] as const,
 
   budgets: [
@@ -1001,9 +1004,24 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "import_filename",
     "pre_arth_cutoff",
     "origin",
+    "email_message_id", // 104
     "created_at",
     "completed_at",
     "deleted_at",
+  ] as const,
+
+  // Migration 104 - bank emails over IMAP (docs/EMAIL_IMAP_PROPOSAL.md section 13).
+  email_messages: [
+    "id", "gm_msgid", "message_id", "uid", "uid_validity", "sender", "subject", "received_at", "kind", "bank",
+    "account_id", "genuine", "status", "reason", "reader", "amount", "direction", "txn_date", "txn_time",
+    "account_last4", "merchant", "reference_no", "payee_vpa", "balance", "alert_text", "attachment_part",
+    "attachment_name", "matched_expense_id", "matched_transfer_id", "created_expense_id", "joined_sms_id", "recon_session_id",
+    "wait_until", "first_seen_at", "last_checked_at",
+  ] as const,
+
+  email_suggestions: [
+    "id", "email_message_id", "target_kind", "target_id", "field", "old_value", "new_value", "status",
+    "created_at", "answered_at",
   ] as const,
 
   reconciliation_items: [

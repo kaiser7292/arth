@@ -380,7 +380,7 @@ export async function reclassifyExpenseAsTransfer(
   // expense was SMS-auto detected.
   let rawSourceText: string | null = null;
   let sourceSmsAddress: string | null = null;
-  if (expense.source === "sms_auto" && expense.raw_source_text) {
+  if ((expense.source === "sms_auto" || expense.source === "email_auto") && expense.raw_source_text) {
     rawSourceText = expense.raw_source_text;
     const smsRow = await db.getFirstAsync<{ address: string | null }>(
       `SELECT address FROM pending_sms WHERE expense_id = ? LIMIT 1;`,
@@ -532,7 +532,7 @@ export async function reclassifyCreditAsTransfer(
   // credit was SMS-auto detected.
   let rawSourceText: string | null = null;
   let sourceSmsAddress: string | null = null;
-  if (credit.source === "sms_auto" && credit.raw_source_text) {
+  if ((credit.source === "sms_auto" || credit.source === "email_auto") && credit.raw_source_text) {
     rawSourceText = credit.raw_source_text;
     const smsRow = await db.getFirstAsync<{ address: string | null }>(
       `SELECT address FROM pending_sms WHERE expense_id = ? LIMIT 1;`,

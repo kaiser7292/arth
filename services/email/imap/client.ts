@@ -49,6 +49,8 @@ export interface FetchedHeaders {
   internalDate: string | null;
   /** The raw header block (UTF-8). */
   header: string;
+  /** BODYSTRUCTURE, when asked for: the list of parts (services/email/mime.ts reads it). */
+  structure: Token | null;
 }
 
 interface CommandResult {
@@ -186,21 +188,19 @@ export class ImapSession {
     return uids.sort((a, b) => a - b);
   }
 
-  /** Header fields of the given emails, by UID. `fields` empty = the whole header block. */
-  async fetchHeaders(uids: number[], fields: readonly string[] = HEADER_FIELDS): Promise<FetchedHeaders[]> {
+  /**
+   * Header fields of the given emails, by UID. `fields` empty = the whole header block.
+   * `structure` also asks for BODYSTRUCTURE, the list of parts, so only what's needed is downloaded.
+   */
+  async fetchHeaders(uids: number[], fields: readonly string[] = HEADER_FIELDS, structure = false): Promise<FetchedHeaders[]> {
     if (uids.length === 0) return [];
     const section = fields.length ? `HEADER.FIELDS (${fields.join(" ")})` : "HEADER";
-    const { untagged } = await this.run("UID FETCH", `${uids.join(",")} (UID X-GM-MSGID INTERNALDATE BODY.PEEK[${section}])`);
+    const items = `UID X-GM-MSGID INTERNALDATE${structure ? " BODYSTRUCTURE" : ""} BODY.PEEK[${section}]`;
+    const { untagged } = await this.run("UID FETCH", `${uidSet(uids)} (${items})`);
     const out: FetchedHeaders[] = [];
     for (const r of untagged) {
-      if (!/^\* \d+ FETCH /i.test(r.text)) continue;
-      const items = tokenize(r)[3];
-      if (!Array.isArray(items)) continue;
-      const byKey = new Map<string, Token>();
-      for (let i = 0; i + 1 < items.length; i += 2) {
-        const key = items[i];
-        if (typeof key === "string") byKey.set(key.toUpperCase().startsWith("BODY[") ? "BODY" : key.toUpperCase(), items[i + 1]);
-      }
+      const byKey = fetchItems(r);
+      if (!byKey) continue;
       const uid = Number(tokenText(byKey.get("UID")));
       if (!Number.isInteger(uid)) continue;
       out.push({
@@ -208,9 +208,38 @@ export class ImapSession {
         gmMsgId: tokenText(byKey.get("X-GM-MSGID")),
         internalDate: tokenText(byKey.get("INTERNALDATE")),
         header: tokenText(byKey.get("BODY")) ?? "",
+        structure: byKey.get("BODYSTRUCTURE") ?? null,
       });
     }
     return out.sort((a, b) => a.uid - b.uid);
+  }
+
+  /** One part of one email, as raw bytes (still in its transfer encoding). BODY.PEEK: never marks it read. */
+  async fetchPart(uid: number, part: string): Promise<Uint8Array | null> {
+    if (!/^\d+(\.\d+)*$/.test(part)) throw new ImapError("Not a part number.", "unsafe");
+    const { untagged } = await this.run("UID FETCH", `${Math.floor(uid)} (UID BODY.PEEK[${part}])`);
+    for (const r of untagged) {
+      const byKey = fetchItems(r);
+      if (!byKey || Number(tokenText(byKey.get("UID"))) !== uid) continue;
+      const body = byKey.get("BODY");
+      if (body instanceof Uint8Array) return body;
+      if (typeof body === "string") return body === "NIL" ? null : asciiBytesLoose(body);
+    }
+    return null;
+  }
+
+  /** UIDs of emails Gmail received on or after a day (YYYY-MM-DD). For a changed UIDVALIDITY (5.3). */
+  async uidsSince(day: string): Promise<number[]> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new ImapError("Not a date.", "unsafe");
+    const { untagged } = await this.run("UID SEARCH", `X-GM-RAW ${quote(`after:${day.replace(/-/g, "/")}`)}`);
+    return searchResults(untagged);
+  }
+
+  /** The UID of an email by Gmail's message id (text: it's a 64-bit number). */
+  async uidOfGmMsgId(gmMsgId: string): Promise<number | null> {
+    if (!/^\d{1,20}$/.test(gmMsgId)) throw new ImapError("Not a Gmail message id.", "unsafe");
+    const { untagged } = await this.run("UID SEARCH", `X-GM-MSGID ${gmMsgId}`);
+    return searchResults(untagged)[0] ?? null;
   }
 
   async noop(): Promise<void> {
@@ -225,4 +254,47 @@ export class ImapSession {
       // The server may close before the tagged reply; that's fine.
     }
   }
+}
+
+/** "1,2,3,7" as ranges where it helps: "1:3,7". Keeps long fetches short. */
+export function uidSet(uids: number[]): string {
+  const sorted = Array.from(new Set(uids.map((u) => Math.floor(u)))).sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; ) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    parts.push(j > i ? `${sorted[i]}:${sorted[j]}` : String(sorted[i]));
+    i = j + 1;
+  }
+  return parts.join(",");
+}
+
+function searchResults(untagged: RawResponse[]): number[] {
+  const uids: number[] = [];
+  for (const r of untagged) {
+    const m = /^\* SEARCH ?(.*)$/i.exec(r.text);
+    if (!m) continue;
+    for (const part of m[1].split(" ")) {
+      const n = Number(part);
+      if (Number.isInteger(n) && n > 0) uids.push(n);
+    }
+  }
+  return uids.sort((a, b) => a - b);
+}
+
+/** The name/value pairs of a "* n FETCH (...)" response, BODY[...] keyed as "BODY". */
+function fetchItems(r: RawResponse): Map<string, Token> | null {
+  if (!/^\* \d+ FETCH /i.test(r.text)) return null;
+  const items = tokenize(r)[3];
+  if (!Array.isArray(items)) return null;
+  const byKey = new Map<string, Token>();
+  for (let i = 0; i + 1 < items.length; i += 2) {
+    const key = items[i];
+    if (typeof key === "string") byKey.set(key.toUpperCase().startsWith("BODY[") ? "BODY" : key.toUpperCase(), items[i + 1]);
+  }
+  return byKey;
+}
+
+function asciiBytesLoose(text: string): Uint8Array {
+  return Uint8Array.from(text, (c) => c.charCodeAt(0) & 0xff);
 }
