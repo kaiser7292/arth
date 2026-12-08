@@ -15,7 +15,8 @@
 3. Commit everything + push:  git push origin master
 4. Run expo prebuild (applies config plugins)
 5. Run Gradle assembleRelease
-6. Upload the AAB to Play Console, then record the release on GitHub (notes only, no APK)
+6. Upload the AAB to the internal testing track (node scripts/upload-to-play.mjs --notes "..."),
+   then record the release on GitHub (notes only, no APK)
 7. MINOR releases (and notable PATCH ones): add an entry at the top of docs/whats-new.html
    in plain language: what the user gains, one or two short lines. No technical
    details (sizes, setting names, formats) and no worked examples. Pushing docs/
@@ -160,7 +161,27 @@ The AAB goes to Play only; never attach it to a GitHub release. Policy form answ
 - **versionCode must increase on every upload.** Play permanently rejects a versionCode it has seen, even from a failed or discarded upload. The version bump (`MAJOR*10000 + MINOR*100 + PATCH`) handles this; if an upload has to be redone, bump the patch version.
 - **First release:** Play Console → Create app → Test and release → Internal testing → create release → upload `app-release.aab`. Under App signing choose **Use your own key** and follow the PEPK export steps with `C:\Users\soura\.arth\arth-release.jks`, so Play signs with the same key as the GitHub APK.
 - **Closed test before production:** new personal developer accounts must run a closed test with at least 12 testers for 14 consecutive days before production access is granted.
-- **Each release after that:** same build, verify, then upload the AAB to the track and record the release on GitHub (no APK).
+- **Each release after that:** same build, verify, then upload the AAB to the internal track with `scripts/upload-to-play.mjs` (below) and record the release on GitHub (no APK). Promote to production by hand in Play Console.
+
+### Automatic upload to Play
+
+```powershell
+node scripts/upload-to-play.mjs --dry-run                          # checks everything, uploads nothing
+node scripts/upload-to-play.mjs --notes "What changed, in plain words"
+node scripts/upload-to-play.mjs --notes-file notes.txt
+```
+
+Run from the folder the AAB was built in (the script finds `android/app/build/outputs/bundle/release/app-release.aab` next to itself). Before uploading it reads the AAB's own package and version and stops unless they match `app.json` and `package.json`, then stops if Play already has that versionCode (so a used number is never burned). Any failure discards the Play edit, so nothing is half-published. Only `internal`, `alpha` and `beta` tracks are allowed (`--track`); production stays a manual promotion. Notes go in under the listing's default language (500-character limit). `--draft` creates a draft release, needed only while the app itself is still a draft. No npm packages: it uses Node's own `fetch`, `crypto` and `zlib`.
+
+Key: `C:\Users\soura\.arth\play-service-account.json` (or the path in `ARTH_PLAY_KEY`). Outside the repo; never commit it. Anyone with it can publish testing builds of Arth. If it leaks, delete the key in Google Cloud and make a new one.
+
+**One-time setup** (the "Google Auth Platform" / OAuth consent screen is NOT needed; cancel it if it appears):
+1. [console.cloud.google.com](https://console.cloud.google.com) → pick a project (any; "My First Project" is fine). The API is free, so an ended free trial doesn't matter.
+2. APIs & Services → Library → search **Google Play Android Developer API** → Enable.
+3. IAM & Admin → Service accounts → Create service account (e.g. `play-upload`). Skip the optional roles and user-access steps → Done.
+4. Open the new account → Keys → Add key → Create new key → JSON. Move the downloaded file to `C:\Users\soura\.arth\play-service-account.json`.
+5. Play Console → Users and permissions → Invite new users → paste the service account's email (`…@….iam.gserviceaccount.com`) → App permissions → add Arth → tick **Release apps to testing tracks** → Invite.
+6. `node scripts/upload-to-play.mjs --dry-run`. If it says Play refused to open an edit, the permission can take up to a day to take effect; try again later.
 
 ---
 

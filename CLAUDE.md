@@ -150,10 +150,11 @@ npx expo prebuild --platform android
 cd android; .\gradlew assembleRelease bundleRelease; cd ..
 powershell -ExecutionPolicy Bypass -File scripts\verify-release.ps1
 
-# 4. Upload the AAB to Play Console, then record the release on GitHub (notes only, no files)
+# 4. Upload the AAB to Play's internal testing track, then record the release on GitHub (notes only, no files)
+node scripts/upload-to-play.mjs --notes "..."
 gh release create vX.Y.Z --title "vX.Y.Z" --notes "..."
 ```
-Arth is distributed only through Google Play (since 4.45.0, Nov 2026): never attach an APK to a GitHub release. Gradle's APK (`app-arm64-v8a-release.apk`) is for the owner's own device testing; the AAB is `android/app/build/outputs/bundle/release/app-release.aab`. See `.context/BUILD_AND_RELEASE.md` for full details.
+Arth is distributed only through Google Play (since 4.45.0, Nov 2026): never attach an APK to a GitHub release. Gradle's APK (`app-arm64-v8a-release.apk`) is for the owner's own device testing; the AAB is `android/app/build/outputs/bundle/release/app-release.aab`. `scripts/upload-to-play.mjs` uploads it with the service-account key in `~/.arth/play-service-account.json` (setup and `--dry-run`: "Automatic upload to Play" in the build doc); production stays a manual promotion in Play Console. See `.context/BUILD_AND_RELEASE.md` for full details.
 GitHub Actions does not build Android; the only workflow is the hand-started unsigned iPhone build.
 
 ### Git Convention
