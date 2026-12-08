@@ -76,6 +76,7 @@ import { logger } from "@/utils/logger";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { updateItem } from "@/services/reconciliation/reconciliation-crud";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
 import { useTheme } from "@/hooks/use-theme";
@@ -107,6 +108,8 @@ export default function AddExpenseScreen() {
     prefillCreditKind?: string;
     /** Transfer destination, e.g. from a screenshot that names both accounts. */
     prefillToAccountId?: string;
+    /** A reconciliation statement row this entry is for: linked to it once saved. */
+    reconItemId?: string;
     /** "detail": open the saved transaction afterwards (to link an EMI or SIP to its loan or investment). */
     afterSave?: string;
   }>();
@@ -519,6 +522,19 @@ export default function AddExpenseScreen() {
     router.back();
   }, [router, copyFromExpenseId, isRefund, isCreditDuplicate, params.afterSave, askIfInBalance, date]);
 
+  /** Added from a statement row Arth couldn't match: that row now has its entry. Never blocks the save. */
+  const linkReconItem = useCallback(
+    async (link: { matched_expense_id: string | null; matched_transfer_id: string | null }) => {
+      if (!params.reconItemId) return;
+      try {
+        await updateItem(params.reconItemId, { ...link, match_confidence: "manual", status: "matched" });
+      } catch (e) {
+        logger.warn("Link to statement row failed (non-fatal):", e);
+      }
+    },
+    [params.reconItemId],
+  );
+
   const olderDateOk = useRef(false);
   const handleSave = useCallback(async () => {
     const validationErrors = validateExpense({
@@ -596,6 +612,7 @@ export default function AddExpenseScreen() {
           source: "manual",
         });
         savedRows.current = [{ id: transferId, kind: "transfers", accounts: [accountId, toAccountId] }];
+        await linkReconItem({ matched_expense_id: null, matched_transfer_id: transferId });
         rememberAccount("transfer_from", accountId);
         rememberAccount("transfer_to", toAccountId);
         if (isBeforeStartDate(date)) await applyStartDate(DEFAULT_USER_ID);
@@ -684,6 +701,8 @@ export default function AddExpenseScreen() {
         ];
         const { expenseIds } = await createSplitTender({ shared, legs });
         savedRows.current = expenseIds.map((id, i) => ({ id, kind: "expenses" as const, accounts: [legs[i]?.account_id] }));
+        // The statement shows the leg from its own account: the first.
+        if (expenseIds[0]) await linkReconItem({ matched_expense_id: expenseIds[0], matched_transfer_id: null });
         // Apply tags to every leg so list filters behave consistently.
         await Promise.all(
           expenseIds.map((id) => addTagsToExpense(id, selectedTagIds)),
@@ -735,6 +754,8 @@ export default function AddExpenseScreen() {
       }
 
       savedRows.current = [{ id: createdId, kind: "expenses", accounts: [accountId] }];
+
+      await linkReconItem({ matched_expense_id: createdId, matched_transfer_id: null });
       // Apply selected tags (batched)
       await addTagsToExpense(createdId, selectedTagIds);
 
@@ -770,7 +791,7 @@ export default function AddExpenseScreen() {
     } finally {
       setSaving(false);
     }
-  }, [amount, description, merchantName, categoryId, paymentModeId, accountId, toAccountId, date, isRightSpend, splitConfig, selectedTagIds, extraLegs, isRefund, linkedExpenseId, otherPersonRefundShare, fulfillsReminderId, alert, navigateAfterSave, txType, creditKind, pickedRefund, accounts]);
+  }, [amount, description, merchantName, categoryId, paymentModeId, accountId, toAccountId, date, isRightSpend, splitConfig, selectedTagIds, extraLegs, isRefund, linkedExpenseId, otherPersonRefundShare, fulfillsReminderId, alert, navigateAfterSave, txType, creditKind, pickedRefund, accounts, linkReconItem]);
 
   const handleDateShift = useCallback(
     (days: number) => {

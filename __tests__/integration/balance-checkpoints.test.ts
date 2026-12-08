@@ -53,6 +53,7 @@ import { restoreFromData } from "../../services/backup";
 import { getIdsAfterCheckpoint, getUnexplainedGaps } from "../../services/balance-book";
 import {
   confirmBalance,
+  confirmBalanceOn,
   confirmedBalanceToAskAbout,
   getCarriedBalances,
   keepCarried,
@@ -75,6 +76,8 @@ import { recordPaidBack } from "../../services/hisaab";
 import { migration as migration102 } from "../../database/migrations/102_balance_checkpoints";
 import { clearStartDate, saveStartBalance, setStartDate } from "../../services/start-date";
 import { parseBalance } from "../../utils/expense-validation";
+import { bulkInsertItems, createSession, getSession } from "../../services/reconciliation/reconciliation-crud";
+import { confirmStatementBalance, getStatementBalanceOffer } from "../../services/reconciliation/statement-balance";
 
 const USER = "default_user";
 const MONTH = "2026-12";
@@ -581,5 +584,91 @@ describe("backup, merging and deleting", () => {
     mockDb.exec("UPDATE financial_accounts SET is_active = 0 WHERE id = 'bank';");
     expect(await hardDeleteAccount("bank")).toBe(true);
     expect(mockDb.prepare("SELECT COUNT(*) AS n FROM balance_checkpoints WHERE account_id IN ('bank', 'copy')").get()).toEqual({ n: 0 });
+  });
+});
+
+describe("a balance from a statement (confirmBalanceOn)", () => {
+  const onDay = (date: string, value: number) =>
+    confirmBalanceOn({ accountId: "bank", userId: USER, date, balance: value, note: "From statement" });
+
+  beforeEach(() => {
+    typedOpening("bank", "2026-10", 10000);
+    tx(-1000, "2026-11-10");
+  });
+
+  it("holds from the end of that day, and a later transaction counts on top", async () => {
+    expect(await onDay("2026-11-30", 9000)).toBe(0);
+    tx(-200, "2026-12-01");
+    expect(await balance()).toBe(8800);
+    const row = mockDb.prepare("SELECT as_of_date, as_of_time, source, note FROM balance_checkpoints WHERE deleted_at IS NULL").get();
+    expect(row).toEqual({ as_of_date: "2026-11-30", as_of_time: "23:59:59", source: "confirmed", note: "From statement" });
+  });
+
+  it("returns the difference from what Arth had that day", async () => {
+    expect(await onDay("2026-11-30", 8764)).toBe(-236);
+  });
+
+  it("a transaction found later for that day doesn't move it", async () => {
+    await onDay("2026-11-30", 9000);
+    tx(-300, "2026-11-20");
+    expect(await balance()).toBe(9000);
+  });
+
+  it("is refused when a balance already exists for a later day", async () => {
+    await confirm(9000); // typed today, 3 December
+    await expect(onDay("2026-11-30", 9000)).rejects.toThrow(/already has a balance/);
+    expect(mockDb.prepare("SELECT COUNT(*) AS n FROM balance_checkpoints WHERE deleted_at IS NULL").get()).toEqual({ n: 1 });
+  });
+
+  it("is refused for today or later, twice for the same day, and for a card", async () => {
+    await expect(onDay("2026-12-31", 9000)).rejects.toThrow(/isn't over/);
+    await expect(onDay("2026-12-03", 9000)).rejects.toThrow(/isn't over/);
+    account("card", "credit_card");
+    await expect(confirmBalanceOn({ accountId: "card", userId: USER, date: "2026-11-30", balance: 0 })).rejects.toThrow(/banks and wallets/);
+    await onDay("2026-11-30", 9000);
+    await expect(onDay("2026-11-30", 9100)).rejects.toThrow(/already has a balance/);
+  });
+});
+
+describe("a statement's closing balance in reconciliation", () => {
+  beforeEach(() => {
+    typedOpening("bank", "2026-10", 10000);
+    tx(-1000, "2026-11-10");
+  });
+
+  const session = async (closing: number, over: { origin?: "manual" | "share" | "email"; unmatched?: boolean; accountId?: string } = {}) => {
+    const id = await createSession({
+      account_id: over.accountId ?? "bank", stmt_start_date: "2026-11-01", stmt_end_date: "2026-11-30",
+      stmt_closing_bal: closing, import_format: "pdf", origin: over.origin,
+    });
+    await bulkInsertItems(id, [{ stmt_date: "2026-11-10", stmt_amount: 1000, stmt_direction: "debit", stmt_narration: "DEMO", status: over.unmatched ? "unmatched" : "matched", sort_order: 0 }]);
+    return (await getSession(id))!;
+  };
+
+  it("offers to confirm when it agrees and every row is matched, and saving it holds", async () => {
+    const s = await session(9000);
+    expect(await getStatementBalanceOffer(s)).toEqual({ kind: "confirm", date: "2026-11-30", balance: 9000 });
+    await confirmStatementBalance(s, USER);
+    expect(await getStatementBalanceOffer(s)).toEqual({ kind: "confirmed", date: "2026-11-30" });
+    tx(-50, "2026-11-25"); // found later: the statement's balance holds
+    expect(await balance()).toBe(9000);
+  });
+
+  it("offers nothing when the balances differ", async () => {
+    expect(await getStatementBalanceOffer(await session(8764))).toBeNull();
+  });
+
+  it("waits while a row is unmatched, for an emailed statement, and after a newer balance", async () => {
+    expect((await getStatementBalanceOffer(await session(9000, { unmatched: true })))?.kind).toBe("agrees");
+    expect((await getStatementBalanceOffer(await session(9000, { origin: "email" })))?.kind).toBe("agrees");
+    await confirm(9000);
+    const later = await getStatementBalanceOffer(await session(9000));
+    expect(later).toEqual({ kind: "agrees", reason: expect.stringMatching(/newer/) });
+    await expect(confirmStatementBalance(await session(9000), USER)).rejects.toThrow();
+  });
+
+  it("never offers for a credit card", async () => {
+    account("card", "credit_card");
+    expect(await getStatementBalanceOffer(await session(0, { accountId: "card" }))).toBeNull();
   });
 });

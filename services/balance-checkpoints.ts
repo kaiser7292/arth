@@ -48,6 +48,55 @@ export async function confirmBalance(params: {
   return before == null ? 0 : round2(balance - before);
 }
 
+/**
+ * A balance that was true at the end of a past day, such as a statement's closing balance
+ * (docs/EMAIL_IMAP_PROPOSAL.md, 10.2). Saved at 23:59:59 that day. Refused when the account already
+ * has a balance after that day, so an older statement can never undo a later one.
+ * Returns the difference from what Arth had at that moment, or 0 when Arth had no balance.
+ */
+export async function confirmBalanceOn(params: {
+  accountId: string;
+  userId: string;
+  date: string;
+  balance: number;
+  note?: string | null;
+}): Promise<number> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(params.date)) throw new Error("Not a date");
+  // Today isn't over: a 23:59:59 balance would hold back everything still to come today.
+  if (params.date >= todayIso()) throw new Error("That day isn't over yet");
+  if (!(await usesCheckpoints(params.accountId))) throw new Error("Only banks and wallets keep a confirmed balance");
+  const db = getDatabase();
+  const later = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM balance_checkpoints
+      WHERE account_id = ? AND deleted_at IS NULL
+        AND (as_of_date > ? OR (as_of_date = ? AND as_of_time = '23:59:59'));`,
+    params.accountId,
+    params.date,
+    params.date,
+  );
+  if ((later?.n ?? 0) > 0) throw new Error("This account already has a balance for that day or later");
+  const book = await getBalanceBook(params.date);
+  const account = book.accounts.get(params.accountId);
+  if (!account) throw new Error("That account isn't here any more");
+  const before = balanceAtCutoff(book, account);
+  const balance = round2(params.balance);
+  const at = new Date().toISOString();
+  await db.runAsync(
+    `INSERT INTO balance_checkpoints (id, user_id, account_id, as_of_date, as_of_time, balance, source, note, created_at, updated_at)
+     VALUES (?, ?, ?, ?, '23:59:59', ?, 'confirmed', ?, ?, ?);`,
+    generateUUID(),
+    params.userId,
+    params.accountId,
+    params.date,
+    balance,
+    params.note?.trim() || null,
+    at,
+    at,
+  );
+  bumpDataVersion();
+  return before == null ? 0 : round2(balance - before);
+}
+
 /** The balance at the start of a date (a start date): replaces one already given for that moment. */
 export async function setBalanceAtStartOf(params: {
   accountId: string;

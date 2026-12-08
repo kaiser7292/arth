@@ -12,16 +12,10 @@ import { useAccountBalances } from "@/hooks/use-account-balances";
 import { withPickerBalance } from "@/services/account-picker-balance";
 import { getActiveAccounts, type FinancialAccount } from "@/services/financial-account";
 import { DEFAULT_USER_ID } from "@/constants/app";
-import {
-  createSession,
-  findExistingSession,
-  bulkInsertItems,
-  updateSession,
-} from "@/services/reconciliation/reconciliation-crud";
+import { findExistingSession } from "@/services/reconciliation/reconciliation-crud";
+import { reconcileStatement } from "@/services/reconciliation/auto-reconcile";
 import { parseXlsFile, type ParsedStatement, ParseError, XlsPasswordError } from "@/services/reconciliation/xls-parser";
 import { parsePdfStatement, PdfPasswordError } from "@/services/reconciliation/pdf-parser";
-import { buildArthPool, matchStatementRows } from "@/services/reconciliation/statement-matcher";
-import { settingsStorage } from "@/services/storage";
 import {
   createVaultEntry,
   getStatementPasswordForAccount,
@@ -29,27 +23,9 @@ import {
 } from "@/services/vault";
 import type { AlertButton } from "@/hooks/use-alert";
 import { useTheme } from "@/hooks/use-theme";
-import { todayIso } from "@/utils/local-date";
 import { LoadingState } from "@/components/ui";
 import { tint } from "@/constants/brand";
 import { accountNumberTail } from "@/utils/account-number";
-
-const ACCOUNT_SUFFIX_MAP_KEY = "recon_account_suffix_map";
-
-function getSavedSuffixMap(): Record<string, string> {
-  try {
-    const raw = settingsStorage.getString(ACCOUNT_SUFFIX_MAP_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveSuffixMapping(suffix: string, accountId: string): void {
-  const map = getSavedSuffixMap();
-  map[suffix] = accountId;
-  settingsStorage.set(ACCOUNT_SUFFIX_MAP_KEY, JSON.stringify(map));
-}
 
 type Step = "account" | "file" | "matching" | "done";
 
@@ -59,7 +35,11 @@ export default function NewReconciliationScreen() {
   const { colors } = useColorScheme();
   const theme = useTheme();
 
-  const params = useLocalSearchParams<{ prefill_account_id?: string }>();
+  // shared_uri / shared_name: a statement shared to Arth from another app (services/incoming-file.ts).
+  const params = useLocalSearchParams<{ prefill_account_id?: string; shared_uri?: string; shared_name?: string }>();
+  const shared = params.shared_uri ? { uri: params.shared_uri, name: params.shared_name || "statement.pdf" } : null;
+  const sharedOpened = useRef(false);
+  const [fileOrigin, setFileOrigin] = useState<"manual" | "share">("manual");
 
   const [step, setStep] = useState<Step>(params.prefill_account_id ? "file" : "account");
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
@@ -115,24 +95,11 @@ export default function NewReconciliationScreen() {
     setStep("file");
   }, [selectedAccountId, accounts]);
 
-  const handlePickFile = useCallback(async () => {
+  /** Reads a statement file: from the picker, or shared to Arth. */
+  const openStatementFile = useCallback(async (uri: string, name: string) => {
+    const asset = { uri };
+    const nameLower = name.toLowerCase();
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: [
-          "application/vnd.ms-excel",
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "application/pdf",
-          "application/octet-stream",
-          "*/*",
-        ],
-        copyToCacheDirectory: true,
-      });
-
-      if (result.canceled || !result.assets?.length) return;
-      const asset = result.assets[0];
-      const name = asset.name ?? "statement";
-      const nameLower = name.toLowerCase();
-
       if (nameLower.endsWith(".xls") || nameLower.endsWith(".xlsx")) {
         const fileObj = new File(asset.uri);
         const bytes = await fileObj.bytes();
@@ -225,9 +192,39 @@ export default function NewReconciliationScreen() {
         "Please upload an XLS, XLSX, or PDF bank statement.",
       );
     } catch (e) {
+      alert("Couldn't read file", "An unexpected error occurred while reading the file.");
+    }
+  }, [selectedAccountId, alert, applyParsed]);
+
+  const handlePickFile = useCallback(async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: [
+          "application/vnd.ms-excel",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/pdf",
+          "application/octet-stream",
+          "*/*",
+        ],
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      setFileOrigin("manual");
+      await openStatementFile(asset.uri, asset.name ?? "statement");
+    } catch (e) {
       alert("Error", "Could not open the file picker.");
     }
-  }, [selectedAccountId, accounts, alert, applyParsed]);
+  }, [alert, openStatementFile]);
+
+  // A shared statement opens once the account is chosen.
+  useEffect(() => {
+    if (!shared || sharedOpened.current || step !== "file" || !selectedAccountId) return;
+    sharedOpened.current = true;
+    setFileOrigin("share");
+    openStatementFile(shared.uri, shared.name);
+  }, [shared, step, selectedAccountId, openStatementFile]);
 
   const offerSavePasswordToVault = useCallback((pwd: string, name: string) => {
     if (!selectedAccountId) return;
@@ -338,78 +335,16 @@ export default function NewReconciliationScreen() {
   const runMatching = useCallback(async () => {
     if (!selectedAccountId || !parsed) return;
 
-    // Save suffix mapping for future imports
-    if (parsed.detectedAccountSuffix) {
-      saveSuffixMapping(parsed.detectedAccountSuffix, selectedAccountId);
-    }
-
     setMatchingAccount(true);
     setStep("matching");
 
     try {
-      setProgress(`Reading ${parsed.rows.length} statement transactions…`);
-      const pool = await buildArthPool(
-        selectedAccountId,
-        parsed.startDate ?? "2000-01-01",
-        parsed.endDate ?? todayIso(),
-      );
-
-      setProgress("Matching against your Arth ledger…");
-      const { results, extraInArth } = matchStatementRows(
-        parsed.rows,
-        pool,
-        parsed.startDate ?? undefined,
-        parsed.endDate ?? undefined,
-      );
-
-      const matched = results.filter((r) => r.matched !== null);
-      setProgress(`Matched ${matched.length} of ${results.length}. Saving…`);
-
-      const sid = await createSession({
-        account_id: selectedAccountId,
-        stmt_start_date: parsed.startDate ?? "",
-        stmt_end_date: parsed.endDate ?? "",
-        stmt_closing_bal: parsed.closingBalance ?? undefined,
-        import_format: parsed.format,
-        import_filename: filename ?? undefined,
-      });
-
-      // Insert statement items
-      await bulkInsertItems(
-        sid,
-        results.map((r, i) => ({
-          stmt_date: r.stmtRow.date,
-          stmt_amount: r.stmtRow.amount,
-          stmt_direction: r.stmtRow.direction,
-          stmt_narration: r.stmtRow.narration,
-          matched_expense_id: r.matched?.kind === "expense" ? r.matched.id : undefined,
-          matched_transfer_id: r.matched?.kind === "transfer" ? r.matched.id : undefined,
-          match_confidence: r.confidence ?? undefined,
-          status: r.matched ? "matched" : "unmatched",
-          sort_order: i,
-        })),
-      );
-
-      // Insert extra-in-Arth items (logged in Arth but absent from the statement)
-      if (extraInArth.length > 0) {
-        await bulkInsertItems(
-          sid,
-          extraInArth.map((a, i) => ({
-            stmt_date: a.date,
-            stmt_amount: a.amount,
-            stmt_direction: a.direction,
-            stmt_narration: a.description,
-            matched_expense_id: a.kind === "expense" ? a.id : undefined,
-            matched_transfer_id: a.kind === "transfer" ? a.id : undefined,
-            status: "added" as const,
-            sort_order: results.length + i,
-          })),
-        );
-      }
-
-      await updateSession(sid, {
-        total_stmt_count: results.length,
-        matched_count: matched.length,
+      const { sessionId: sid } = await reconcileStatement({
+        accountId: selectedAccountId,
+        parsed,
+        filename,
+        origin: fileOrigin,
+        onProgress: setProgress,
       });
 
       setSessionId(sid);
@@ -420,7 +355,7 @@ export default function NewReconciliationScreen() {
     } finally {
       setMatchingAccount(false);
     }
-  }, [selectedAccountId, parsed, filename, alert]);
+  }, [selectedAccountId, parsed, filename, fileOrigin, alert]);
 
   // Navigate when matching completes — must be above any early returns (Rules of Hooks)
   useEffect(() => {
@@ -564,7 +499,7 @@ export default function NewReconciliationScreen() {
             Which account?
           </Text>
           <Text className="text-meta text-muted-foreground mt-1">
-            Select the account this statement belongs to.
+            {shared ? `Select the account ${shared.name} belongs to.` : "Select the account this statement belongs to."}
           </Text>
         </View>
 
@@ -685,7 +620,7 @@ export default function NewReconciliationScreen() {
               </Text>
             )}
             <Text className="text-label text-muted-foreground mt-0.5">
-              {parsed.rows.length} transactions
+              {parsed.rows.length === 0 ? "No transactions in this period" : `${parsed.rows.length} transactions`}
               {parsed.startDate && parsed.endDate
                 ? ` · ${parsed.startDate} to ${parsed.endDate}`
                 : ""}

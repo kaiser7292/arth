@@ -39,7 +39,7 @@ import { seedPublicData } from "@/services/public-data";
 import { getOnboardingCompletedVersion } from "@/services/settings";
 import { runSmsScan } from "@/services/sms";
 import { settingsStorage } from "@/services/storage";
-import { hasIncoming, hrefForIncoming, onIncoming, setIncoming, takeIncoming } from "@/services/incoming-file";
+import { hasIncoming, hrefForIncoming, onIncoming, setIncoming, statementName, takeIncoming } from "@/services/incoming-file";
 import { importHandedMessages, syncArrivalNotifyFile, takeOpenRequest } from "@/services/message-inbox";
 import { useShareIntent } from "expo-share-intent";
 import { timeJob } from "@/services/load-timings";
@@ -197,7 +197,12 @@ export default function RootLayout(): React.JSX.Element {
     const image = (shareIntent.files ?? []).find(
       (f) => f.mimeType?.startsWith("image/") || /\.(?:png|jpe?g|webp|heic)$/i.test(f.fileName ?? f.path ?? ""),
     );
-    const key = image ? `img|${image.fileName}|${image.size}|${image.width}x${image.height}` : `txt|${shareIntent.text ?? ""}`;
+    const statement = image ? undefined : (shareIntent.files ?? []).find((f) => statementName(f.fileName ?? f.path ?? "", f.mimeType) != null);
+    const key = image
+      ? `img|${image.fileName}|${image.size}|${image.width}x${image.height}`
+      : statement
+        ? `stmt|${statement.fileName}|${statement.size}`
+        : `txt|${shareIntent.text ?? ""}`;
     const now = Date.now();
     if (lastShare.current && lastShare.current.key === key && now - lastShare.current.at < 5000) {
       resetShareIntent();
@@ -207,6 +212,9 @@ export default function RootLayout(): React.JSX.Element {
     if (image?.path) {
       const uri = /^(file|content):\/\//.test(image.path) ? image.path : `file://${image.path}`;
       setIncoming({ kind: "image", uri });
+    } else if (statement?.path) {
+      const uri = /^(file|content):\/\//.test(statement.path) ? statement.path : `file://${statement.path}`;
+      setIncoming({ kind: "statement", uri, name: statementName(statement.fileName ?? statement.path, statement.mimeType)! });
     } else if (shareIntent.text?.trim()) {
       setIncoming({ kind: "text", text: shareIntent.text });
     }

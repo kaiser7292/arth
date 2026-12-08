@@ -46,6 +46,7 @@ export const AI_JOBS = [
   { key: "template", label: "Learn message formats", note: "After two approved AI reads, offers to read that format by itself" },
   { key: "merchant_merge", label: "Same place, different names", note: "Suggests merging merchant names that are one place" },
   { key: "context", label: "What a payment was", note: "Spots autopays, SIPs, EMIs and card bills" },
+  { key: "statement_rows", label: "Statement rows Arth can't match", note: "Says who a statement row paid, or that it's a bank charge, in Reconciliation" },
   { key: "month_note", label: "Your month headline", note: "A catchy line about your month at the top of Insights" },
   { key: "voice", label: "Voice and search in plain words", note: "Fills in what you say, and turns searches into filters" },
 ] as const;

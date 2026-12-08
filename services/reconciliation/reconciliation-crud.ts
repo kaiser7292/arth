@@ -9,6 +9,8 @@ export type StmtDirection = "debit" | "credit";
 export type ExcludeReason = "cashback" | "bank_charge" | "reward_fee" | "refund" | "pre_arth" | "other";
 export type ImportFormat = "pdf" | "xls" | "xlsx";
 
+export type ReconOrigin = "manual" | "share" | "email";
+
 export interface ReconciliationSession {
   id: string;
   account_id: string;
@@ -22,6 +24,8 @@ export interface ReconciliationSession {
   import_format: ImportFormat | null;
   import_filename: string | null;
   pre_arth_cutoff: string | null;
+  /** How the statement reached Arth (migration 103). */
+  origin: ReconOrigin;
   created_at: string;
   completed_at: string | null;
   deleted_at: string | null;
@@ -57,6 +61,7 @@ export async function createSession(input: {
   stmt_closing_bal?: number;
   import_format?: ImportFormat;
   import_filename?: string;
+  origin?: ReconOrigin;
 }): Promise<string> {
   const db = getDatabase();
   const id = genId("rs");
@@ -64,11 +69,11 @@ export async function createSession(input: {
   await db.runAsync(
     `INSERT INTO reconciliation_sessions
      (id, account_id, stmt_start_date, stmt_end_date, stmt_closing_bal,
-      import_format, import_filename, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'in_progress', ?)`,
+      import_format, import_filename, origin, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'in_progress', ?)`,
     [id, input.account_id, input.stmt_start_date, input.stmt_end_date,
      input.stmt_closing_bal ?? null, input.import_format ?? null,
-     input.import_filename ?? null, now],
+     input.import_filename ?? null, input.origin ?? "manual", now],
   );
   return id;
 }

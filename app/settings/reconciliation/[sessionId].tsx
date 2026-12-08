@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { TRANSFER_COLOR } from "@/constants/semantic-colors";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, View, ScrollView } from "react-native";
 import * as Sharing from "expo-sharing";
 import { Card, DateInput, ScreenContainer, Text } from "@/components/ui";
@@ -34,6 +34,8 @@ import {
   type ExcludeReason,
 } from "@/services/reconciliation/reconciliation-crud";
 import { generateReconciliationPdf } from "@/services/reconciliation/reconciliation-export-pdf";
+import { confirmStatementBalance, getStatementBalanceOffer, type StatementBalanceOffer } from "@/services/reconciliation/statement-balance";
+import { queueStatementRowHints, statementRowHints, STMT_ROW_KIND_LABELS, type StmtRowHint } from "@/services/ai/tasks/statement-rows";
 import { useTheme } from "@/hooks/use-theme";
 import { shareFile } from "@/services/share-file";
 import { LoadingState } from "@/components/ui";
@@ -57,6 +59,20 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
+/** "Looks like: Bank charge · Sharma Stores", with an AI mark when the model read it. */
+function RowHint({ hint, color }: { hint: StmtRowHint; color: string }) {
+  const parts = [hint.kind ? STMT_ROW_KIND_LABELS[hint.kind] : null, hint.payee, hint.kind ? null : hint.method].filter(Boolean);
+  if (parts.length === 0) return null;
+  return (
+    <View className="flex-row items-center mt-1">
+      <Ionicons name={hint.by === "ai" ? "sparkles-outline" : "information-circle-outline"} size={12} color={color} />
+      <Text className="text-label text-muted-foreground ml-1 flex-1" numberOfLines={1}>
+        Looks like: {parts.join(" · ")}{hint.by === "ai" ? " (AI)" : ""}
+      </Text>
+    </View>
+  );
+}
+
 export default function ReconciliationSessionScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const router = useRouter();
@@ -68,6 +84,12 @@ export default function ReconciliationSessionScreen() {
   const [items, setItems] = useState<ReconciliationItemEnriched[]>([]);
   const [accounts, setAccounts] = useState<Record<string, FinancialAccount>>({});
   const [arthBalance, setArthBalance] = useState<number | null>(null);
+  const [balanceOffer, setBalanceOffer] = useState<StatementBalanceOffer>(null);
+  const [savingBalance, setSavingBalance] = useState(false);
+  /** What each row Arth couldn't match looks like: read by code, or by on-device AI. */
+  const [rowHints, setRowHints] = useState<Map<string, StmtRowHint>>(new Map());
+  /** Which load is newest: an older load's hints never replace a newer one's. */
+  const loadSeq = useRef(0);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>("matched");
   const [markingDone, setMarkingDone] = useState(false);
@@ -79,6 +101,7 @@ export default function ReconciliationSessionScreen() {
 
   const load = useCallback(async () => {
     if (!sessionId) return;
+    const req = ++loadSeq.current;
     try {
       const [sess, allItems, accs] = await Promise.all([
         getSession(sessionId),
@@ -90,6 +113,14 @@ export default function ReconciliationSessionScreen() {
       const map: Record<string, FinancialAccount> = {};
       for (const a of accs) map[a.id] = a;
       setAccounts(map);
+
+      // Hints for the rows Arth couldn't match, after the screen shows (a new statement has
+      // hundreds of rows to read). Only hints: a failure just shows none.
+      const unmatchedIds = allItems.filter((i) => i.status === "unmatched").map((i) => i.id);
+      void queueStatementRowHints(sessionId)
+        .then(() => statementRowHints(unmatchedIds))
+        .then((h) => { if (req === loadSeq.current) setRowHints(h); })
+        .catch(() => { if (req === loadSeq.current) setRowHints(new Map()); });
 
       // Compute Arth balance as of stmt_end_date (not month-end, to avoid
       // mid-month statements showing inflated differences)
@@ -138,6 +169,12 @@ export default function ReconciliationSessionScreen() {
           }
         } catch {
           // balance check non-fatal
+        }
+        try {
+          const offer = await getStatementBalanceOffer(sess);
+          if (req === loadSeq.current) setBalanceOffer(offer);
+        } catch {
+          if (req === loadSeq.current) setBalanceOffer(null);
         }
       }
     } finally {
@@ -200,8 +237,12 @@ export default function ReconciliationSessionScreen() {
   }, [alert, load]);
 
   const handleExclude = useCallback((item: ReconciliationItem) => {
+    // The reason the row looks like goes first.
+    const kind = rowHints.get(item.id)?.kind;
+    const likely: ExcludeReason | null = kind === "charge" ? "bank_charge" : kind === "cashback" ? "cashback" : kind === "refund" ? "refund" : null;
+    const reasons = likely ? [...EXCLUDE_REASONS].sort((a, b) => Number(b.value === likely) - Number(a.value === likely)) : EXCLUDE_REASONS;
     const buttons: AlertButton[] = [
-      ...EXCLUDE_REASONS.map((r) => ({
+      ...reasons.map((r) => ({
         text: r.label,
         onPress: async () => {
           await updateItem(item.id, { status: "excluded", exclude_reason: r.value });
@@ -211,7 +252,7 @@ export default function ReconciliationSessionScreen() {
       { text: "Cancel", style: "cancel" as const },
     ];
     alert("Mark as excluded", "What type of entry is this?", buttons);
-  }, [alert, load]);
+  }, [alert, load, rowHints]);
 
   const handleUndoExclude = useCallback(async (item: ReconciliationItem) => {
     await updateItem(item.id, { status: "unmatched", exclude_reason: null });
@@ -219,17 +260,25 @@ export default function ReconciliationSessionScreen() {
   }, [load]);
 
   const handleAddExpense = useCallback((item: ReconciliationItem) => {
+    const hint = rowHints.get(item.id);
+    const creditKind = hint?.kind === "interest" || hint?.kind === "cashback" || hint?.kind === "refund" ? hint.kind : undefined;
+    const ownTransfer = hint?.kind === "own_transfer";
+    const acct = session?.account_id;
     router.push({
       pathname: "/expense/add",
       params: {
-        prefill_date: item.stmt_date,
-        prefill_amount: String(item.stmt_amount),
-        prefill_direction: item.stmt_direction,
-        prefill_narration: item.stmt_narration ?? "",
-        recon_item_id: item.id,
+        // A move between your own accounts opens as a transfer, with this account on its side.
+        ...(ownTransfer ? { type: "transfer" } : item.stmt_direction === "credit" ? { type: "credit" } : {}),
+        prefillDate: item.stmt_date,
+        prefillAmount: String(item.stmt_amount),
+        ...(acct ? (ownTransfer && item.stmt_direction === "credit" ? { prefillToAccountId: acct } : { prefillAccountId: acct }) : {}),
+        ...(hint?.payee ? { prefillMerchant: hint.payee } : {}),
+        ...(item.stmt_narration ? { prefillDescription: item.stmt_narration.slice(0, 120) } : {}),
+        ...(creditKind ? { prefillCreditKind: creditKind } : {}),
+        reconItemId: item.id,
       },
     });
-  }, [router]);
+  }, [router, rowHints, session?.account_id]);
 
   const handleManualLink = useCallback((item: ReconciliationItem) => {
     router.push({
@@ -408,6 +457,7 @@ export default function ReconciliationSessionScreen() {
           <Text className="text-label text-muted-foreground mt-0.5">
             {formatDate(item.stmt_date)} · {item.stmt_direction === "debit" ? "−" : "+"}{amountStr(item.stmt_amount)}
           </Text>
+          {rowHints.get(item.id) && <RowHint hint={rowHints.get(item.id)!} color={theme.mutedForeground} />}
         </View>
       </View>
       <View className="flex-row gap-2 mt-2.5">
@@ -488,6 +538,33 @@ export default function ReconciliationSessionScreen() {
   }
 
   const account = accounts[session.account_id];
+  const offerDate = balanceOffer && balanceOffer.kind !== "agrees"
+    ? new Date(`${balanceOffer.date}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+    : "";
+  const handleConfirmBalance = () => {
+    if (balanceOffer?.kind !== "confirm") return;
+    alert(
+      `Confirm ${amountStr(balanceOffer.balance)} on ${offerDate}?`,
+      "Arth will count this account's balance from here. Transactions dated on or before that day won't change it.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Confirm",
+          onPress: async () => {
+            setSavingBalance(true);
+            try {
+              await confirmStatementBalance(session, DEFAULT_USER_ID);
+              setBalanceOffer(await getStatementBalanceOffer(session));
+            } catch (e) {
+              alert("Couldn't save the balance", e instanceof Error ? e.message : "Please try again.");
+            } finally {
+              setSavingBalance(false);
+            }
+          },
+        },
+      ],
+    );
+  };
   const balanceDiff =
     session.stmt_closing_bal != null && arthBalance != null
       ? session.stmt_closing_bal - arthBalance
@@ -615,6 +692,32 @@ export default function ReconciliationSessionScreen() {
                       style={{ color: Math.abs(balanceDiff) < 1 ? theme.success : theme.danger }}
                     >
                       {Math.abs(balanceDiff) < 1 ? "✓ Match" : amountStr(Math.abs(balanceDiff))}
+                    </Text>
+                  </View>
+                )}
+                {balanceOffer?.kind === "confirm" && (
+                  <Pressable
+                    onPress={handleConfirmBalance}
+                    disabled={savingBalance}
+                    className="mt-3 py-3 rounded-card items-center"
+                    style={{ backgroundColor: tint(theme.primary, 0.12) }}
+                    accessibilityRole="button"
+                  >
+                    {savingBalance
+                      ? <ActivityIndicator size="small" color={theme.primary} />
+                      : <Text className="text-body font-semibold" style={{ color: theme.primary }}>
+                          Confirm {amountStr(balanceOffer.balance)} on {offerDate}
+                        </Text>}
+                  </Pressable>
+                )}
+                {balanceOffer?.kind === "agrees" && (
+                  <Text className="text-label text-muted-foreground mt-2">{balanceOffer.reason}</Text>
+                )}
+                {balanceOffer?.kind === "confirmed" && (
+                  <View className="flex-row items-center mt-2">
+                    <Ionicons name="checkmark-circle" size={14} color={theme.success} />
+                    <Text className="text-label font-semibold ml-1" style={{ color: theme.success }}>
+                      Balance confirmed for {offerDate}
                     </Text>
                   </View>
                 )}
