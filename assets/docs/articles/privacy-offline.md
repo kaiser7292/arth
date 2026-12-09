@@ -2,7 +2,7 @@
 title: Privacy and offline-first
 slug: privacy-offline
 summary: What Arth stores, where, and exactly when it uses the internet. No account, no telemetry, and no Arth server that can read your data.
-tags: [privacy, offline, local, cloud, security, permissions, internet, network, hide amounts, brokers, AI download, calendar]
+tags: [privacy, offline, local, cloud, security, permissions, internet, network, hide amounts, brokers, AI download, calendar, bank emails, gmail]
 contextKeys: [onboarding, settings-about]
 phrasings:
   - Is my data safe?
@@ -31,12 +31,14 @@ Arth is a **local-first** app. No account to create. No email to verify. No phon
 - **App preferences** - theme, fiscal-year start, region, notification choices, and other display preferences.
 - **Raw bank SMS copies** - the original bank SMS text that was parsed (or attempted), kept so you can inspect "Source SMS" on each expense.
 - **Broker credentials**, if you connect a broker - stored encrypted in Android's secure storage.
+- **Bank emails**, if you connect an inbox - the Gmail app password (encrypted in Android's secure storage), and for each email Arth has seen its sender, subject, date and what Arth read from it. A payment added from an email keeps the alert's paragraph as its source, like a bank SMS. Statement files are deleted once they're read.
 
 ## When Arth uses the internet
 
 Everything you track works in airplane mode. Arth only goes online for optional extras you switch on yourself:
 
 - **Broker connections** - [Zerodha Kite](kite-connect), [Angel One](angel-one) and [Zebpay](zebpay). Arth talks directly to the broker with your own API key. Nothing goes through an Arth server.
+- **Bank emails** - if you connect the separate Gmail inbox you made for Arth, Arth reads it straight from Google's mail server, read-only, with an app password. Nothing goes through an Arth server. See [Bank emails](bank-emails).
 - **Households** - if you start or join one, what you choose to share is locked on your phone (end-to-end encrypted) and passes through Arth's relay to the other members' phones. The relay can't read it and deletes it once everyone has it. See [Households](household).
 - **Help links** - links to a broker's terms or developer console open in your browser.
 - **New versions** (Android) - if Arth came from the Play Store, it asks the Play Store app on your phone whether there's a newer version. If you installed the APK from GitHub, it asks GitHub for the latest release, at most once a day. Nothing about you or your data is sent. Turn it off in Settings → Tell me about new versions.
@@ -64,6 +66,8 @@ With permission, Arth reads messages from registered banking / UPI sender IDs. T
 
 SMS permission is **optional**. Skip it and everything still works manually.
 
+If you connect [Bank emails](bank-emails), Arth also reads the bank emails you forward to a separate Gmail inbox, on your phone. It never sends, deletes, moves or marks an email, and never reads your main Gmail.
+
 ## Hide amounts on screen
 
 Tap the **eye** icon at the top of the Home tab to hide every amount in the app behind **••••** - handy on a train or when you're sharing your screen. See [Home screen cards](home-cards).
@@ -81,6 +85,7 @@ The `.arth` backup file uses **AES-256-GCM** with a key derived from your passwo
 
 - **Turn off SMS** anytime from Settings tab → Transactions → Transaction Messages.
 - **Disconnect a broker** from its screen under Settings tab → Integrations.
+- **Disconnect bank emails** from Settings tab → Transaction messages → Bank emails, then delete the app password in your Google Account.
 - **Delete individual expenses** - from the Transactions tab or the expense screen. They move to the Recycle Bin (Settings tab → Backup and Data → Recycle bin).
 - **Delete by time range** - Settings tab → Backup and Data → Permanently delete data. Pick a scope (Today / This Week / This Month / Quarter / Everything / Custom) and what types of data to remove.
 - **Uninstall the app** → everything on the phone goes with it.
@@ -89,4 +94,5 @@ The `.arth` backup file uses **AES-256-GCM** with a key derived from your passwo
 
 - Encrypted backups and device migration: [Backup and restore](backup-restore)
 - How SMS parsing works: [How SMS detection works](sms-detection)
+- Reading bank emails: [Bank emails](bank-emails)
 - App lock: [Locking the app with Face / Fingerprint](biometric-lock)

@@ -26,6 +26,8 @@ phrasings:
 
 This screen is useful when an expected transaction did not show up after a scan, or when you want to understand exactly how a particular SMS was handled.
 
+If you've connected [Bank emails](bank-emails), each email check is listed here too, email by email, with what Arth did with each one.
+
 ## Scan run list
 
 The main screen shows every scan in reverse chronological order. Each row shows the scan date, whether it was triggered manually or automatically, and a summary count — how many SMS were processed and how many expenses or credits were created.
@@ -80,3 +82,4 @@ Inside a scan run, the hardware back button navigates through view levels in ord
 - Write a parser for an unrecognised bank: [Message templates](smart-sms-templates)
 - Manage which accounts are scanned: [Setting up your accounts](accounts)
 - Review and approve detected transactions: [Review queue](review-queue)
+- Checks of your bank emails: [Bank emails](bank-emails)
