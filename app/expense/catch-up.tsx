@@ -64,6 +64,8 @@ import { setAiSetupPending } from "@/services/ai-share";
 import { acceptMergeOffer, dismissMergeOffer } from "@/services/ai/tasks/merchant-merge";
 import { acceptTemplateOffer, dismissTemplateOffer } from "@/services/ai/tasks/graduate-template";
 import { loadCatchUpAiItems, NO_AI_ITEMS } from "@/services/catch-up-ai";
+import { loadCatchUpEmailDetails } from "@/services/catch-up-email";
+import { acceptSuggestions, skipSuggestions } from "@/services/email/suggestions";
 import { bumpDataVersion } from "@/services/settings";
 import { contextAction, type PaymentContext } from "@/services/ai/tasks/payment-context";
 import { reconcilePresentedAlerts } from "@/services/transaction-alerts";
@@ -154,7 +156,7 @@ export default function CatchUpScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const [snapshot, cats, accts, modes, merchants, people, aiItems] = await Promise.all([
+        const [snapshot, cats, accts, modes, merchants, people, aiItems, emailDetails] = await Promise.all([
           getReviewQueueSnapshot(DEFAULT_USER_ID),
           getCategories(DEFAULT_USER_ID),
           getActiveAccounts(DEFAULT_USER_ID),
@@ -163,8 +165,10 @@ export default function CatchUpScreen() {
           getPersonsWithBalances(DEFAULT_USER_ID).catch(() => [] as HisaabPersonWithBalance[]),
           // What the AI has waiting for a decision (docs/AI_HUB_PROPOSAL.md §3).
           loadCatchUpAiItems().catch(() => NO_AI_ITEMS),
+          // Details a bank email has for a transaction (Settings → Bank emails lists the same).
+          loadCatchUpEmailDetails(),
         ]);
-        setDeck(buildCatchUpDeck(snapshot, aiItems));
+        setDeck(buildCatchUpDeck(snapshot, aiItems, emailDetails));
         setCategories(cats);
         setAccounts(accts);
         setPaymentModes(modes);
@@ -724,6 +728,21 @@ export default function CatchUpScreen() {
           });
           return;
         }
+        case "email_details": {
+          const ids = card.item.suggestions.map((s) => s.id);
+          const title = card.item.title;
+          act({
+            run: async () => {
+              const n = await acceptSuggestions(ids);
+              if (n < ids.length) toast("Some details had changed since the email came, so they were left as they are.");
+            },
+            outcome: "resolved",
+            count: 1,
+            resolvedIds: [card.key],
+            message: `Added the email's details to ${title}`,
+          });
+          return;
+        }
         case "ai_merge": {
           const offer = card.offer;
           // Other "Same place?" cards naming either of these two go out of date with this merge.
@@ -812,6 +831,9 @@ export default function CatchUpScreen() {
     } else if (card.kind === "ai_merge") {
       const offerKey = card.offer.key;
       act({ run: () => dismissMergeOffer(offerKey), outcome: "resolved", count: 1, resolvedIds: [key], message: "Kept as two places" });
+    } else if (card.kind === "email_details") {
+      const ids = card.item.suggestions.map((s) => s.id);
+      act({ run: () => skipSuggestions(ids), outcome: "resolved", count: 1, resolvedIds: [key], message: "Kept the details as they were" });
     } else if (card.kind === "ai_reply") {
       act({ run: async () => setAiSetupPending(false), outcome: "resolved", count: 1, resolvedIds: [key], message: "Stopped waiting for the reply" });
     }
@@ -937,7 +959,9 @@ export default function CatchUpScreen() {
               ? "Paste reply"
               : card.kind === "ai_template"
                 ? "Learn it"
-                : "Merge";
+                : card.kind === "email_details"
+                  ? "Add details"
+                  : "Merge";
 
   const cardActions: FooterAction[] = [];
   if (card.kind === "pending" || card.kind === "uncategorized") {
@@ -987,6 +1011,13 @@ export default function CatchUpScreen() {
   }
   if (card.kind === "ai_merge") {
     cardActions.push({ label: "Not the same place", icon: "git-branch-outline", role: "mutedForeground", onPress: declineAi });
+  }
+  if (card.kind === "email_details") {
+    const id = card.item.expenseId;
+    cardActions.push(
+      { label: "Open the transaction", icon: "open-outline", onPress: () => void openCard(id) },
+      { label: "Keep as it is", icon: "close-circle-outline", role: "mutedForeground", onPress: declineAi },
+    );
   }
 
   return (

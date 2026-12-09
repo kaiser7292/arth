@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gmail filters for bank emails · Arth</title>
+<meta name="description" content="Make a Gmail filters file that forwards your bank, card and investment emails to the inbox Arth reads. Built in your browser; nothing is sent anywhere.">
+<link rel="canonical" href="https://souravbaid.com/gmail-filters">
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta property="og:title" content="Gmail filters for bank emails · Arth">
+<meta property="og:description" content="Make a Gmail filters file that forwards your bank, card and investment emails to the inbox Arth reads. Built in your browser; nothing is sent anywhere.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://souravbaid.com/gmail-filters">
+<meta property="og:image" content="https://souravbaid.com/play/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap">
+<link rel="stylesheet" href="/site.css?v=4.52.1">
+<script>document.documentElement.classList.add('js')</script>
+<style>
+.gf-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:28px;max-width:720px}
+.gf-card label{display:block;font-size:.78rem;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-bottom:7px}
+.gf-card input{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:11px 13px;font:inherit;background:var(--bg,#fff);color:inherit;outline:none}
+.gf-card input:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ghost)}
+.gf-err{color:var(--danger);font-size:.855rem;margin-top:8px;min-height:1.2em}
+.gf-steps li{margin-bottom:8px}
+.gf-list{font-size:.82rem;color:var(--muted);word-break:break-word}
+.gf-list h3{font-size:.9rem;margin:16px 0 4px;color:inherit}
+@media (max-width:640px){.gf-card{padding:20px}}
+</style>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="w nav-r">
+    <button class="ham-btn" id="ham-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
+      <span class="ham-icon"><span></span><span></span><span></span></span>
+    </button>
+    <a href="/" class="logo" aria-label="Arth home">
+      <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+      <span class="logo-n">Arth</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/features" class="nav-link">Features</a>
+      <a href="/whats-new" class="nav-link">What's new</a>
+      <a href="/faq" class="nav-link">FAQ</a>
+      <a href="/contact" class="nav-link">Contact</a>
+    </div>
+    <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8a1 1 0 0 0 1.52.85l13.7-8.4a1 1 0 0 0 0-1.7L6.52 2.75A1 1 0 0 0 5 3.6z"/></svg>
+      Get Arth
+    </a>
+  </div>
+  <div class="mob-menu" id="mob-menu">
+    <div class="w">
+      <a href="/" class="mob-link">Home
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/features" class="mob-link">Features
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/whats-new" class="mob-link">What's new
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/faq" class="mob-link">FAQ
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/contact" class="mob-link">Contact
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="w">
+    <div class="sec-lbl reveal">Bank emails</div>
+    <h1 class="reveal reveal-d1">Forward your bank emails <span>in one import</span>.</h1>
+    <p class="reveal reveal-d2">Arth can read a separate Gmail inbox that only gets your bank, card and investment emails. This page makes the Gmail filters that forward them there, all at once.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:8px">
+  <div class="w">
+    <div class="gf-card">
+      <form id="gf-form" novalidate>
+        <label for="gf-to">Forward to (the inbox Arth reads)</label>
+        <input id="gf-to" type="email" placeholder="name@gmail.com" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <div class="gf-err" id="gf-err" role="alert"></div>
+        <button class="btn" type="submit">Download filters file</button>
+      </form>
+      <p class="gf-list" style="margin-top:14px">The file is made in this browser. The address isn't sent anywhere.</p>
+    </div>
+
+    <h2 style="margin-top:40px">How to import it</h2>
+    <ol class="gf-steps">
+      <li>In your <b>main</b> Gmail on a computer, open Settings → <b>Forwarding and POP/IMAP</b> → Add a forwarding address. Enter the inbox Arth reads and confirm it with the code Google sends there. Gmail won't take the file before this.</li>
+      <li>Open Settings → <b>Filters and Blocked Addresses</b> → <b>Import filters</b>, choose the file, then <b>Create filters</b>.</li>
+      <li>Leave "Apply new filters to existing email" off. Gmail forwards only new mail.</li>
+    </ol>
+    <p>Importing adds these filters next to yours. Your own labels and archiving keep working, because Gmail runs every filter that matches. The filters only forward: they don't label, archive or change spam handling. Gmail imports filters only on the website, not in the phone app.</p>
+
+    <h2 style="margin-top:32px">Want to choose the senders yourself?</h2>
+    <p>In Gmail, open Filters and Blocked Addresses, tick your own filters for banks and investments, and choose <b>Export</b>. Add <code>&lt;apps:property name='forwardTo' value='your inbox'/&gt;</code> to the ones you want, or open the file below and remove the senders you don't. Then import it back. Gmail refuses a filter much longer than about 1,500 characters, so keep each list short.</p>
+
+    <h2 style="margin-top:32px">The senders</h2>
+    <p>Arth's list of bank, card, CAS, fund, broker, wallet and insurer sending domains. A domain covers its subdomains, so <code>hdfcbank.net</code> covers <code>alerts@hdfcbank.net</code>, and <code>bank.in</code> covers every bank's new .bank.in address.</p>
+    <div class="gf-list" id="gf-list">Loading…</div>
+  </div>
+</section>
+
+<script>
+(function () {
+  var groups = null;
+  var form = document.getElementById('gf-form');
+  var input = document.getElementById('gf-to');
+  var err = document.getElementById('gf-err');
+  var list = document.getElementById('gf-list');
+  var EMAIL = /^[^@\s<>"'&]+@[^@\s<>"'&]+\.[a-z]{2,}$/i;
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&apos;').replace(/"/g, '&quot;'); }
+  fetch('/gmail-filters.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+    groups = d.groups;
+    list.textContent = '';
+    groups.forEach(function (g) {
+      var h = document.createElement('h3'); h.textContent = g.name + ' · ' + g.count + ' senders';
+      var p = document.createElement('p'); p.textContent = g.from.split(' OR ').join(', ');
+      list.appendChild(h); list.appendChild(p);
+    });
+  }).catch(function () { list.textContent = "Couldn't load the sender list. Refresh the page to try again."; });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var to = input.value.trim().toLowerCase();
+    if (!EMAIL.test(to)) { err.textContent = 'Enter the address of the inbox Arth reads, like name@gmail.com.'; input.focus(); return; }
+    if (!groups) { err.textContent = "The sender list hasn't loaded yet. Refresh the page."; return; }
+    err.textContent = '';
+    var at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    var xml = "<?xml version='1.0' encoding='UTF-8'?>\n<feed xmlns='http://www.w3.org/2005/Atom' xmlns:apps='http://schemas.google.com/apps/2006'>\n\t<title>Mail Filters</title>\n\t<updated>" + at + "</updated>\n";
+    groups.forEach(function (g) {
+      xml += "\t<entry>\n\t\t<category term='filter'></category>\n\t\t<title>Mail Filter</title>\n\t\t<updated>" + at + "</updated>\n\t\t<content></content>\n" +
+        "\t\t<apps:property name='from' value='" + esc(g.from) + "'/>\n" +
+        "\t\t<apps:property name='forwardTo' value='" + esc(to) + "'/>\n" +
+        "\t\t<apps:property name='sizeOperator' value='s_sl'/>\n\t\t<apps:property name='sizeUnit' value='s_smb'/>\n\t</entry>\n";
+    });
+    xml += '</feed>\n';
+    var url = URL.createObjectURL(new Blob([xml], { type: 'text/xml' }));
+    var a = document.createElement('a'); a.href = url; a.download = 'arth-gmail-filters.xml';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+})();
+</script>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div class="ft-br">
+        <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+        <div>
+          <div class="ft-n">Arth</div>
+          <div class="ft-t">Your finances. Your way.</div>
+        </div>
+      </div>
+      <div class="ft-lk">
+        <a href="/">Home</a>
+        <a href="/features">Features</a>
+        <a href="/whats-new">What's new</a>
+        <a href="/faq">FAQ</a>
+        <a href="/legal#privacy">Privacy Policy</a>
+        <a href="/legal#terms">Terms of Use</a>
+        <a href="/contact">Contact</a>
+        <a href="/design-system">Design System</a>
+      </div>
+    </div>
+    <p class="ft-cp">© 2026 Sourav Baid · Arth is a personal project and is not affiliated with any financial institution. App screens show sample data.</p>
+  </div>
+</footer>
+<script src="/site.js?v=4.45.0" defer></script>
+</body>
+</html>

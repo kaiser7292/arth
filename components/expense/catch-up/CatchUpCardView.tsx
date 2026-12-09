@@ -92,6 +92,7 @@ const KIND_META: Record<CatchUpCard["kind"], { label: string; icon: keyof typeof
   ai_reply: { label: "Your AI assistant", icon: "chatbox-ellipses-outline" },
   ai_template: { label: "Learn a message format", icon: "sparkles-outline" },
   ai_merge: { label: "Same place?", icon: "sparkles-outline" },
+  email_details: { label: "Details from email", icon: "mail-outline" },
 };
 
 export function CatchUpCardView({
@@ -213,6 +214,8 @@ export function CatchUpCardView({
       {card.kind === "ai_template" && <AiTemplateBody card={card} />}
 
       {card.kind === "ai_merge" && <AiMergeBody card={card} />}
+
+      {card.kind === "email_details" && <EmailDetailsBody card={card} />}
     </DeckCard>
   );
 }
@@ -311,7 +314,7 @@ function SingleExpenseBody({
           {title(expense)}
         </Text>
         <Text className="text-meta text-muted-foreground text-center mt-1">
-          {[account, formatDateForDisplay(expense.date)].filter(Boolean).join(" · ")}
+          {[account, formatDateForDisplay(expense.date), expense.source === "email_auto" ? "From email" : null].filter(Boolean).join(" · ")}
         </Text>
         {isSplit && (
           <Text className="text-meta text-muted-foreground text-center mt-1">
@@ -801,6 +804,55 @@ function AiTemplateBody({ card }: { card: Extract<CatchUpCard, { kind: "ai_templ
         </Text>
       </View>
     </AiBody>
+  );
+}
+
+const EMAIL_FIELD_LABELS: Record<string, string> = {
+  transaction_time: "Time",
+  merchant_name: "Merchant",
+  reference_no: "Reference number",
+  payee_vpa: "Payee's UPI ID",
+};
+
+/** "18:08:00" → "6:08 pm"; anything else as it is. */
+function showDetail(field: string, value: string | null): string {
+  if (!value) return "—";
+  if (field !== "transaction_time") return value;
+  const m = /^(\d{2}):(\d{2})/.exec(value);
+  if (!m) return value;
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "am" : "pm"}`;
+}
+
+function EmailDetailsBody({ card }: { card: Extract<CatchUpCard, { kind: "email_details" }> }) {
+  const theme = useTheme();
+  const { item } = card;
+  return (
+    <View className="items-center">
+      <Money value={item.amount} showPlus={item.nature === "credit"} className={`text-title font-bold text-center ${item.nature === "credit" ? "text-success" : "text-foreground"}`} />
+      <Text className="text-body font-bold text-foreground text-center mt-1" numberOfLines={2}>
+        {item.title}
+      </Text>
+      <Text className="text-meta text-muted-foreground text-center mt-1 mb-3">
+        {[formatDateForDisplay(item.date), item.status === "pending_review" ? "Waiting for review" : null].filter(Boolean).join(" · ")}
+      </Text>
+      {item.suggestions.map((s) => (
+        <View key={s.id} className="self-stretch rounded-control px-3 py-2 mb-2" style={{ backgroundColor: theme.alpha("foreground", 0.05) }}>
+          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground">{EMAIL_FIELD_LABELS[s.field] ?? s.field}</Text>
+          {s.old_value ? (
+            <Text className="text-meta text-muted-foreground" numberOfLines={1} style={{ textDecorationLine: "line-through" }}>
+              {showDetail(s.field, s.old_value)}
+            </Text>
+          ) : null}
+          <Text className="text-body font-semibold text-foreground" numberOfLines={2}>
+            {showDetail(s.field, s.new_value)}
+          </Text>
+        </View>
+      ))}
+      <Text className="text-meta text-muted-foreground text-center mt-1 leading-5">
+        {"Your bank's email has these details. Nothing changes unless you add them."}
+      </Text>
+    </View>
   );
 }
 

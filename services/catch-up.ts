@@ -4,6 +4,7 @@ import type { ReviewQueueSnapshot } from "@/services/review-queue-snapshot";
 import type { CatchUpAiItems } from "@/services/catch-up-ai";
 import type { MergeOffer } from "@/services/ai/tasks/merchant-merge";
 import type { TemplateOffer } from "@/services/ai/tasks/graduate-template";
+import type { EmailDetailsItem } from "@/services/catch-up-email";
 
 /**
  * Catch Up: the review queue as a one-card-at-a-time deck.
@@ -22,7 +23,9 @@ export type CatchUpCard =
   /** On-device AI read two messages of one format the same way: hand it to a template? */
   | { kind: "ai_template"; key: string; offerKey: string; offer: TemplateOffer }
   /** On-device AI thinks two merchant names are one place. */
-  | { kind: "ai_merge"; key: string; offer: MergeOffer };
+  | { kind: "ai_merge"; key: string; offer: MergeOffer }
+  /** The bank's email has details this transaction lacks (full shop name, time, reference). */
+  | { kind: "email_details"; key: string; item: EmailDetailsItem };
 
 /**
  * Other "Same place?" cards that name either merchant of this one. Once this pair merges one of
@@ -42,12 +45,12 @@ function oldestFirst(a: Expense, b: Expense): number {
 
 /**
  * Deck order: duplicates first (so both copies aren't approved one by one), then forecast
- * matches, then SMS detections oldest to newest, then uncategorized.
+ * matches, then SMS detections oldest to newest, then uncategorized, then details from bank emails.
  *
  * Forecasts (overdue / upcoming dues) are left out: acting on them doesn't clear them the way
  * reviewing a transaction does, so they aren't "unread" in the Catch Up sense.
  */
-export function buildCatchUpDeck(snapshot: ReviewQueueSnapshot, ai?: CatchUpAiItems): CatchUpCard[] {
+export function buildCatchUpDeck(snapshot: ReviewQueueSnapshot, ai?: CatchUpAiItems, emailDetails: EmailDetailsItem[] = []): CatchUpCard[] {
   const deck: CatchUpCard[] = [];
   // Just back from the chat app with the reply: that comes first (docs/AI_HUB_PROPOSAL.md §3).
   if (ai?.replyWaiting) deck.push({ kind: "ai_reply", key: "ai-reply" });
@@ -64,6 +67,8 @@ export function buildCatchUpDeck(snapshot: ReviewQueueSnapshot, ai?: CatchUpAiIt
   [...snapshot.uncategorized]
     .sort(oldestFirst)
     .forEach((expense) => deck.push({ kind: "uncategorized", key: `uncat-${expense.id}`, expense }));
+  // After the transactions, so an email's details land on one you've already approved or edited.
+  emailDetails.forEach((item) => deck.push({ kind: "email_details", key: `email-details-${item.expenseId}`, item }));
   // AI offers last: they never hold up money being counted.
   ai?.templates.forEach((t) => deck.push({ kind: "ai_template", key: `ai-template-${t.key}`, offerKey: t.key, offer: t.offer }));
   ai?.merges.forEach((offer) => deck.push({ kind: "ai_merge", key: `ai-merge-${offer.key}`, offer }));
@@ -88,6 +93,7 @@ export function isCardStale(card: CatchUpCard, resolvedIds: ReadonlySet<string>)
     case "ai_reply":
     case "ai_template":
     case "ai_merge":
+    case "email_details":
       return resolvedIds.has(card.key);
   }
 }

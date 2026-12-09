@@ -10,9 +10,10 @@ import { todayIso } from "@/utils/local-date";
 import { formatDate } from "@/utils/date";
 import { gmailFilters } from "@/services/email/senders";
 import { testConnection, type ConnectTest } from "@/services/email/connect-test";
-import { emailReadingAvailable, getReadFrom, saveConnection, setReadFrom } from "@/services/email/settings";
+import { emailReadingAvailable, getConnectedAddress, getReadFrom, saveConnection, setReadFrom } from "@/services/email/settings";
 import { syncEmailCheckTask } from "@/services/email/background";
 import { getVaultedAppPassword, removeAppPasswordFromVault, saveAppPasswordToVault } from "@/services/email/vault-link";
+import { isForwardAddress, shareGmailFilterFile } from "@/services/email/filter-file";
 import { logger } from "@/utils/logger";
 
 /**
@@ -21,7 +22,7 @@ import { logger } from "@/utils/logger";
  *
  *  1. What Arth reads and never does (consent).
  *  2. Steps in Google: a separate Gmail, 2-Step Verification, an app password, forwarding and
- *     the three filters.
+ *     the filters (one import file, or copied one at a time).
  *  3. Address and app password.  4. Test.  5. Where to start reading.
  *
  * "Save in Vault" (off unless a Vault copy already exists) keeps an encrypted copy in the
@@ -57,6 +58,8 @@ export default function ConnectEmailScreen() {
   const [startDay, setStartDay] = useState(getReadFrom() ?? getStartDate() ?? shiftDay(todayIso(), -90));
   const filters = useMemo(() => gmailFilters(), []);
   const [showAll, setShowAll] = useState(false);
+  const [forwardTo, setForwardTo] = useState(params.address ?? getConnectedAddress() ?? "");
+  const [sharingFile, setSharingFile] = useState(false);
   const onlyFilters = params.step === "filters";
   const [saveToVault, setSaveToVault] = useState(false);
   const [vaulted, setVaulted] = useState<string | null>(null);
@@ -124,9 +127,38 @@ export default function ConnectEmailScreen() {
     router.back();
   };
 
+  const shareFilters = async () => {
+    setSharingFile(true);
+    try {
+      await shareGmailFilterFile(forwardTo);
+    } catch (e) {
+      logger.warn("Gmail filters file share failed:", e);
+      toast(e instanceof Error ? e.message : "Couldn't make the filters file");
+    } finally {
+      setSharingFile(false);
+    }
+  };
+
   const filterList = (
+    <>
     <Card>
-      <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Gmail filters</Text>
+      <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Import them all at once</Text>
+      <View style={{ gap: 10 }}>
+        <Text className="text-meta text-muted-foreground leading-5">
+          Arth makes a Gmail filters file that forwards every bank, card and investment sender to the inbox below. Send it to your computer, then in Gmail on the web: Settings → Filters and Blocked Addresses → Import filters → Create filters.
+        </Text>
+        <Input label="Forward to (the inbox Arth reads)" value={forwardTo} onChangeText={setForwardTo} placeholder="name@gmail.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="off" />
+        <Button title="Share filters file" variant="outline" onPress={shareFilters} loading={sharingFile} disabled={sharingFile || !isForwardAddress(forwardTo)} />
+        <Text className="text-label text-muted-foreground leading-5">
+          Add and confirm this address under Forwarding and POP/IMAP first, or Gmail won’t take the file. Importing adds filters next to yours: your own labels and archiving keep working. Gmail imports filters only on a computer, not in the phone app.
+        </Text>
+        <Text className="text-label text-muted-foreground leading-5">
+          Want to choose the senders yourself? In Gmail, export your filters, add “Forward to” on the ones you want, and import the file back. Or make the file on a computer at souravbaid.com/gmail-filters.
+        </Text>
+      </View>
+    </Card>
+    <Card>
+      <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Or make them one at a time</Text>
       <Text className="text-meta text-muted-foreground leading-5 mb-2">
         In your main Gmail: Settings → Filters → Create a new filter. Paste one into “Has the words”, then choose Forward it to your new address. Make one filter per row. Gmail refuses a filter much longer than these, so the list is split.
       </Text>
@@ -160,6 +192,7 @@ export default function ConnectEmailScreen() {
         </Text>
       )}
     </Card>
+    </>
   );
 
   return (
@@ -213,11 +246,18 @@ export default function ConnectEmailScreen() {
                 </Pressable>
               ))}
               <Text className="text-label text-muted-foreground mt-1 leading-5">
-                5. Confirm forwarding from the new inbox (Google emails it a code), then make the three filters below in your main Gmail.
+                5. Confirm forwarding from the new inbox (Google emails it a code), then add the forwarding filters below to your main Gmail: import the file, or make them one at a time.
               </Text>
             </Card>
             {filterList}
-            <Button title="Done, next" onPress={() => setStep("login")} />
+            <Button
+              title="Done, next"
+              onPress={() => {
+                // The inbox typed for the filters file is the one to sign in to: don't ask twice.
+                if (!address.trim() && isForwardAddress(forwardTo)) setAddress(forwardTo.trim());
+                setStep("login");
+              }}
+            />
           </>
         )}
 

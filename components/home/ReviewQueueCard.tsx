@@ -9,6 +9,8 @@ export interface ReviewQueueCounts {
   uncategorized: number;
   /** What the AI has waiting for a decision in Catch Up: a reply to paste, formats, same-place names. */
   ai?: number;
+  /** Transactions with details from a bank email to add (Catch Up only). */
+  email?: number;
 }
 
 interface ReviewQueueCardProps {
@@ -28,7 +30,11 @@ const KINDS: {
   { key: "duplicates", icon: "copy-outline", one: "possible duplicate", many: "possible duplicates" },
   { key: "uncategorized", icon: "help-circle-outline", one: "uncategorized", many: "uncategorized" },
   { key: "ai", icon: "sparkles-outline", one: "from AI to check", many: "from AI to check" },
+  { key: "email", icon: "mail-outline", one: "with details from email", many: "with details from email" },
 ];
+
+/** Shown only in Catch Up, not in the review queue list. */
+const CATCH_UP_ONLY = new Set<keyof ReviewQueueCounts>(["ai", "email"]);
 
 /**
  * The home strip that leads into the review queue.
@@ -52,9 +58,9 @@ export function ReviewQueueCard({ counts, onPress, onCatchUp }: ReviewQueueCardP
   if (lines.length === 0) return null;
 
   const total = lines.reduce((sum, i) => sum + i.count, 0);
-  // The review queue shows no AI items: when they're all that waits, the card opens Catch Up.
-  const onlyAi = lines.every((l) => l.key === "ai");
-  const open = onlyAi && onCatchUp ? onCatchUp : onPress;
+  // The review queue shows no AI items or email details: when they're all that waits, the card opens Catch Up.
+  const onlyCatchUp = lines.every((l) => CATCH_UP_ONLY.has(l.key));
+  const open = onlyCatchUp && onCatchUp ? onCatchUp : onPress;
 
   return (
     <Pressable
