@@ -128,19 +128,11 @@ export function HoldingTab({ holdings }: { holdings: AccountHoldings[] }) {
       <PortfolioSearchSort query={query} onQuery={setQuery} sort={sort} onSort={chooseSort} />
 
       {/* Stocks / Funds, and when the broker last synced (tap to open it and sync). */}
-      <View className="flex-row items-center px-2 border-b border-border">
+      {/* Chips, not underlined words: right under the page tabs, those read as a second row of tabs. */}
+      <View className="flex-row items-center pl-4 pr-2 py-1 border-b border-border" style={{ gap: 8, minHeight: 44 }}>
         {mixed
           ? (["all", "stocks", "funds"] as Kind[]).map((k) => (
-              <Pressable
-                key={k}
-                onPress={() => setKind(k)}
-                className="px-2.5 justify-center"
-                style={{ minHeight: 44 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: kind === k }}
-              >
-                <Text className="text-meta font-semibold" style={{ color: kind === k ? theme.primary : theme.mutedForeground }}>{KIND_LABEL[k]}</Text>
-              </Pressable>
+              <Chip key={k} label={KIND_LABEL[k]} on={kind === k} onPress={() => setKind(k)} />
             ))
           : null}
         <View className="flex-1" />

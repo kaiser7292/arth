@@ -1,7 +1,7 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { ACCOUNT_TABS, AccountTop, type AccountTab } from "@/components/demat/AccountTop";
+import { AccountTop, accountTabs, type AccountTab } from "@/components/demat/AccountTop";
 import { HistoryTab } from "@/components/demat/HistoryTab";
 import { HoldingTab } from "@/components/demat/HoldingTab";
 import { SimpleMoneyTab } from "@/components/demat/SimpleMoneyTab";
@@ -17,7 +17,15 @@ import { getDematStatement, type DematMonth } from "@/services/demat-statement";
 import { getAccountById, getLatestFundSnapshot, getLatestSnapshot } from "@/services/financial-account";
 import { formatAsOf } from "@/utils/date";
 
-const PAGES: SwipePagerPage[] = ACCOUNT_TABS.map((t) => ({ key: t.value, label: t.label }));
+/** Apart from the rest: a bad saved sync must not take the account's figures down with it. */
+function readHoldings(id: string | undefined): AccountHoldings[] {
+  if (!id) return [];
+  try {
+    return getHoldingsForAccount(id);
+  } catch {
+    return [];
+  }
+}
 
 interface AccountPage {
   name: string;
@@ -31,29 +39,32 @@ interface AccountPage {
 export default function DematAccountScreen() {
   const { id, tab: openOn } = useLocalSearchParams<{ id: string; tab?: string }>();
   const [page, setPage] = useState<AccountPage | null>(null);
-  const [holdings, setHoldings] = useState<AccountHoldings[]>([]);
-  // Not remembered: the page opens on Snapshot, unless a link asked for History.
-  const [tab, setTab] = useState<AccountTab>(openOn === "history" ? "history" : "snapshot");
+  // Read before the first draw (it's a quick local read): the page order and first page depend on it.
+  const [holdings, setHoldings] = useState<AccountHoldings[]>(() => readHoldings(id));
+  const hasHoldings = holdings.length > 0;
+  const tabs = useMemo(() => accountTabs(hasHoldings), [hasHoldings]);
+  const pages = useMemo<SwipePagerPage[]>(() => tabs.map((t) => ({ key: t.value, label: t.label })), [tabs]);
+  // Not remembered: the page opens on the first page (Holdings when there are some, else
+  // Snapshot), unless a link asked for History.
+  const [tab, setTab] = useState<AccountTab>(() => (openOn === "history" ? "history" : tabs[0].value));
   // A page is drawn once first opened, then kept: History reads the broker's records.
   const [visited, setVisited] = useState<Set<AccountTab>>(() => new Set([tab]));
-  const goTo = useCallback((i: number) => {
-    const next = ACCOUNT_TABS[i]?.value;
-    if (!next) return;
-    setTab(next);
-    setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
-  }, []);
+  const goTo = useCallback(
+    (i: number) => {
+      const next = tabs[i]?.value;
+      if (!next) return;
+      setTab(next);
+      setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
+    },
+    [tabs],
+  );
   const [target, setTarget] = useState<SnapshotTarget | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
-    // Apart from the rest: a bad saved sync must not take the account's figures down with it.
-    try {
-      setHoldings(getHoldingsForAccount(id));
-    } catch {
-      setHoldings([]);
-    }
+    setHoldings(readHoldings(id));
     try {
       const [account, latest, latestCash, months] = await Promise.all([
         getAccountById(id),
@@ -83,8 +94,9 @@ export default function DematAccountScreen() {
     setRefreshing(false);
   };
 
-  const pageScroll = (content: ReactNode) => (
+  const pageScroll = (key: AccountTab, content: ReactNode) => (
     <ScrollView
+      key={key}
       contentContainerStyle={{ paddingBottom: 100 }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
@@ -101,11 +113,16 @@ export default function DematAccountScreen() {
       {page && (
         <>
           <AccountTop name={page.name} holdings={page.holdings} cash={page.cash} asOf={page.asOf} />
-          {/* Swipe between the pages, or tap a tab: the same sliding row as Home. */}
-          <SwipePager pages={PAGES} activeIndex={ACCOUNT_TABS.findIndex((t) => t.value === tab)} onIndexChange={goTo}>
-            {pageScroll(visited.has("snapshot") && <SnapshotMonths months={page.months} onOpenDay={(day) => setTarget({ kind: "edit", day })} />)}
-            {pageScroll(visited.has("holding") && <HoldingTab holdings={holdings} />)}
-            {pageScroll(visited.has("history") && (isBrokerHistoryOn() ? <HistoryTab accountId={id} /> : <SimpleMoneyTab accountId={id} />))}
+          {/* Swipe between the pages, or tap a tab: the same sliding row as Home, the three tabs sharing the width. */}
+          {/* Keyed on the order: when holdings arrive or go, the pages are laid out afresh on the open
+              tab, instead of sliding over an unopened page to reach it. */}
+          <SwipePager key={hasHoldings ? "holdings-first" : "snapshot-first"} pages={pages} activeIndex={Math.max(0, tabs.findIndex((t) => t.value === tab))} onIndexChange={goTo} fill>
+            {tabs.map((t) => {
+              if (!visited.has(t.value)) return pageScroll(t.value, null);
+              if (t.value === "snapshot") return pageScroll(t.value, <SnapshotMonths months={page.months} onOpenDay={(day) => setTarget({ kind: "edit", day })} />);
+              if (t.value === "holding") return pageScroll(t.value, <HoldingTab holdings={holdings} />);
+              return pageScroll(t.value, isBrokerHistoryOn() ? <HistoryTab accountId={id} /> : <SimpleMoneyTab accountId={id} />);
+            })}
           </SwipePager>
         </>
       )}
