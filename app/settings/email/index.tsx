@@ -9,6 +9,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { getDatabase } from "@/database";
 import { runEmailCheck, type EmailCheckOutcome } from "@/services/email/email-check";
 import { forgetAllEmail } from "@/services/email/forget";
+import { removeAppPasswordFromVault } from "@/services/email/vault-link";
 import { syncEmailCheckTask } from "@/services/email/background";
 import { getPendingSuggestionCount } from "@/services/email/suggestions";
 import { getEmailAttention, getEmailsNeedingYou, type EmailMessageRow } from "@/services/email/store";
@@ -150,14 +151,16 @@ export default function BankEmailsScreen() {
 
   const disconnect = () => {
     const done = async (forget: boolean) => {
+      const was = address;
       await clearConnection();
+      const fromVault = await removeAppPasswordFromVault(was);
       if (forget) await forgetAllEmail(getDatabase());
       await syncEmailCheckTask();
       setAddress(null);
       setHasPassword(false);
       alert(
         "Disconnected",
-        "Arth no longer has the app password. To be sure, revoke it in your Google Account: Security → App passwords → Arth → Delete.",
+        `Arth no longer has the app password.${fromVault ? " Its copy in your Vault was removed too." : ""} To be sure, revoke it in your Google Account: Security → App passwords → Arth → Delete.`,
         [
           { text: "Open Google", onPress: () => void Linking.openURL("https://myaccount.google.com/apppasswords") },
           { text: "Done", style: "cancel" },

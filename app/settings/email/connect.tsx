@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Linking, Pressable, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Linking, Pressable, ScrollView, Switch, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -12,6 +12,8 @@ import { gmailFilters } from "@/services/email/senders";
 import { testConnection, type ConnectTest } from "@/services/email/connect-test";
 import { emailReadingAvailable, getReadFrom, saveConnection, setReadFrom } from "@/services/email/settings";
 import { syncEmailCheckTask } from "@/services/email/background";
+import { getVaultedAppPassword, removeAppPasswordFromVault, saveAppPasswordToVault } from "@/services/email/vault-link";
+import { logger } from "@/utils/logger";
 
 /**
  * Connecting an inbox (docs/EMAIL_IMAP_PROPOSAL.md 2.2). Full pages, never sheets: it involves
@@ -21,6 +23,9 @@ import { syncEmailCheckTask } from "@/services/email/background";
  *  2. Steps in Google: a separate Gmail, 2-Step Verification, an app password, forwarding and
  *     the three filters.
  *  3. Address and app password.  4. Test.  5. Where to start reading.
+ *
+ * "Save in Vault" (off unless a Vault copy already exists) keeps an encrypted copy in the
+ * Vault, so a restored phone can reconnect with it.
  */
 
 type Step = "consent" | "google" | "filters" | "login" | "test";
@@ -53,6 +58,30 @@ export default function ConnectEmailScreen() {
   const filters = useMemo(() => gmailFilters(), []);
   const [showAll, setShowAll] = useState(false);
   const onlyFilters = params.step === "filters";
+  const [saveToVault, setSaveToVault] = useState(false);
+  const [vaulted, setVaulted] = useState<string | null>(null);
+  const vaultTouched = useRef(false);
+
+  // A copy in the Vault for this address (saved earlier, or brought back by a restore): offer it,
+  // and keep the switch on so a new password updates it.
+  const addressKey = address.trim().toLowerCase();
+  useEffect(() => {
+    let live = true;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addressKey)) {
+      setVaulted(null);
+      if (!vaultTouched.current) setSaveToVault(false);
+      return;
+    }
+    void getVaultedAppPassword(addressKey).then((p) => {
+      if (!live) return;
+      setVaulted(p);
+      // Follows the address until you set the switch yourself.
+      if (!vaultTouched.current) setSaveToVault(p != null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [addressKey]);
 
   if (!emailReadingAvailable()) {
     return (
@@ -77,8 +106,21 @@ export default function ConnectEmailScreen() {
   const finish = async () => {
     await saveConnection(address, password);
     setReadFrom(startDay);
+    let vaultNote = "";
+    try {
+      if (saveToVault) {
+        await saveAppPasswordToVault(address, password);
+        vaultNote = ", password saved in Vault";
+      } else if (vaulted) {
+        // You turned it off: the old copy shouldn't linger in the Vault and in backups.
+        if (await removeAppPasswordFromVault(address)) vaultNote = ", Vault copy removed";
+      }
+    } catch (e) {
+      logger.warn("Saving the app password to the Vault failed:", e);
+      vaultNote = ", but it couldn't be saved in the Vault";
+    }
     await syncEmailCheckTask();
-    toast("Inbox connected");
+    toast(`Inbox connected${vaultNote}`);
     router.back();
   };
 
@@ -139,7 +181,7 @@ export default function ConnectEmailScreen() {
                 </Text>
                 <Text className="text-body font-semibold text-foreground">Where your data stays</Text>
                 <Text className="text-meta text-muted-foreground leading-5">
-                  On this phone. Arth talks to Gmail directly, with no server of ours in between. The app password is kept in the phone’s secure storage, never in backups.
+                  On this phone. Arth talks to Gmail directly, with no server of ours in between. The app password is kept in the phone’s secure storage, and in backups only if you choose to save it in your Vault.
                 </Text>
                 <Text className="text-body font-semibold text-foreground">How to stop</Text>
                 <Text className="text-meta text-muted-foreground leading-5">Disconnect on the Bank emails page, then delete the app password in your Google Account.</Text>
@@ -188,6 +230,9 @@ export default function ConnectEmailScreen() {
                 </Text>
                 <Input label="Gmail address" value={address} onChangeText={setAddress} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="off" editable={!reconnect} />
                 <Input label="App password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" />
+                {vaulted && password.replace(/\s+/g, "") !== vaulted ? (
+                  <Button title="Use the password saved in your Vault" variant="outline" onPress={() => setPassword(vaulted)} />
+                ) : null}
                 <DateInput label="Read emails from" value={startDay} onChange={setStartDay} />
                 <Text className="text-label text-muted-foreground leading-5">
                   Old emails are checked against Arth like new ones, so reading back does no harm. Default: your start date in Arth.
@@ -233,6 +278,26 @@ export default function ConnectEmailScreen() {
               <Text className="text-meta text-muted-foreground leading-5">
                 Statement passwords: Arth uses the ones saved in your Vault for each account. If a statement arrives without one, it asks you then.
               </Text>
+            </Card>
+            <Card>
+              <View className="flex-row items-center">
+                <View className="flex-1 mr-3">
+                  <Text className="text-body font-medium text-foreground">Save in Vault</Text>
+                  <Text className="text-label text-muted-foreground mt-0.5 leading-5">
+                    Keeps an encrypted copy in your Vault, so after restoring a backup you can reconnect without a new app password. The copy is then in your backups too: anyone with a backup file and its passphrase could read this inbox.
+                  </Text>
+                </View>
+                <Switch
+                  value={saveToVault}
+                  onValueChange={(v) => {
+                    vaultTouched.current = true;
+                    setSaveToVault(v);
+                  }}
+                  trackColor={{ false: theme.border, true: theme.primary }}
+                  thumbColor={saveToVault ? "#FFFFFF" : theme.faintForeground}
+                  accessibilityLabel="Save the app password in your Vault"
+                />
+              </View>
             </Card>
             <Button title="Save and start checking" onPress={finish} />
           </>

@@ -94,6 +94,7 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("email_connected_address", "string"),
   S("email_kinds", "string"),
   S("email_read_from", "string"),
+  S("email_vault_entry_id", "string"),
   S("email_last_check_at", "number", DEVICE("belongs to this phone's checks")),
   S("email_check_lock", "number", DEVICE("the one-check-at-a-time lock, with its expiry")),
   S("email_auth_broken", "boolean", DEVICE("the app password is in this phone's secure storage")),
