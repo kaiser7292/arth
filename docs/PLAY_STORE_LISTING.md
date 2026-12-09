@@ -1,6 +1,6 @@
 # Play Store Listing — Arth
 
-Draft text for Play Console → Grow users → Store presence → Main store listing.
+Text for Play Console → Grow users → Store presence → Main store listing. Matches what is live (en-US, updated through the Play API on 9 December 2026); keep the two in step.
 Play's Metadata policy: no "best/#1" claims, no keyword stuffing, no other companies' logos in graphics,
 and (SMS policy) the features that need SMS access must be prominent in the description.
 
@@ -10,7 +10,7 @@ Arth - Your Finance, Your Way
 
 ## Short description (max 80)
 
-Spends from bank SMS, budgets, loans and goals. Private, on your phone.
+Plan, track, share & grow your money, from transaction image & SMS!
 
 ## Full description (max 4,000)
 
