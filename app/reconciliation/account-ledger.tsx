@@ -1156,7 +1156,8 @@ export default function AccountLedgerScreen() {
             const rowMeta: string[] = [];
             if (isTransfer && entry.counterAccountName) rowMeta.push(`${entry.type === "transfer_in" ? "From" : "To"} ${entry.counterAccountName}`);
             if (poolSiblings.length > 1 && entry.cardLast4) rowMeta.push(`••${entry.cardLast4}`);
-            if (entry.source === "sms_auto" || (isTransfer && !!entry.rawSourceText)) rowMeta.push("SMS");
+            if (entry.source === "email_auto") rowMeta.push("Email");
+            else if (entry.source === "sms_auto" || (isTransfer && !!entry.rawSourceText)) rowMeta.push("SMS");
             // One status, by priority, as on Transactions.
             const rowStatus: TransactionRowStatus | null =
               entry.type === "credit" && entry.linkedHisaabPersonName

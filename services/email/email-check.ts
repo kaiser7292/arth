@@ -61,6 +61,10 @@ export interface EmailCheckOutcome {
 
 export interface EmailCheckOptions {
   manual: boolean;
+  /** Approve / Reject notifications for transactions it adds: the background job only, as for SMS. */
+  notify?: boolean;
+  /** Fetch statements waiting for a password again now (default: when manual). Not from Home's Scan. */
+  retryPasswords?: boolean;
   /** Tests pass a fake server. */
   connect?: (host: string, port: number) => Promise<MailConnection>;
   now?: () => number;
@@ -71,7 +75,8 @@ const LOCK_MS = 6 * 60_000;
 const MAX_EMAILS = 200;
 const MAX_CHECK_MS = 5 * 60_000;
 const MAX_TEXT_BYTES = 1024 * 1024;
-const WAIT_MS = 24 * 60 * 60_000;
+/** How long an alert with no transaction waits for its SMS. Banks send the SMS first, within minutes. */
+const WAIT_MS = 2 * 60 * 60_000;
 const FETCH_BATCH = 25;
 /** Statements waiting for a password are tried again at most this often, unless you ask. */
 const PASSWORD_RETRY_MS = 20 * 60 * 60_000;
@@ -419,7 +424,8 @@ async function handleEmail(session: ImapSession, box: OpenedMailbox, h: FetchedH
     );
     if (dup) return finish("handled", "The same alert as an earlier email.");
 
-    const settled = await settleAlert(id, reading, receivedMs, now, false, sender);
+    // With SMS reading off no SMS is coming: a missing payment goes to review straight away.
+    const settled = await settleAlert(id, reading, receivedMs, now, !isSmsDetectionEnabled(), sender);
     out.status = settled.status;
     out.reason = settled.reason;
     out.suggestions = settled.suggestions;
@@ -624,7 +630,7 @@ async function doCheck(opts: EmailCheckOptions): Promise<EmailCheckOutcome> {
         if (r) handled.push(r);
       }
     }
-    if (status === "done") handled.push(...(await revisitPasswords(session, box, opts.manual, clock())));
+    if (status === "done") handled.push(...(await revisitPasswords(session, box, opts.retryPasswords ?? opts.manual, clock())));
   } catch (e) {
     status = "error";
     error = e instanceof Error ? e.message : String(e);
@@ -682,6 +688,7 @@ async function doCheck(opts: EmailCheckOptions): Promise<EmailCheckOutcome> {
     });
     if (status !== "auth") setLastCheckAt(clock());
     if (handled.length) bumpDataVersion();
+    if (added > 0) await afterAdding(handled, opts.notify === true);
 
     const needsYou = {
       missing: added,
@@ -691,7 +698,7 @@ async function doCheck(opts: EmailCheckOptions): Promise<EmailCheckOutcome> {
     };
     if (!opts.manual && isNotificationEnabled("bank_emails")) {
       const parts: string[] = [];
-      if (needsYou.missing) parts.push(`${needsYou.missing} missing transaction${needsYou.missing === 1 ? "" : "s"}`);
+      // Missing transactions get their own Approve / Reject notifications, as SMS ones do.
       if (needsYou.statements) parts.push(`${needsYou.statements} statement${needsYou.statements === 1 ? "" : "s"} to check`);
       if (needsYou.details) parts.push(`${needsYou.details} detail${needsYou.details === 1 ? "" : "s"} to add`);
       if (needsYou.look) parts.push(`${needsYou.look} to look at`);
@@ -700,5 +707,46 @@ async function doCheck(opts: EmailCheckOptions): Promise<EmailCheckOutcome> {
       }
     }
     return { status, runId, read: handled.length, counts, needsYou, error };
+  }
+}
+
+/**
+ * What the SMS scan does once its transactions are in (sms-orchestrator), so a payment from email
+ * goes the same way: transfers between your own accounts settled now both halves may be in, the
+ * AI queue for anything it can still fill in, and Approve / Reject notifications for each new
+ * item (only from the background job, as with SMS: never while you're in Arth).
+ */
+async function afterAdding(handled: Handled[], notify: boolean): Promise<void> {
+  const added = handled.filter((h) => h.status === "missing_added");
+  try {
+    const oldest = Math.min(...added.map((h) => h.receivedMs ?? Date.now()));
+    const d = new Date(oldest - 4 * 86400000);
+    const since = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const { settleTransfersAfterScan } = await import("@/services/transfer-detect");
+    await settleTransfersAfterScan(DEFAULT_USER_ID, since);
+  } catch (e) {
+    logger.warn("[email] settling transfers failed (non-fatal)", e);
+  }
+  import("@/services/ai/reading-queue")
+    .then((q) => q.scheduleAiQueue())
+    .catch((e) => logger.warn("[email] scheduling the AI queue failed (non-fatal)", e));
+  if (!notify) return;
+  try {
+    const ids = added.map((h) => h.createdExpenseId).filter((id): id is string => !!id);
+    if (!ids.length) return;
+    const ph = ids.map(() => "?").join(",");
+    // Still waiting for you: a Smart Rule may have approved some, or settling made them transfers.
+    const items = await getDatabase().getAllAsync<{ id: string; amount: number; merchant_name: string | null; nature: string; matched_forecast_id: string | null }>(
+      `SELECT id, amount, merchant_name, nature, matched_forecast_id FROM expenses
+        WHERE id IN (${ph}) AND status = 'pending_review' AND deleted_at IS NULL AND nature IN ('realized', 'credit') ORDER BY date ASC;`,
+      ...ids,
+    );
+    if (!items.length) return;
+    const { postTransactionAlerts } = await import("@/services/transaction-alerts");
+    await postTransactionAlerts(items);
+    const { refreshHomeWidget } = await import("@/services/home-widget");
+    await refreshHomeWidget();
+  } catch (e) {
+    logger.warn("[email] transaction notifications failed (non-fatal)", e);
   }
 }

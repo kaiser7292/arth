@@ -4,7 +4,7 @@ import * as TaskManager from "expo-task-manager";
 import { initDatabase } from "@/database";
 import { logger } from "@/utils/logger";
 import { emailCheckDue, runEmailCheck } from "./email-check";
-import { emailReadingAvailable, isAuthBroken, isEmailConnected } from "./settings";
+import { emailReadingAvailable, getConnectedAddress, isAuthBroken, isEmailConnected } from "./settings";
 
 /**
  * The background email check (docs/EMAIL_IMAP_PROPOSAL.md 3.1): asks Android for about one run a
@@ -24,7 +24,7 @@ TaskManager.defineTask(TASK, async () => {
     if (!emailReadingAvailable() || isAuthBroken() || !(await isEmailConnected()) || !emailCheckDue(20)) {
       return BackgroundFetch.BackgroundFetchResult.NoData;
     }
-    const o = await runEmailCheck({ manual: false });
+    const o = await runEmailCheck({ manual: false, notify: true });
     return o.read > 0 ? BackgroundFetch.BackgroundFetchResult.NewData : BackgroundFetch.BackgroundFetchResult.NoData;
   } catch (e) {
     logger.warn("[email] background check failed", e);
@@ -57,4 +57,25 @@ export async function runEmailCheckOnOpen(): Promise<void> {
   if (!emailReadingAvailable() || isAuthBroken() || !emailCheckDue(6)) return;
   if (!(await isEmailConnected())) return;
   await runEmailCheck({ manual: false });
+}
+
+/**
+ * The Scan button on Home: after the SMS scan, so an email can find the SMS that just came in.
+ * Counts as a check you started (no notifications). Skipped while Gmail refuses the app password:
+ * Bank emails shows that, and Check now there tries again.
+ */
+export async function runEmailCheckFromScan(): Promise<void> {
+  try {
+    if (!emailReadingAvailable() || isAuthBroken()) return;
+    if (!(await isEmailConnected())) return;
+    // Statements waiting for a password keep their own pace: a tap shouldn't fetch them again.
+    await runEmailCheck({ manual: true, retryPasswords: false });
+  } catch (e) {
+    logger.warn("[email] check from Scan failed", e);
+  }
+}
+
+/** Whether Home's Scan button should check email too (an inbox is connected in this build). */
+export function emailScanAvailable(): boolean {
+  return emailReadingAvailable() && getConnectedAddress() != null;
 }

@@ -64,3 +64,19 @@ describe("Catch Up AI cards", () => {
     expect(isCardStale(card, new Set([card.key]))).toBe(true);
   });
 });
+
+describe("Catch Up email details cards", () => {
+  const item = { expenseId: "e9", title: "Corner Cafe", amount: 100, date: "2026-09-01", nature: "realized", status: "approved", suggestions: [] };
+
+  it("come after every transaction card and before AI offers", () => {
+    const deck = buildCatchUpDeck(snap({ pending: [exp("p1")], uncategorized: [exp("u1")] }), ai({ merges: [merge] }), [item]);
+    expect(deck.map((c) => c.kind)).toEqual(["pending", "uncategorized", "email_details", "ai_merge"]);
+  });
+
+  it("are cleared by their own key, not by approving the transaction", () => {
+    const [card] = buildCatchUpDeck(snap(), undefined, [item]);
+    expect(isCardStale(card, new Set(["e9"]))).toBe(false);
+    expect(isCardStale(card, new Set([card.key]))).toBe(true);
+  });
+});
+

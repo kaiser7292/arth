@@ -42,7 +42,7 @@ import { runMigrations } from "../../database/migrations";
 import type { AlertReading } from "../../services/email/alerts/read-alert";
 import { matchAlert } from "../../services/email/alert-match";
 import { findEmailTransactionForSms, joinSmsToEmail } from "../../services/email/sms-join";
-import { acceptSuggestions, betterMerchant, getPendingSuggestions, suggestFromAlert, undoSuggestion } from "../../services/email/suggestions";
+import { acceptSuggestions, betterMerchant, getPendingSuggestionCount, getPendingSuggestions, suggestFromAlert, undoSuggestion } from "../../services/email/suggestions";
 import type { ParsedSMS } from "../../services/sms/bank-patterns";
 import * as ignore from "../../services/account-ignore";
 
@@ -88,7 +88,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   mockDb.exec(`DELETE FROM expenses; DELETE FROM financial_accounts; DELETE FROM account_transfers;
-    DELETE FROM email_messages; DELETE FROM email_suggestions; DELETE FROM pending_sms; DELETE FROM expense_edit_history;`);
+    DELETE FROM email_messages; DELETE FROM email_suggestions; DELETE FROM pending_sms; DELETE FROM expense_edit_history;
+    DELETE FROM merchant_aliases; DELETE FROM merchant_corrections;`);
   insert("financial_accounts", { id: "acc-sav", user_id: USER, bank_name: "Demo Bank", account_type: "savings", account_identifier: "001100221111", is_active: 1 });
   insert("financial_accounts", { id: "acc-cc1", user_id: USER, bank_name: "Demo Bank", account_type: "credit_card", account_identifier: "2222", is_active: 1 });
   insert("financial_accounts", { id: "acc-cc2", user_id: USER, bank_name: "Demo Bank", account_type: "credit_card", account_identifier: "3333", is_active: 1 });
@@ -231,6 +232,69 @@ describe("suggestions", () => {
     expect((await getPendingSuggestions()).map((s) => [s.field, s.old_value, s.new_value])).toEqual([["merchant_name", "DEMO BLR", "Demo Superstore Bengaluru"]]);
     expect(await acceptSuggestions((await getPendingSuggestions()).map((s) => s.id))).toBe(1);
     expect(one<{ merchant_name: string; raw_merchant_name: string }>(`SELECT merchant_name, raw_merchant_name FROM expenses WHERE id = 'e-a'`)).toEqual({ merchant_name: "Demo Superstore Bengaluru", raw_merchant_name: "DEMO BLR" });
+  });
+
+  it("names the email's merchant through your aliases, and categorises by the new name", async () => {
+    mockDb.exec(`DELETE FROM merchant_aliases; DELETE FROM merchant_corrections;`);
+    insert("merchant_aliases", { id: "al-1", user_id: USER, sms_name: "DEMO SUPERSTORE BENGALURU", canonical_name: "Demo Mart" });
+    const { normalizeMerchant } = await import("../../services/smart-categorizer");
+    insert("merchant_corrections", { id: "mc-1", user_id: USER, merchant_keyword: normalizeMerchant("Demo Mart"), category_id: "cat-groceries", correction_count: 5 });
+    expense("e-a", { merchant_name: "DEMO BLR", category_id: null });
+    insert("email_messages", { id: "m-1", gm_msgid: "1000000000000000001" });
+    await suggestFromAlert("m-1", "e-a", reading({ time: null, merchant: "Demo Superstore Bengaluru" }));
+    expect((await getPendingSuggestions()).map((s) => [s.field, s.new_value])).toEqual([["merchant_name", "Demo Mart"]]);
+    expect(await acceptSuggestions((await getPendingSuggestions()).map((s) => s.id))).toBe(1);
+    expect(one<{ merchant_name: string; category_id: string }>(`SELECT merchant_name, category_id FROM expenses WHERE id = 'e-a'`)).toEqual({ merchant_name: "Demo Mart", category_id: "cat-groceries" });
+    // Undo takes the category back with the name.
+    const [accepted] = mockDb.prepare(`SELECT id FROM email_suggestions WHERE status = 'accepted'`).all() as { id: string }[];
+    expect(await undoSuggestion(accepted.id)).toBe(true);
+    expect(one<{ merchant_name: string; category_id: string | null }>(`SELECT merchant_name, category_id FROM expenses WHERE id = 'e-a'`)).toEqual({ merchant_name: "DEMO BLR", category_id: null });
+    // A category you changed since (here without any history) stays.
+    expense("e-b", { merchant_name: "DEMO BLR", category_id: null });
+    await suggestFromAlert("m-1", "e-b", reading({ time: null, merchant: "Demo Superstore Bengaluru" }));
+    await acceptSuggestions((await getPendingSuggestions()).map((s) => s.id));
+    mockDb.exec(`UPDATE expenses SET category_id = 'cat-travel' WHERE id = 'e-b'`);
+    const b = mockDb.prepare(`SELECT id FROM email_suggestions WHERE status = 'accepted' AND target_id = 'e-b'`).get() as { id: string };
+    expect(await undoSuggestion(b.id)).toBe(true);
+    expect(one<{ category_id: string }>(`SELECT category_id FROM expenses WHERE id = 'e-b'`).category_id).toBe("cat-travel");
+  });
+
+  it("leaves money received without a spending category, and hides details for a rejected one", async () => {
+    mockDb.exec(`DELETE FROM merchant_aliases; DELETE FROM merchant_corrections;`);
+    const { normalizeMerchant } = await import("../../services/smart-categorizer");
+    insert("merchant_corrections", { id: "mc-1", user_id: USER, merchant_keyword: normalizeMerchant("Demo Superstore Bengaluru"), category_id: "cat-groceries", correction_count: 5 });
+    expense("e-c", { merchant_name: "DEMO BLR", nature: "credit", category_id: null });
+    insert("email_messages", { id: "m-1", gm_msgid: "1000000000000000001" });
+    await suggestFromAlert("m-1", "e-c", reading({ time: null, merchant: "Demo Superstore Bengaluru" }));
+    expect(await acceptSuggestions((await getPendingSuggestions()).map((s) => s.id))).toBe(1);
+    expect(one<{ category_id: string | null }>(`SELECT category_id FROM expenses WHERE id = 'e-c'`).category_id).toBeNull();
+
+    expense("e-r", { merchant_name: "DEMO BLR" });
+    await suggestFromAlert("m-1", "e-r", reading({ referenceNo: "REF9" }));
+    expect(await getPendingSuggestionCount()).toBe(1);
+    mockDb.exec(`UPDATE expenses SET status = 'rejected' WHERE id = 'e-r'`);
+    expect(await getPendingSuggestionCount()).toBe(0);
+    expect(await getPendingSuggestions()).toEqual([]);
+  });
+
+  it("keeps a name you gave through an alias, and suggests nothing when the alias already matches", async () => {
+    mockDb.exec(`DELETE FROM merchant_aliases;`);
+    insert("merchant_aliases", { id: "al-1", user_id: USER, sms_name: "DEMO BLR", canonical_name: "Demo" });
+    expense("e-a", { merchant_name: "Demo" });
+    insert("email_messages", { id: "m-1", gm_msgid: "1000000000000000001" });
+    // "Demo" is your chosen name: the email's longer spelling doesn't replace it.
+    expect(await suggestFromAlert("m-1", "e-a", reading({ time: null, merchant: "Demo Superstore Bengaluru" }))).toBe(0);
+    insert("merchant_aliases", { id: "al-2", user_id: USER, sms_name: "DEMO SUPERSTORE BLR", canonical_name: "Demo" });
+    expect(await suggestFromAlert("m-1", "e-a", reading({ time: null, merchant: "DEMO SUPERSTORE BLR" }))).toBe(0);
+  });
+
+  it("never applies to a transaction you rejected or deleted", async () => {
+    expense("e-a", {});
+    insert("email_messages", { id: "m-1", gm_msgid: "1000000000000000001" });
+    await suggestFromAlert("m-1", "e-a", reading({ referenceNo: "REF1" }));
+    mockDb.exec(`UPDATE expenses SET status = 'rejected' WHERE id = 'e-a'`);
+    expect(await acceptSuggestions((await getPendingSuggestions()).map((s) => s.id))).toBe(0);
+    expect(one<{ reference_no: string | null }>(`SELECT reference_no FROM expenses WHERE id = 'e-a'`).reference_no).toBeNull();
   });
 
   it("never suggests over a detail you edited", async () => {

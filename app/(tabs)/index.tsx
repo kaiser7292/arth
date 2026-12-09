@@ -84,6 +84,8 @@ import { dismissBackupWarning, getDataVersion, shouldShowBackupWarning } from "@
 import { isAmountsHidden, toggleAmountsHidden } from "@/services/privacy-mode";
 import { findAutoMatches, dismissReminderMatch, clearDismissalsForRule, pruneExpiredDismissals } from "@/services/reminder-matching";
 import { getSmsScanAccountIds, isSmsDetectionEnabled, runSmsScan } from "@/services/sms";
+import { emailScanAvailable, runEmailCheckFromScan } from "@/services/email/background";
+import { getPendingSuggestionCount } from "@/services/email/suggestions";
 import { importHandedMessages } from "@/services/message-inbox";
 import type { ReminderAutoMatch } from "@/services/reminder-matching";
 
@@ -259,6 +261,13 @@ export default function HomeScreen() {
       setAiWaitingCount(items ? countAiItems(items) : 0);
     }, []),
   );
+  // Transactions with details from a bank email waiting in Catch Up.
+  const [emailDetailsCount, setEmailDetailsCount] = useState(0);
+  useDataRefresh(
+    useCallback(async () => {
+      setEmailDetailsCount(emailScanAvailable() ? await getPendingSuggestionCount() : 0);
+    }, []),
+  );
   const [showBackupReminder, setShowBackupReminder] = useState(shouldShowBackupWarning());
   const [ccAccounts, setCcAccounts] = useState<FinancialAccount[]>(preloaded?.ccAccounts ?? []);
   const [bankAccounts, setBankAccounts] = useState<FinancialAccount[]>(preloaded?.bankAccounts ?? []);
@@ -299,8 +308,12 @@ export default function HomeScreen() {
         router.push(outcome ? "/expense/just-arrived" : "/settings/iphone-bank-messages");
         return;
       }
-      const accountIds = getSmsScanAccountIds();
-      await runSmsScan({ manual: true, accountIds, range: "since_last" });
+      if (isSmsDetectionEnabled()) {
+        const accountIds = getSmsScanAccountIds();
+        await runSmsScan({ manual: true, accountIds, range: "since_last" });
+      }
+      // Then the bank emails, so an email finds the SMS that just came in instead of adding it again.
+      await runEmailCheckFromScan();
     } finally {
       setSmsScanning(false);
     }
@@ -502,11 +515,11 @@ export default function HomeScreen() {
       onPress: handleToggleAmountsHidden,
       accessibilityLabel: amountsHidden ? "Show amounts" : "Hide amounts",
     },
-    ...(Platform.OS === "ios" || isSmsDetectionEnabled() ? [{
+    ...(Platform.OS === "ios" || isSmsDetectionEnabled() || emailScanAvailable() ? [{
       icon: smsScanIcon,
       onPress: handleHomeScan,
       disabled: smsScanning,
-      accessibilityLabel: Platform.OS === "ios" ? "Bank messages: read, paste or set up" : "Scan messages",
+      accessibilityLabel: Platform.OS === "ios" ? "Bank messages: read, paste or set up" : emailScanAvailable() ? "Scan messages and bank emails" : "Scan messages",
     }] : []),
   ];
 
@@ -596,6 +609,7 @@ export default function HomeScreen() {
               duplicates: duplicateCount,
               uncategorized: uncategorizedCount,
               ai: aiWaitingCount,
+              email: emailDetailsCount,
             }}
             onPress={() => router.push("/expense/review-queue")}
             onCatchUp={() => router.push("/expense/catch-up")}

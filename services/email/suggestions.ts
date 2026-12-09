@@ -1,5 +1,9 @@
 import { getDatabase } from "@/database";
+import { DEFAULT_USER_ID } from "@/constants/app";
 import { bumpDataVersion } from "@/services/settings";
+import { cleanMerchantName, normalizeMerchantName } from "@/services/merchant-alias";
+import { categorizeByMerchant } from "@/services/smart-categorizer";
+import { logger } from "@/utils/logger";
 import { generateUUID } from "@/utils/uuid";
 import type { AlertReading } from "./alerts/read-alert";
 
@@ -14,6 +18,9 @@ import type { AlertReading } from "./alerts/read-alert";
  *    otherwise it's marked out of date ("stale") and dropped.
  *  - At most one open suggestion per transaction and detail; a skipped one doesn't come back.
  *  - Undo restores the old value and records it as yours.
+ *  - Merchant names go through your merchant aliases first, as an SMS's do: an alias's name wins,
+ *    and a name you gave through an alias isn't swapped for the email's spelling. A merchant
+ *    accepted for a transaction with no category gets one from the new name.
  */
 
 export type SuggestField = "transaction_time" | "merchant_name" | "reference_no" | "payee_vpa";
@@ -108,8 +115,17 @@ async function editedByYou(expenseId: string): Promise<Set<string>> {
   }
 }
 
+export interface MerchantContext {
+  /** The email's merchant after your aliases, when an alias gave it (else null). */
+  aliasName?: string | null;
+  /** The transaction's name is one you chose through an alias (a canonical name). */
+  currentIsAlias?: boolean;
+}
+
+const sameName = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
 /** The details the alert has that the transaction should get, if you agree. */
-export function proposedDetails(e: ExpenseDetails, reading: AlertReading, yours: Set<string>): { field: SuggestField; old: string | null; value: string }[] {
+export function proposedDetails(e: ExpenseDetails, reading: AlertReading, yours: Set<string>, merchant: MerchantContext = {}): { field: SuggestField; old: string | null; value: string }[] {
   const sources = parseFieldSources(e.field_sources);
   const out: { field: SuggestField; old: string | null; value: string }[] = [];
   const mine = (f: string) => sources[f] === "you" || yours.has(f);
@@ -120,8 +136,13 @@ export function proposedDetails(e: ExpenseDetails, reading: AlertReading, yours:
   if (noTime && fullTime && fullTime !== "00:00:00" && !mine("transaction_time")) {
     out.push({ field: "transaction_time", old: e.transaction_time, value: fullTime });
   }
-  if (reading.merchant && !mine("merchant_name") && betterMerchant(e.merchant_name, reading.merchant)) {
-    out.push({ field: "merchant_name", old: e.merchant_name, value: reading.merchant.trim() });
+  if (reading.merchant && !mine("merchant_name")) {
+    if (merchant.aliasName) {
+      // Your alias names the email's merchant: that name, if the transaction doesn't have it yet.
+      if (!sameName(e.merchant_name, merchant.aliasName)) out.push({ field: "merchant_name", old: e.merchant_name, value: merchant.aliasName });
+    } else if (!merchant.currentIsAlias && betterMerchant(e.merchant_name, reading.merchant)) {
+      out.push({ field: "merchant_name", old: e.merchant_name, value: reading.merchant.trim() });
+    }
   }
   if (!e.reference_no && reading.referenceNo && !mine("reference_no")) out.push({ field: "reference_no", old: null, value: reading.referenceNo });
   if (!e.payee_vpa && reading.payeeVpa && !mine("payee_vpa")) out.push({ field: "payee_vpa", old: null, value: reading.payeeVpa });
@@ -136,7 +157,7 @@ export async function suggestFromAlert(emailMessageId: string, expenseId: string
     expenseId,
   );
   if (!e || e.status === "rejected") return 0;
-  const proposals = proposedDetails(e, reading, await editedByYou(expenseId));
+  const proposals = proposedDetails(e, reading, await editedByYou(expenseId), await merchantContext(e.merchant_name, reading.merchant));
   let made = 0;
   for (const p of proposals) {
     const seen = await db.getFirstAsync<{ n: number }>(
@@ -163,11 +184,31 @@ export async function suggestFromAlert(emailMessageId: string, expenseId: string
   return made;
 }
 
+/** How your merchant aliases see the email's name and the transaction's. */
+async function merchantContext(current: string | null, fromEmail: string | null): Promise<MerchantContext> {
+  if (!fromEmail) return {};
+  try {
+    const named = await normalizeMerchantName(DEFAULT_USER_ID, fromEmail);
+    const aliasName = named && !sameName(named, cleanMerchantName(fromEmail)) ? named : null;
+    const hit = current
+      ? await getDatabase().getFirstAsync<{ n: number }>(
+          `SELECT COUNT(*) AS n FROM merchant_aliases WHERE user_id = ? AND LOWER(canonical_name) = LOWER(?);`,
+          DEFAULT_USER_ID,
+          current.trim(),
+        )
+      : null;
+    return { aliasName, currentIsAlias: (hit?.n ?? 0) > 0 };
+  } catch (e) {
+    logger.warn("[email] merchant aliases unavailable for a suggestion", e);
+    return {};
+  }
+}
+
 export async function getPendingSuggestions(): Promise<EmailSuggestion[]> {
   return getDatabase().getAllAsync<EmailSuggestion>(
     `SELECT s.* FROM email_suggestions s
        JOIN expenses e ON e.id = s.target_id AND s.target_kind = 'expense'
-      WHERE s.status = 'pending' AND e.deleted_at IS NULL
+      WHERE s.status = 'pending' AND e.deleted_at IS NULL AND e.status != 'rejected'
       ORDER BY s.created_at DESC;`,
   );
 }
@@ -177,7 +218,7 @@ export async function getPendingSuggestionCount(): Promise<number> {
     const r = await getDatabase().getFirstAsync<{ n: number }>(
       `SELECT COUNT(DISTINCT s.target_id) AS n FROM email_suggestions s
          JOIN expenses e ON e.id = s.target_id AND s.target_kind = 'expense'
-        WHERE s.status = 'pending' AND e.deleted_at IS NULL;`,
+        WHERE s.status = 'pending' AND e.deleted_at IS NULL AND e.status != 'rejected';`,
     );
     return r?.n ?? 0;
   } catch {
@@ -203,16 +244,17 @@ function sameValue(a: string | null, b: string | null): boolean {
 export async function acceptSuggestions(ids: string[]): Promise<number> {
   const db = getDatabase();
   let applied = 0;
+  const named: { expenseId: string; merchant: string }[] = [];
   await db.withTransactionAsync(async () => {
     for (const id of ids) {
       const s = await db.getFirstAsync<EmailSuggestion>(`SELECT * FROM email_suggestions WHERE id = ? AND status = 'pending';`, id);
       if (!s || s.target_kind !== "expense" || !FIELDS.includes(s.field)) continue;
       const e = await db.getFirstAsync<ExpenseDetails>(
-        `SELECT id, transaction_time, merchant_name, reference_no, payee_vpa, field_sources, status FROM expenses WHERE id = ?;`,
+        `SELECT id, transaction_time, merchant_name, reference_no, payee_vpa, field_sources, status FROM expenses WHERE id = ? AND deleted_at IS NULL;`,
         s.target_id,
       );
       const current = e ? (e[s.field] as string | null) : null;
-      if (!e || !sameValue(current, s.old_value)) {
+      if (!e || e.status === "rejected" || !sameValue(current, s.old_value)) {
         await db.runAsync(`UPDATE email_suggestions SET status = 'stale', answered_at = datetime('now') WHERE id = ?;`, id);
         continue;
       }
@@ -225,9 +267,34 @@ export async function acceptSuggestions(ids: string[]): Promise<number> {
         ...(extra ? [s.new_value, JSON.stringify(sources), s.old_value, s.target_id] : [s.new_value, JSON.stringify(sources), s.target_id]),
       );
       await db.runAsync(`UPDATE email_suggestions SET status = 'accepted', answered_at = datetime('now') WHERE id = ?;`, id);
+      if (s.field === "merchant_name") named.push({ expenseId: s.target_id, merchant: s.new_value });
       applied++;
     }
   });
+  // A spending transaction still without a category gets one from its new name, as a new SMS
+  // would. Recorded as the email's in field_sources, so undoing the name takes it back too.
+  for (const n of named) {
+    try {
+      const e = await db.getFirstAsync<{ category_id: string | null; nature: string; field_sources: string | null }>(
+        `SELECT category_id, nature, field_sources FROM expenses WHERE id = ?;`,
+        n.expenseId,
+      );
+      if (!e || e.category_id || e.nature !== "realized") continue;
+      const { categoryId } = await categorizeByMerchant(DEFAULT_USER_ID, n.merchant);
+      if (categoryId) {
+        const sources = parseFieldSources(e.field_sources);
+        sources.category_id = "email";
+        await db.runAsync(
+          `UPDATE expenses SET category_id = ?, field_sources = ?, updated_at = datetime('now') WHERE id = ? AND category_id IS NULL;`,
+          categoryId,
+          JSON.stringify(sources),
+          n.expenseId,
+        );
+      }
+    } catch (e) {
+      logger.warn("[email] categorising after a new merchant name failed", e);
+    }
+  }
   if (applied) bumpDataVersion();
   return applied;
 }
@@ -252,7 +319,23 @@ export async function undoSuggestion(id: string): Promise<boolean> {
   if (!e) return false;
   const sources = parseFieldSources(e.field_sources);
   sources[s.field] = "you";
-  await db.runAsync(`UPDATE expenses SET ${s.field} = ?, field_sources = ?, updated_at = datetime('now') WHERE id = ?;`, s.old_value, JSON.stringify(sources), s.target_id);
+  // The category the new name brought goes with it, unless you've set one since.
+  // Some ways of changing a category leave no history, so it must also still be the very one the
+  // new name gives.
+  let broughtCategory: string | null = null;
+  if (s.field === "merchant_name" && sources.category_id === "email" && !(await editedByYou(s.target_id)).has("category_id")) {
+    broughtCategory = (await categorizeByMerchant(DEFAULT_USER_ID, s.new_value).catch(() => null))?.categoryId ?? null;
+  }
+  if (s.field === "merchant_name") delete sources.category_id;
+  await db.runAsync(
+    `UPDATE expenses SET ${s.field} = ?, field_sources = ?, updated_at = datetime('now') WHERE id = ?;`,
+    s.old_value,
+    JSON.stringify(sources),
+    s.target_id,
+  );
+  if (broughtCategory) {
+    await db.runAsync(`UPDATE expenses SET category_id = NULL WHERE id = ? AND category_id = ?;`, s.target_id, broughtCategory);
+  }
   await db.runAsync(`UPDATE email_suggestions SET status = 'undone', answered_at = datetime('now') WHERE id = ?;`, id);
   bumpDataVersion();
   return true;

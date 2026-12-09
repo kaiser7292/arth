@@ -180,7 +180,7 @@ export async function getHealthReport(userId: string, today: string = todayIso()
     idsOf(
       "no_account",
       `SELECT id FROM expenses WHERE user_id = ? AND ${LIVE} AND nature IN ('realized', 'credit')
-         AND account_id IS NULL AND source = 'sms_auto' AND ${notTransfer};`,
+         AND account_id IS NULL AND source IN ('sms_auto', 'email_auto') AND ${notTransfer};`,
     ),
     idsOf(
       "refunds",
@@ -368,7 +368,7 @@ async function collectHealthItems(userId: string, check: HealthCheckId, today: s
     case "no_account":
       return {
         kind: "transactions",
-        rows: await txns(`${live} AND e.nature IN ('realized', 'credit') AND e.account_id IS NULL AND e.source = 'sms_auto' AND ${notTransfer}`, userId),
+        rows: await txns(`${live} AND e.nature IN ('realized', 'credit') AND e.account_id IS NULL AND e.source IN ('sms_auto', 'email_auto') AND ${notTransfer}`, userId),
       };
     case "refunds":
       return {

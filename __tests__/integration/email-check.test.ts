@@ -3,8 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 /**
  * A whole email check against a fake Gmail and the REAL schema:
  *   - a genuine alert for a transaction Arth has → matched, its better merchant name suggested
- *   - a genuine alert Arth doesn't have → waits for its SMS; after 24 hours and an SMS scan it
- *     goes to the review queue "From email"
+ *   - a genuine alert Arth doesn't have → waits for its SMS; after 2 hours and an SMS scan it
+ *     goes to the review queue "From email", with its own notification after a background check
  *   - an alert whose signature isn't the bank's, and a newsletter → left alone
  *   - only read-only commands are sent; the check is logged in Scan history
  * All addresses, digits, amounts and references are made up.
@@ -52,6 +52,10 @@ jest.mock("@/services/notifications", () => ({
   sendLocalNotification: (...a: unknown[]) => mockNotify(...(a as [])),
 }));
 jest.mock("../../database", () => ({ getDatabase: () => mockAdapter }));
+const mockPostAlerts = jest.fn(async (_items: unknown[]) => undefined);
+jest.mock("@/services/transaction-alerts", () => ({ postTransactionAlerts: (items: unknown[]) => mockPostAlerts(items) }));
+const mockWidget = jest.fn(async () => undefined);
+jest.mock("@/services/home-widget", () => ({ refreshHomeWidget: () => mockWidget() }));
 
 import type { MailConnection } from "../../modules/arth-mail";
 import { runMigrations } from "../../database/migrations";
@@ -273,7 +277,7 @@ describe("an email check", () => {
     expect(mockNotify.mock.calls[0]).toEqual(["Bank emails", "1 detail to add.", { screen: "settings/email" }]);
   });
 
-  it("reads nothing twice, and keeps waiting until a day has passed and SMS were scanned", async () => {
+  it("reads nothing twice, and keeps waiting until SMS were scanned after the wait", async () => {
     const gmail = fakeGmail(MAILS);
     const again = await runEmailCheck({ manual: true, connect: async () => gmail.connection, now: () => day(7, 12) });
     expect(again.read).toBe(0);
@@ -314,6 +318,30 @@ describe("an email check", () => {
     expect(r.read).toBe(1);
     expect(r.counts).toEqual({ missing_added: 1 });
     mockStore.set("sms_detection_enabled", true);
+  });
+
+  it("adds a payment only email knows two hours on, and notifies it like an SMS one", async () => {
+    const fourth: Mail = {
+      ...MAILS[0],
+      uid: 106,
+      msgid: "18446744073709551006",
+      date: "08-Dec-2026 18:00:00 +0530",
+      header: headerBlock("alerts@icicibank.com", "icicibank.com", "Transaction alert for your ICICI Bank Credit Card", "m6"),
+      parts: { "1": "Rs 432.00 spent on ICICI Bank Card XX4321 on 08-Dec-26 at FOURTH SHOP. Avl Lmt: Rs 30,000.00." },
+    };
+    mockPostAlerts.mockClear();
+    // Read in the background half an hour after it came: its SMS may still be on the way.
+    const first = await runEmailCheck({ manual: false, connect: async () => fakeGmail([...MAILS, fourth]).connection, now: () => day(8, 13) });
+    expect(first.counts).toEqual({ waiting: 1 });
+    // An SMS scan two and a quarter hours after the email, then the next check adds it.
+    insert("sms_scan_runs", { id: "run-sms-2", user_id: USER, source: "sms", created_at: "2026-12-08 14:45:00" });
+    const later = await runEmailCheck({ manual: false, notify: true, connect: async () => fakeGmail([...MAILS, fourth]).connection, now: () => day(8, 15) });
+    expect(later.counts).toEqual({ missing_added: 1 });
+    expect(mockPostAlerts).toHaveBeenCalledTimes(1);
+    expect(mockPostAlerts.mock.calls[0][0]).toEqual([expect.objectContaining({ amount: 432, nature: "realized" })]);
+    expect(mockWidget).toHaveBeenCalled();
+    // The summary no longer counts it: it has its own notification.
+    expect(mockNotify.mock.calls.some((c) => /missing/.test(String((c as unknown[])[1])))).toBe(false);
   });
 
   it("stops at a wrong app password and says so once", async () => {

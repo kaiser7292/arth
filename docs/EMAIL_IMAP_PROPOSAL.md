@@ -351,7 +351,9 @@ These rules are stricter than statement matching, which allows ±₹1 and ±3 da
 ### 7.3 Waiting for a late SMS
 
 An unmatched alert isn't added at once, because its SMS may still be on the way.
-- It waits until at least 24 hours have passed since the alert **and** an SMS scan has run since then. If SMS reading is off, it waits the 24 hours only.
+- It waits until at least 2 hours have passed since the alert **and** an SMS scan has run since then (banks send the SMS first, within minutes). If SMS reading is off, it's added at once.
+- The Scan button on Home runs the SMS scan and then an email check, so a tap settles both.
+- Once added it goes the way of a new SMS transaction: Approve / Reject notifications after a background check, transfers between your own accounts settled, and the AI queue. Details from email for a transaction Arth already has show in Catch Up as "Details from email" cards.
 - Each check tries the match again.
 - Still no match: it goes to the review queue as "From email" (section 4.3) and appears under "Missing from Arth".
 
