@@ -234,7 +234,7 @@ export default function BankEmailsScreen() {
         <Card>
           <Row title="Details from email" subtitle={details ? `${details} waiting` : "Nothing waiting"} onPress={() => router.push("/settings/email/details")} first />
           <Row title="Scan history" subtitle="Every email check, email by email" onPress={() => router.push("/settings/sms-scan-runs")} />
-          <Row title="Gmail filters" subtitle="The forwarding filters to copy into your main Gmail" onPress={() => router.push({ pathname: "/settings/email/connect", params: { step: "filters" } })} />
+          <Row title="Gmail filters" subtitle="Forwarding for your main Gmail: one file to import, or copy them one at a time" onPress={() => router.push({ pathname: "/settings/email/connect", params: { step: "filters" } })} />
         </Card>
 
         <Button title="Disconnect" variant="outline" onPress={disconnect} />

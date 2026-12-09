@@ -1503,6 +1503,15 @@
    "domains": [
     "hdfcergo.com"
    ]
+  },
+  {
+   "id": "ins:tataaig.com",
+   "name": "tataaig.com",
+   "kind": "insurer",
+   "bank": "tataaig.com",
+   "domains": [
+    "tataaig.com"
+   ]
   }
  ]
 }

@@ -1,0 +1,30 @@
+{
+ "maxChars": 1000,
+ "groups": [
+  {
+   "name": "Banks and cards (1)",
+   "count": 58,
+   "from": "sbi.co.in OR onlinesbi.sbi OR bank.in OR pnb.co.in OR pnbindia.in OR bankofbaroda.com OR bankofbaroda.co.in OR canarabank.com OR canarabank.in OR unionbankofindia.co.in OR unionbankofindia.com OR bankofindia.co.in OR bankofindia.com OR indianbank.co.in OR indianbank.in OR centralbank.co.in OR iob.in OR ucobank.com OR ucobank.co.in OR mahabank.co.in OR bankofmaharashtra.in OR psbindia.com OR hdfcbank.net OR hdfcbank.com OR mycardshdfcbank.co OR icicibank.com OR axisbank.com OR kotak.com OR kotakbank.com OR kotak.in OR yesbank.in OR indusind.com OR idfcfirstbank.com OR idfcbank.com OR bandhanbank.com OR federalbank.co.in OR southindianbank.com OR ktkbank.com OR karnatakabank.com OR kvb.co.in OR tmb.in OR cityunionbank.com OR dcbbank.com OR rblbank.com OR jkbank.com OR dhanbank.com OR dhanbank.co.in OR csb.co.in OR nainitalbank.co.in OR idbibank.in OR idbi.co.in OR idbibank.com OR sbmbank.co.in OR aubank.in OR fincarebank.com OR equitasbank.com OR ujjivansfb.in OR janabank.com"
+  },
+  {
+   "name": "Banks and cards (2)",
+   "count": 45,
+   "from": "suryodaybank.com OR esafbank.com OR utkarsh.bank OR capitalbank.co.in OR unitybank.co.in OR theunitybank.com OR shivalikbank.com OR nesfb.com OR sliceit.com OR airtelbank.com OR ippbonline.com OR ippbonline.in OR paytmbank.com OR finobank.com OR jiopaymentsbank.com OR nsdlbank.co.in OR nsdlbank.com OR hsbc.co.in OR hsbc.com OR sc.com OR standardchartered.com OR dbs.com OR citibank.co.in OR citi.com OR citibank.com OR db.com OR deutschebank.co.in OR saraswatbank.com OR svcbank.com OR cosmosbank.com OR cosmosbank.in OR sbicard.com OR sbicard.in OR americanexpress.com OR aexp.com OR americanexpress.co.in OR getonecard.app OR fplabs.tech OR onecard.app OR scapia.cards OR jupiter.money OR fi.money OR epifi.com OR uni.cards OR unicards.in"
+  },
+  {
+   "name": "Funds, CAS, brokers and wallets (1)",
+   "count": 55,
+   "from": "nsdl.co.in OR nsdl.com OR cdslindia.com OR cdslindia.co.in OR cdslstatement.com OR camsonline.com OR camsmail.com OR camskra.com OR kfintech.com OR kfintech.in OR karvy.com OR mfcentral.com OR mfcentral.in OR bigshareonline.com OR proteantech.in OR npscra.nsdl.co.in OR npscra.kfintech.com OR camsnps.com OR npstrust.org.in OR epfindia.gov.in OR sbimf.com OR icicipruamc.com OR hdfcfund.com OR nipponindiaim.com OR kotakmf.com OR adityabirlacapital.com OR abslmf.com OR axismf.com OR uti.co.in OR utimf.com OR miraeassetmf.co.in OR dspim.com OR bandhanmf.com OR idfcmf.com OR tataamc.com OR edelweissmf.com OR motilaloswalmf.com OR ppfas.com OR invescomutualfund.com OR assetmanagement.hsbc.co.in OR canararobeco.com OR franklintempletonindia.com OR sundarammutual.com OR licmf.com OR quantmutual.com OR barodabnpparibasmf.in OR unionmf.com OR mahindramanulife.com OR whiteoakamc.com OR navimutualfund.com OR growwmf.in OR zerodhafundhouse.com OR bajajamc.com OR 360.one OR jmfinancialmf.com"
+  },
+  {
+   "name": "Funds, CAS, brokers and wallets (2)",
+   "count": 42,
+   "from": "itiamc.com OR taurusmutualfund.com OR quantumamc.com OR samcomf.com OR trustmf.com OR heliosmf.in OR oldbridgemf.com OR njmutualfund.com OR shriramamc.in OR angelonemf.com OR boimf.in OR choicemf.com OR unifimf.com OR capitalmindmf.com OR jioblackrockamc.com OR zerodha.com OR zerodha.net OR groww.in OR upstox.com OR rksv.in OR angelone.in OR angelbroking.com OR angeltrade.in OR angelbroking.in OR angel-broking.co.in OR icicidirect.com OR icicisecurities.com OR hdfcsec.com OR kotaksecurities.com OR kotakneo.com OR dhan.co OR 5paisa.com OR motilaloswal.com OR paytmmoney.com OR nse.co.in OR nseindia.com OR bseindia.com OR bseindia.in OR paytm.com OR phonepe.com OR amazonpay.in OR mobikwik.com"
+  },
+  {
+   "name": "Insurers",
+   "count": 16,
+   "from": "licindia.in OR licindia.com OR hdfclife.com OR iciciprulife.com OR sbilife.co.in OR axismaxlife.com OR maxlifeinsurance.com OR tataaia.com OR bajajallianzlife.com OR bajajlifeinsurance.com OR starhealth.in OR nivabupa.com OR careinsurance.com OR icicilombard.com OR hdfcergo.com OR tataaig.com"
+  }
+ ]
+}
