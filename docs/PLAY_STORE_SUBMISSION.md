@@ -76,6 +76,14 @@ Not declared, with reasoning (keep in case Google asks):
   Play's E2E rule says it isn't "collected". Cloudflare hosts the relay for us (a service provider,
   not "sharing"); members sharing with each other is user-initiated. The relay never stores IP
   addresses. Only the random household/member IDs are declared (row above).
+- **Bank emails (v5.10+)** — Arth downloads bank emails from the user's own Gmail (IMAP to
+  imap.gmail.com, with an app password the user creates) and reads them on the phone. Nothing goes to a
+  server of ours. Play counts data as collected only when it is sent off the device, so the emails
+  and what Arth reads from them are not declared. The app password is sent only to Google, because the
+  user asked Arth to connect, which is the same user-initiated case as broker keys: it is covered by the
+  existing **Other financial info**/credentials reasoning and needs no new row. If Google asks, the
+  answer is: "Emails are downloaded from the user's own mailbox to their device and processed only
+  there; the developer receives nothing."
 - **Deletion question** — still **Yes**: leaving a household deletes your entries from the relay at
   once, and the relay deletes everything within 90 days anyway.
 
@@ -84,7 +92,7 @@ Not declared, with reasoning (keep in case Google asks):
 | Form | Answer |
 |---|---|
 | **Ads** | No, the app contains no ads |
-| **App access** | All functionality is available without an account. Broker screens (Kite, Angel One, Zebpay) need the reviewer's own broker account; say they are optional read-only portfolio views. |
+| **App access** | All functionality is available without an account. Broker screens (Kite, Angel One, Zebpay) need the reviewer's own broker account; say they are optional read-only portfolio views. Bank emails (Settings → Transaction messages → Bank emails) needs the reviewer's own Gmail address with 2-Step Verification, an app password and forwarding filters; say it is optional, Android only, reads that one inbox read-only, and that the rest of the app works without it. |
 | **Content rating** (IARC questionnaire) | Category: Utility / Productivity. No violence, sexual content, gambling, user-to-user communication or location sharing. Expected rating: Everyone / 3+. |
 | **Target audience** | 18 and over only (financial app; avoids the Families policy) |
 | **News app** | No |

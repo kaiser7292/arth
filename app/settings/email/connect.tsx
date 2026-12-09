@@ -3,7 +3,7 @@ import { Linking, Pressable, ScrollView, Switch, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Button, Card, DateInput, EmptyState, Input, ScreenContainer, Text, useToast } from "@/components/ui";
+import { Button, Card, DateInput, EmptyState, Input, LearnMoreChip, ScreenContainer, Text, useToast } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import { getStartDate } from "@/services/start-date";
 import { todayIso } from "@/utils/local-date";
@@ -206,7 +206,7 @@ export default function ConnectEmailScreen() {
               <View style={{ gap: 10 }}>
                 <Text className="text-body font-semibold text-foreground">What Arth reads</Text>
                 <Text className="text-meta text-muted-foreground leading-5">
-                  Emails from your banks, card companies, NSDL and CDSL in a separate Gmail inbox, and their PDF or Excel attachments.
+                  A separate Gmail inbox you make for Arth, never your main one. It sees the sender, subject, date and attachment names of each email there, and reads only emails from banks, card companies, fund houses, brokers, insurers, depositories, registrars, wallets and pension funds, with their PDF or Excel statements.
                 </Text>
                 <Text className="text-body font-semibold text-foreground">What it never does</Text>
                 <Text className="text-meta text-muted-foreground leading-5">
@@ -218,6 +218,9 @@ export default function ConnectEmailScreen() {
                 </Text>
                 <Text className="text-body font-semibold text-foreground">How to stop</Text>
                 <Text className="text-meta text-muted-foreground leading-5">Disconnect on the Bank emails page, then delete the app password in your Google Account.</Text>
+                <View className="flex-row" style={{ gap: 8 }}>
+                  <LearnMoreChip contextKey="bank-emails" label="How bank emails work" />
+                </View>
               </View>
             </Card>
             <Button title="Agree and continue" onPress={() => setStep("google")} />

@@ -108,3 +108,4 @@ Yes - Settings tab → Data Management → Accounts → scroll any account type'
 - How pool (shared-limit) credit cards are handled: [Accounts and balances](accounts)
 - Why SMS and ledger can disagree: [How SMS detection works](sms-detection)
 - Restoring a mistakenly-deleted expense: [Recycle bin](recycle-bin)
+- Statements that arrive by email, reconciled for you: [Bank emails](bank-emails)

@@ -52,6 +52,9 @@ Arth only looks at messages from banks and payment services, so personal chats a
 INVESTMENTS (OPTIONAL)
 Connect your own Zerodha Kite, Angel One or Zebpay API key to see holdings beside everything else, synced daily, with value charts, projections and realised gains. Read-only: Arth never places orders or moves money. Arth is not affiliated with any broker.
 
+BANK EMAILS (OPTIONAL, ANDROID)
+Forward bank emails to a separate Gmail address and Arth reads them too: alerts are checked against your SMS, fuller details are offered in Catch Up, payments only the email shows are added for review, and statements are reconciled. Read-only, straight from Gmail to your phone.
+
 PRIVATE BY DESIGN
 • No sign-up, and no Arth server can read your data: it lives on your phone, and households sync end-to-end encrypted
 • App lock with fingerprint or face, and an encrypted Vault for logins

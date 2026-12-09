@@ -27,7 +27,7 @@ phrasings:
   - FAB add button
 ---
 
-Arth is a private finance tracker that runs on your phone. No account, no sign-up, and nothing leaves your phone unless you choose. Everything you track works offline - only optional extras like broker connections and sharing with your household use the internet.
+Arth is a private finance tracker that runs on your phone. No account, no sign-up, and nothing leaves your phone unless you choose. Everything you track works offline - only optional extras like broker connections, bank emails and sharing with your household use the internet.
 
 ## The three things to know
 
@@ -91,6 +91,7 @@ Nothing is deleted. Moving the date earlier, or tapping Count everything again, 
 ## Related
 
 - [Privacy and offline-first](privacy-offline)
+- [Bank emails](bank-emails)
 - [Transactions tab](transactions)
 - [Catch Up - review one card at a time](catch-up)
 - [Voice input](voice-input)
