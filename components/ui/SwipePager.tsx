@@ -22,9 +22,14 @@ interface SwipePagerProps {
    * to "Monthly Su...".
    */
   tabWidth?: number;
+  /**
+   * Tabs share the strip's width equally instead of sitting together in the middle. For a short
+   * fixed set of tabs (a demat account's three pages); a strip that might overflow leaves it off.
+   */
+  fill?: boolean;
 }
 
-export function SwipePager({ pages, activeIndex, onIndexChange, children, trailing, tabWidth: tabWidthProp }: SwipePagerProps) {
+export function SwipePager({ pages, activeIndex, onIndexChange, children, trailing, tabWidth: tabWidthProp, fill = false }: SwipePagerProps) {
   const tw = tabWidthProp ?? 80;
   const theme = useTheme();
   const contentRef = useRef<ScrollView>(null);
@@ -157,7 +162,7 @@ export function SwipePager({ pages, activeIndex, onIndexChange, children, traili
                   return next;
                 });
               }}
-              style={{ minWidth: tw, height: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 }}
+              style={{ minWidth: tw, flex: fill ? 1 : undefined, height: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 }}
               hitSlop={8}
             >
               <Text

@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { AccountTop, type AccountTab } from "@/components/demat/AccountTop";
+import { ScrollView } from "react-native";
+import { AccountTop, accountTabs, type AccountTab } from "@/components/demat/AccountTop";
 import { HistoryView } from "@/components/demat/HistoryTab";
 import { HoldingTab } from "@/components/demat/HoldingTab";
 import { SalesList } from "@/components/demat/SalesList";
 import { SnapshotMonths } from "@/components/demat/SnapshotMonths";
-import { FAB } from "@/components/ui";
+import { FAB, SwipePager } from "@/components/ui";
 import type { AccountHistory, HistorySale } from "@/services/broker-history/history";
 import type { AccountHoldings } from "@/services/demat-holdings";
 import { buildDematMonths } from "@/services/demat-statement";
 import { Frame } from "../preview-kit/Frame";
 
-/** The demat account's pages: ?tab=snapshot|holding|history|sales. Invented data. */
+/** The demat account's pages: ?tab=snapshot|holding|history|sales, ?empty=1 for no holdings. Invented data. */
 const snap = (date: string, value: number) => ({ id: date, date, value });
 const months = buildDematMonths(
   "a",
@@ -74,8 +75,12 @@ const history: AccountHistory = {
 };
 
 export default function PreviewDemat() {
-  const asked = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("tab") : null;
-  const [tab, setTab] = useState<AccountTab>(asked === "holding" || asked === "history" ? asked : "snapshot");
+  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const asked = params?.get("tab") ?? null;
+  // ?empty=1: an account no broker has synced, so Snapshot leads, as on the phone.
+  const shown = params?.get("empty") === "1" ? [] : holdings;
+  const tabs = accountTabs(shown.length > 0);
+  const [tab, setTab] = useState<AccountTab>(asked === "holding" || asked === "history" || asked === "snapshot" ? asked : tabs[0].value);
   if (asked === "sales") {
     return (
       <Frame title="Jul - Sep 2026" back>
@@ -84,11 +89,22 @@ export default function PreviewDemat() {
     );
   }
   return (
-    <Frame title="Zerodha" back overlay={tab === "snapshot" ? <FAB icon="add" label="Snapshot" onPress={() => {}} /> : undefined}>
-      <AccountTop name="Sample Broker" holdings={398400} cash={13900} asOf="4 Dec 2026, 3:40 pm" tab={tab} onTab={setTab} />
-      {tab === "snapshot" && <SnapshotMonths months={months} onOpenDay={() => {}} />}
-      {tab === "holding" && <HoldingTab holdings={holdings} />}
-      {tab === "history" && <HistoryView history={history} fy={2026} currentFy={2026} onFy={() => {}} onSales={() => {}} onImport={() => {}} />}
+    <Frame title="Demat" back scroll={false} overlay={tab === "snapshot" ? <FAB icon="add" label="Snapshot" onPress={() => {}} /> : undefined}>
+      <AccountTop name="Sample Broker" holdings={398400} cash={13900} asOf="4 Dec 2026, 3:40 pm" />
+      <SwipePager
+        pages={tabs.map((t) => ({ key: t.value, label: t.label }))}
+        activeIndex={tabs.findIndex((t) => t.value === tab)}
+        onIndexChange={(i) => setTab(tabs[i].value)}
+        fill
+      >
+        {tabs.map((t) => (
+          <ScrollView key={t.value} contentContainerStyle={{ paddingBottom: 100 }}>
+            {t.value === "snapshot" && <SnapshotMonths months={months} onOpenDay={() => {}} />}
+            {t.value === "holding" && <HoldingTab holdings={shown} />}
+            {t.value === "history" && <HistoryView history={history} fy={2026} currentFy={2026} onFy={() => {}} onSales={() => {}} onImport={() => {}} />}
+          </ScrollView>
+        ))}
+      </SwipePager>
     </Frame>
   );
 }
