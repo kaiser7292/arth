@@ -7,8 +7,8 @@ import { settingsStorage } from "@/services/storage";
 /**
  * Bank email settings (docs/EMAIL_IMAP_PROPOSAL.md 13.5) and the app password.
  *
- * The app password lives only in secure storage: never in MMKV, the database, backups, logs or
- * exports. It's stored without the fingerprint-lock option, which would block background checks
+ * The app password lives in secure storage: never in MMKV, logs or exports. Only if you turn on
+ * "Save in Vault" is an encrypted copy kept in the Vault, and so in backups (vault-link.ts). It's stored without the fingerprint-lock option, which would block background checks
  * (and a fingerprint change would silently delete it). A restored phone keeps the address and
  * switches, and asks for the password again.
  */
