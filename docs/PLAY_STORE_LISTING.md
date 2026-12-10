@@ -1,20 +1,22 @@
 # Play Store Listing — Arth
 
-Text for Play Console → Grow users → Store presence → Main store listing. Matches what is live (en-US, updated through the Play API on 9 December 2026); keep the two in step.
+Text for Play Console → Grow users → Store presence → Main store listing. Live text was last updated through the Play API on 9 December 2026. **The name, short description, first paragraph and Data safety line below are proposed (10 December 2026) and not yet live**: they put the words people search for ("SMS expense tracker", "expense tracker", "money manager") where Play reads them, and explain the Data safety label. Push them through the Play API once approved; keep the two in step.
 Play's Metadata policy: no "best/#1" claims, no keyword stuffing, no other companies' logos in graphics,
 and (SMS policy) the features that need SMS access must be prominent in the description.
 
 ## App name (max 30)
 
-Arth - Your Finance, Your Way
+Arth: SMS Expense Tracker
+
+(Was "Arth - Your Finance, Your Way". On Play India, "sms expense tracker" is the one search where small apps rank: the #1 result had 5K+ installs on 10 Dec 2026, and Arth's old name held none of the searched words.)
 
 ## Short description (max 80)
 
-Plan, track, share & grow your money, from transaction image & SMS!
+Expense tracker & money manager from bank SMS & screenshots. No login, no ads.
 
 ## Full description (max 4,000)
 
-Arth is an SMS-based money manager that brings your financial life into one private app. It reads the transaction alerts your bank already sends you, on your phone, and turns them into accounts, budgets, loans, goals and net worth that stay up to date by themselves. No bank login, no account to create, no ads, and nothing leaves your phone unless you choose to share it.
+Arth is an SMS expense tracker and money manager that brings your financial life into one private app. It reads the transaction alerts your bank already sends you, on your phone, and turns them into accounts, budgets, loans, goals and net worth that stay up to date by themselves. No bank login, no account to create, no ads, and nothing leaves your phone unless you choose to share it.
 
 SPEND WITH INTENT
 • Every bank, card and UPI alert becomes a transaction. Catch Up lets you swipe through new ones: approve, fix the merchant or split it with someone, right on the card
@@ -56,10 +58,11 @@ BANK EMAILS (OPTIONAL, ANDROID)
 Forward bank emails to a separate Gmail address and Arth reads them too: alerts are checked against your SMS, fuller details are offered in Catch Up, payments only the email shows are added for review, and statements are reconciled. Read-only, straight from Gmail to your phone.
 
 PRIVATE BY DESIGN
-• No sign-up, and no Arth server can read your data: it lives on your phone, and households sync end-to-end encrypted
+• No sign-up. Data lives on your phone; households sync end-to-end encrypted
 • App lock with fingerprint or face, and an encrypted Vault for logins
 • Encrypted backups you control, saved wherever you choose
 • No analytics, no ads, no tracking
+• Data safety lists only optional data: broker IDs and keys (sent only to your broker) and household IDs
 
 Arth is a planning and tracking tool, not financial advice.
 
