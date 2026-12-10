@@ -4,6 +4,8 @@ import { settingsStorage } from '@/services/storage';
 import type { KiteHolding, KiteMFHolding, KiteMFOrder, KiteOrder, KitePosition, KiteSIP } from '@/services/kite-connect';
 import type { AngelHolding, AngelOrder, AngelPosition } from '@/services/angel-connect';
 import type { ZebpayBalance, ZebpayOrder } from '@/services/zebpay-connect';
+import type { UpstoxHolding } from '@/services/upstox-connect';
+import type { DhanHolding } from '@/services/dhan-connect';
 import { matchesSearch } from '@/utils/amount-search';
 
 // One row shape for every broker list: holdings, funds, crypto, positions, SIPs and orders.
@@ -243,6 +245,36 @@ export function angelOrderRow(o: AngelOrder): PortfolioRow {
   return orderRow(
     `angel-ord-${str(o.orderid)}`, str(o.tradingsymbol), o.transactiontype, o.filledshares, o.quantity, 'shares',
     price, o.producttype, str(o.orderstatus) || o.status, o.updatetime,
+  );
+}
+
+// ─── Upstox ─────────────────────────────────────────────────────────────────
+
+export function upstoxHoldingRow(h: UpstoxHolding): PortfolioRow {
+  const t1 = num(h.t1_quantity);
+  const row = holdingRow(
+    `upstox-eq-${str(h.isin) || str(h.trading_symbol)}`, str(h.trading_symbol) || str(h.company_name), h.quantity, 'shares',
+    h.average_price, 'LTP', h.last_price, '', h.pnl, undefined, t1 > 0 ? `${formatQty(t1)} pending` : undefined,
+  );
+  if (h.day_change_percentage != null) row.dayChangePct = num(h.day_change_percentage);
+  else {
+    const close = num(h.close_price);
+    row.dayChangePct = close > 0 && num(h.last_price) > 0 ? ((num(h.last_price) - close) / close) * 100 : null;
+  }
+  return row;
+}
+
+// ─── Dhan ───────────────────────────────────────────────────────────────────
+
+/** Dhan sends no P&L, so it's worked out from the buy price; totalQty already includes what's settling. */
+export function dhanHoldingRow(h: DhanHolding): PortfolioRow {
+  const qty = num(h.totalQty);
+  const avg = num(h.avgCostPrice);
+  const ltp = num(h.lastTradedPrice);
+  const t1 = num(h.t1Qty);
+  return holdingRow(
+    `dhan-eq-${str(h.isin) || str(h.tradingSymbol)}`, str(h.tradingSymbol), qty, 'shares', avg, 'LTP', ltp, '',
+    avg > 0 && ltp > 0 ? qty * (ltp - avg) : null, undefined, t1 > 0 ? `${formatQty(t1)} pending` : undefined,
   );
 }
 

@@ -34,7 +34,7 @@ The same steps are on the ZebPay connect screen, with Copy buttons.
 
 No TOTP is needed. The key is all Arth uses to connect.
 
-5. **Settings tab → Integrations → Zebpay.** Paste your **API Key** and **Secret Key**.
+5. **Settings tab → Connections → Zebpay.** Paste your **API Key** and **Secret Key**.
 6. Read the card, tick the box and tap **Connect Zebpay**.
 7. Tap **Sync**, then **Link an account**, then **Update snapshot with these values**.
 
@@ -65,4 +65,6 @@ Tap **Disconnect Zebpay** on the Zebpay screen. To delete your saved key too, ta
 
 - [Investments and fixed deposits](investments)
 - [Zerodha Kite](kite-connect)
+- [Upstox](upstox)
+- [Dhan](dhan)
 - [Angel One](angel-one)

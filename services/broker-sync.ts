@@ -3,20 +3,24 @@ import { getAngelCredentials, getAngelLastSynced, isAngelConnected, syncAngelDat
 import { getAccountById, saveBrokerSnapshot } from "@/services/financial-account";
 import { getKiteCredentials, getLastSynced as getKiteLastSynced, isKiteTokenExpired, syncKiteData } from "@/services/kite-connect";
 import { getZebpayLastSynced, isZebpayConnected, syncZebpayData } from "@/services/zebpay-connect";
+import { getUpstoxLastSynced, isUpstoxConnected, syncUpstoxData } from "@/services/upstox-connect";
+import { getDhanLastSynced, isDhanConnected, syncDhanData } from "@/services/dhan-connect";
 
 /**
  * One tap in Investments: fetch each connected broker and save today's snapshot. A broker's trouble
  * stays its own, so the others still save. Zerodha's login ends every day and can only be renewed on
  * its own page, so that one comes back asking for a login rather than failing.
  */
-export type SyncBroker = "kite" | "angel" | "zebpay";
+export type SyncBroker = "kite" | "angel" | "zebpay" | "upstox" | "dhan";
 
-export const SYNC_BROKER_NAMES: Record<SyncBroker, string> = { kite: "Zerodha", angel: "Angel One", zebpay: "Zebpay" };
+export const SYNC_BROKER_NAMES: Record<SyncBroker, string> = { kite: "Zerodha", angel: "Angel One", zebpay: "Zebpay", upstox: "Upstox", dhan: "Dhan" };
 
 export const SYNC_BROKER_ROUTES: Record<SyncBroker, string> = {
   kite: "/settings/kite-connect",
   angel: "/settings/angel-connect",
   zebpay: "/settings/zebpay-connect",
+  upstox: "/settings/upstox-connect",
+  dhan: "/settings/dhan-connect",
 };
 
 export type BrokerSyncResult =
@@ -36,6 +40,8 @@ export async function getConnectedBrokers(): Promise<SyncBroker[]> {
   if (kite?.apiKey) out.push("kite");
   if (angel) out.push("angel");
   if (isZebpayConnected()) out.push("zebpay");
+  if (isUpstoxConnected()) out.push("upstox");
+  if (isDhanConnected()) out.push("dhan");
   return out;
 }
 
@@ -65,6 +71,21 @@ export async function syncBroker(broker: SyncBroker): Promise<BrokerSyncResult> 
         return { broker, status: "failed", message: "Angel One didn't send your portfolio total. Try again in a moment." };
       }
       const saved = await saveBrokerSnapshot(accountId, money(r.totalHolding?.totalholdingvalue), money(r.funds?.availablecash ?? r.funds?.net));
+      await alsoSaveTrades(broker);
+      return { broker, status: "saved", ...saved };
+    }
+
+    if (broker === "upstox") {
+      const r = await syncUpstoxData();
+      // While Upstox's funds service is down (midnight to 5:30 am) funds are the last synced figure.
+      const saved = await saveBrokerSnapshot(accountId, r.portfolioTotal, r.funds ?? 0);
+      await alsoSaveTrades(broker);
+      return { broker, status: "saved", ...saved };
+    }
+
+    if (broker === "dhan") {
+      const r = await syncDhanData();
+      const saved = await saveBrokerSnapshot(accountId, r.portfolioTotal, r.funds ?? 0);
       await alsoSaveTrades(broker);
       return { broker, status: "saved", ...saved };
     }
@@ -128,6 +149,8 @@ export async function getLastSyncRun(): Promise<LastSyncRun | null> {
     kite: getKiteLastSynced,
     angel: getAngelLastSynced,
     zebpay: getZebpayLastSynced,
+    upstox: getUpstoxLastSynced,
+    dhan: getDhanLastSynced,
   };
   const times = new Map(brokers.map((b) => [b, last[b]()] as const));
   const at = [...times.values()].filter((t): t is string => !!t && !isNaN(new Date(t).getTime()))

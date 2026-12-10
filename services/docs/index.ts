@@ -287,6 +287,8 @@ const DOMAIN_GROUPS: Array<{ label: string; slugs: string[] }> = [
     slugs: [
       "kite-connect",
       "angel-one",
+      "upstox",
+      "dhan",
       "zebpay",
     ],
   },

@@ -60,7 +60,7 @@ phone (SMS, transactions, everything in the database) is **not** collected and i
 
 | Data type | Collected | Shared | Ephemeral | Required? | Purpose |
 |---|---|---|---|---|---|
-| Personal info → **User IDs** (Zerodha / Angel One client ID) | Yes | No | Yes | Optional | App functionality |
+| Personal info → **User IDs** (Zerodha / Angel One / Dhan client ID) | Yes | No | Yes | Optional | App functionality |
 | **Device or other IDs** (random household and member IDs the household relay keeps; v4.28+) | Yes | No | No | Optional | App functionality |
 | Financial info → **Other financial info** (user's own broker API keys/secrets and access tokens, sent only to the broker to fetch holdings; the Kite secret itself is never sent, only a checksum) | Yes | No | Yes | Optional | App functionality |
 
@@ -92,7 +92,7 @@ Not declared, with reasoning (keep in case Google asks):
 | Form | Answer |
 |---|---|
 | **Ads** | No, the app contains no ads |
-| **App access** | All functionality is available without an account. Broker screens (Kite, Angel One, Zebpay) need the reviewer's own broker account; say they are optional read-only portfolio views. Bank emails (Settings → Transaction messages → Bank emails) needs the reviewer's own Gmail address with 2-Step Verification, an app password and forwarding filters; say it is optional, Android only, reads that one inbox read-only, and that the rest of the app works without it. |
+| **App access** | All functionality is available without an account. Broker screens (Kite, Angel One, Upstox, Dhan, Zebpay; under Settings → Connections) need the reviewer's own broker account; say they are optional read-only portfolio views. Bank emails (Settings → Transaction messages → Bank emails) needs the reviewer's own Gmail address with 2-Step Verification, an app password and forwarding filters; say it is optional, Android only, reads that one inbox read-only, and that the rest of the app works without it. |
 | **Content rating** (IARC questionnaire) | Category: Utility / Productivity. No violence, sexual content, gambling, user-to-user communication or location sharing. Expected rating: Everyone / 3+. |
 | **Target audience** | 18 and over only (financial app; avoids the Families policy) |
 | **News app** | No |

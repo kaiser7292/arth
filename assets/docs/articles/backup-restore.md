@@ -83,7 +83,7 @@ There is no way to recover it. The file is encrypted with AES-256-GCM using your
 
 **"Can I send the backup to someone else to restore?"** Yes, with your password. They'll see all your financial data and Vault entries - treat it like a password.
 
-**"Zerodha isn't connected after restoring."** Zerodha credentials aren't in backups. Open Settings → Integrations → Zerodha Kite and use **Fill from Vault**, or enter them again. Angel One and Zebpay just need a **Sync**.
+**"Zerodha isn't connected after restoring."** Zerodha credentials aren't in backups. Open Settings → Connections → Zerodha and use **Fill from Vault**, or enter them again. Angel One and Zebpay just need a **Sync**. Upstox and Dhan details aren't in backups either: use **Fill from Vault** on their screens.
 
 **"Moving Android → iPhone."** Not supported - Arth is Android-only for now.
 

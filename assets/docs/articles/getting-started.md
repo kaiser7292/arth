@@ -43,7 +43,7 @@ Arth has **five bottom tabs**, in this order from left to right. **Swipe left or
 - **Transactions** - the full ledger. Swipe between five pages: **All**, **Expenses**, **Committed** (forecast / recurring), **Credits**, and **Transfers**. Search (by typing or voice), filter, sort, and save favourite filter combinations as named views.
 - **Budget** - monthly caps per category with progress bars. Right-spend (unavoidable) vs discretionary split. Month-End Projection widget.
 - **Goals** - Financial Health, yearly plan, investment buckets, life milestones, loans, risk coverage (insurance), net worth, year-over-year comparison and the income calculator.
-- **Settings** - accounts, categories, payment modes, voice input, reminders, smart rules, SMS templates, merchant categories, merchant aliases, audit log, broker integrations (Zerodha, Angel One, Zebpay), backup/restore, SMS detection, region, notifications, calendar sync, home cards, security (app lock), and this help center.
+- **Settings** - accounts, categories, payment modes, voice input, reminders, smart rules, SMS templates, merchant categories, merchant aliases, audit log, connections (brokers - Zerodha, Angel One, Upstox, Dhan, Zebpay - and bank emails), backup/restore, SMS detection, region, notifications, calendar sync, home cards, security (app lock), and this help center.
 
 > Insights is one of the Home tab's swipe pages — swipe right from Overview or tap the "Insights" label at the top.
 

@@ -123,9 +123,13 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("kite_linked_account_id", "string"),
   S("angel_linked_account_id", "string"),
   S("zebpay_linked_account_id", "string"),
+  S("upstox_linked_account_id", "string"),
+  S("dhan_linked_account_id", "string"),
   S("broker_terms_accepted_kite", "string"),
   S("broker_terms_accepted_angel", "string"),
   S("broker_terms_accepted_zebpay", "string"),
+  S("broker_terms_accepted_upstox", "string"),
+  S("broker_terms_accepted_dhan", "string"),
   S("kite_login_vault_entry_id", "string"),
   P("broker_vault_entry__", "string"),
   S("year_review_card_dismissed_fy", "number"),
@@ -222,6 +226,19 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("zebpay_portfolio_total", "string", SESSION),
   S("zebpay_inr_balance", "string", SESSION),
   S("zebpay_last_synced", "string", SESSION),
+  // Upstox and Dhan: the login and the last sync. Details move phones through the Vault.
+  S("upstox_connected", "string", SESSION),
+  S("upstox_token_expiry", "string", SESSION),
+  S("upstox_user_id", "string", SESSION),
+  S("upstox_last_synced", "string", SESSION),
+  S("upstox_holdings_cache", "string", SESSION),
+  S("upstox_funds_cache", "string", SESSION),
+  S("dhan_connected", "string", SESSION),
+  S("dhan_token_expiry", "string", SESSION),
+  S("dhan_client_name", "string", SESSION),
+  S("dhan_last_synced", "string", SESSION),
+  S("dhan_holdings_cache", "string", SESSION),
+  S("dhan_funds_cache", "string", SESSION),
 ];
 
 type Store = {

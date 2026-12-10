@@ -54,7 +54,7 @@ Already using TOTP? Use the key you saved when you set it up. If you don't have 
 
 **Connect**
 
-9. **Settings tab → Integrations → Zerodha Kite.** Enter your **API Key** and **API Secret**.
+9. **Settings tab → Connections → Zerodha.** Enter your **API Key** and **API Secret**.
 10. Optional: add your **User ID**, **Password** and **TOTP key** under **Zerodha login**. Arth fills them in on Zerodha's page, and you still tap Login yourself.
 11. Read the card, tick the box and tap **Connect**. Zerodha's own login page opens, so log in there.
 12. Link your demat account, then tap **Update snapshot with these values**.
@@ -107,6 +107,8 @@ Tap **Disconnect Kite** at the bottom of the Zerodha screen. Arth removes the se
 
 - [Investments and fixed deposits](investments)
 - [Angel One](angel-one)
+- [Upstox](upstox)
+- [Dhan](dhan)
 - [Zebpay](zebpay)
 - [Vault - storing credentials and passwords](vault)
 - [Net Worth](balance-sheet)

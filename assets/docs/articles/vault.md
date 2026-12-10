@@ -70,7 +70,7 @@ Each entry has an optional **Login method** field that records how you authentic
 
 ## Broker connections and the Vault
 
-The [Zerodha Kite](kite-connect), [Angel One](angel-one) and [Zebpay](zebpay) screens each have **Save to Vault** / **Update Vault** and **Fill from Vault** buttons:
+The [Zerodha Kite](kite-connect), [Angel One](angel-one), [Upstox](upstox), [Dhan](dhan) and [Zebpay](zebpay) screens each have **Save to Vault** / **Update Vault** and **Fill from Vault** buttons:
 
 - **Save to Vault** keeps one Vault entry per broker with your API key, API secret, TOTP secret, login ID and password.
 - **Fill from Vault** puts them back - handy after restoring a backup on a new phone.

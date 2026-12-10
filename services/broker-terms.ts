@@ -3,11 +3,11 @@
  *
  * Each broker connection uses the user's own API credentials, so the user
  * agrees once per broker to follow that broker's terms before connecting.
- * Links were checked live on 2026-09-26.
+ * Links were checked live on 2026-09-26 (Upstox and Dhan on 2026-12-09).
  */
 import { settingsStorage } from "@/services/storage";
 
-export type BrokerId = "kite" | "angel" | "zebpay";
+export type BrokerId = "kite" | "angel" | "zebpay" | "upstox" | "dhan";
 
 export interface BrokerTerms {
   id: BrokerId;
@@ -49,6 +49,32 @@ export const BROKER_TERMS: Record<BrokerId, BrokerTerms> = {
     warning:
       "Your PIN and 2FA (TOTP) secret are stored encrypted on this phone so Arth can refresh your session. Anyone who can unlock your phone and Arth could use them. Keep Arth's app lock on.",
   },
+  upstox: {
+    id: "upstox",
+    name: "Upstox",
+    consoleLabel: "Upstox developer apps page",
+    links: [
+      { label: "Upstox API docs", url: "https://upstox.com/developer/api-documentation/" },
+      { label: "Terms of use and privacy", url: "https://upstox.com/terms-of-use-and-privacy-policy/" },
+      { label: "Your apps", url: "https://account.upstox.com/developer/apps" },
+    ],
+    credentialsNote: "Your API key, PIN and TOTP secret are stored encrypted on this phone and sent only to Upstox.",
+    warning:
+      "Your Upstox PIN and 2FA (TOTP) secret are stored encrypted on this phone so Arth can log in again after Upstox ends the session each night. Anyone who can unlock your phone and Arth could use them. Keep Arth's app lock on.",
+  },
+  dhan: {
+    id: "dhan",
+    name: "Dhan",
+    consoleLabel: "Dhan Web",
+    links: [
+      { label: "DhanHQ API", url: "https://dhanhq.co/" },
+      { label: "DhanHQ terms", url: "https://dhan.co/download-centre-pdf/DhanHQ_terms_and_conditions.pdf" },
+      { label: "Privacy policy", url: "https://dhan.co/privacy-policy/" },
+    ],
+    credentialsNote: "Your client ID, PIN and TOTP secret are stored encrypted on this phone and sent only to Dhan.",
+    warning:
+      "Your Dhan PIN and 2FA (TOTP) secret are stored encrypted on this phone so Arth can log in again when Dhan's 24-hour session ends. Anyone who can unlock your phone and Arth could use them. Keep Arth's app lock on.",
+  },
   zebpay: {
     id: "zebpay",
     name: "Zebpay",
@@ -65,6 +91,8 @@ const ACCEPTED_KEYS: Record<BrokerId, string> = {
   kite: "broker_terms_accepted_kite",
   angel: "broker_terms_accepted_angel",
   zebpay: "broker_terms_accepted_zebpay",
+  upstox: "broker_terms_accepted_upstox",
+  dhan: "broker_terms_accepted_dhan",
 };
 
 export function hasAcceptedBrokerTerms(id: BrokerId): boolean {

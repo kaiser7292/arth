@@ -139,6 +139,8 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   add("connect-kite", "Connect Zerodha", "link-outline", "/settings/kite-connect", "kite broker log in"),
   add("connect-angel", "Connect Angel One", "link-outline", "/settings/angel-connect", "broker"),
   add("connect-zebpay", "Connect Zebpay", "link-outline", "/settings/zebpay-connect", "crypto broker"),
+  add("connect-upstox", "Connect Upstox", "link-outline", "/settings/upstox-connect", "broker"),
+  add("connect-dhan", "Connect Dhan", "link-outline", "/settings/dhan-connect", "dhanhq broker"),
   // ── Income ──
   add("change-income", "Change my income", "wallet-outline", "/goals/salary-calculator", "salary update hike raise"),
   add("pay-day", "Change my pay day", "calendar-outline", "/goals/salary-calculator", "salary date credit"),
@@ -302,10 +304,13 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("dup-accounts", "Duplicate accounts", "copy-outline", "/settings/duplicate-accounts", "merge"),
   go("dup-dismissed", "Dismissed duplicates", "copy-outline", "/settings/dismissed-duplicates", "kept"),
   go("ai-go", "Ask your AI assistant", "sparkles-outline", "/settings/ai-request", "ai setup chatgpt"),
-  // ── Brokers ──
+  // ── Connections: brokers and bank emails ──
+  go("connections", "Connections", "git-network-outline", "/settings/connections", "brokers integrations linked accounts connected sync bank emails zerodha angel upstox dhan zebpay"),
   go("kite", "Zerodha", "trending-up-outline", "/settings/kite-connect", "kite"),
   go("angel", "Angel One", "bar-chart-outline", "/settings/angel-connect"),
   go("zebpay", "Zebpay", "logo-bitcoin", "/settings/zebpay-connect", "crypto"),
+  go("upstox", "Upstox", "stats-chart-outline", "/settings/upstox-connect"),
+  go("dhan", "Dhan", "pulse-outline", "/settings/dhan-connect", "dhanhq"),
   // ── About ──
   go("help", "Help centre", "help-circle-outline", "/settings/help", "faq guide"),
   go("disclosure", "SMS disclosure", "document-text-outline", "/settings/sms-disclosure", "privacy what arth reads"),

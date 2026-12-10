@@ -70,7 +70,7 @@ A 12% return here means exactly 12% a year. Many online calculators use 1% a mon
 
 When you tap **+** (Add investment) on the Investments screen, you pick one of three kinds. Each works out its value differently:
 
-- **Equity / Mutual Fund / Gold** (demat or broker account) - the value comes from **snapshots** you record, or that a broker connection saves for you. See [Zerodha Kite](kite-connect), [Angel One](angel-one) or [Zebpay](zebpay).
+- **Equity / Mutual Fund / Gold** (demat or broker account) - the value comes from **snapshots** you record, or that a broker connection saves for you. See [Zerodha Kite](kite-connect), [Angel One](angel-one), [Upstox](upstox), [Dhan](dhan) or [Zebpay](zebpay).
 - **EPF / NPS / PPF** (pension or retirement account) - the value is your **running contributions**, worked out just like a savings balance from the credits that land in it.
 - **Fixed Deposit** - principal, interest rate and maturity date. The value is **computed** from those.
 

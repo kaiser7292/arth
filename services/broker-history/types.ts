@@ -1,11 +1,13 @@
 /** Where a record came from. Zerodha is "kite" and Groww has no API connection, only its files. */
-export type HistoryBroker = "kite" | "angel" | "zebpay" | "groww" | "other";
-export type ApiBroker = "kite" | "angel" | "zebpay";
+export type HistoryBroker = "kite" | "angel" | "zebpay" | "upstox" | "dhan" | "groww" | "other";
+export type ApiBroker = "kite" | "angel" | "zebpay" | "upstox" | "dhan";
 
 export const HISTORY_BROKER_NAMES: Record<HistoryBroker, string> = {
   kite: "Zerodha",
   angel: "Angel One",
   zebpay: "Zebpay",
+  upstox: "Upstox",
+  dhan: "Dhan",
   groww: "Groww",
   other: "Other broker",
 };

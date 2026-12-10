@@ -131,6 +131,76 @@ export const BROKER_SETUP_GUIDES: Record<BrokerId, BrokerGuide> = {
     ],
     ifItFails: "Won't connect? Copy the API Key and API Secret again and check for extra spaces, and make sure the Redirect URL is saved on your app.",
   },
+  upstox: {
+    title: "How to set up Upstox",
+    sections: [
+      {
+        title: "Create your app",
+        intro: READ_ONLY_NOTE,
+        steps: [
+          {
+            text: "Open Upstox's developer apps page and log in with your Upstox account.",
+            link: { label: "Open Upstox apps", url: "https://account.upstox.com/developer/apps" },
+          },
+          {
+            text: "Create a new app. If the form asks for anything else, fill that in as it asks. If it shows a charge, check Upstox's current pricing first.",
+            fields: [
+              { label: "App Name", copy: "Arth" },
+              { label: "Redirect URL", copy: "https://127.0.0.1", note: "Arth doesn't use this, but the form needs one." },
+              { label: "Postback or Notifier URL", note: "Leave blank if you can." },
+            ],
+          },
+          { text: "Save the app, then copy its API Key. Arth doesn't need the API Secret." },
+        ],
+      },
+      {
+        title: "Turn on TOTP",
+        intro: "Arth uses this to make the 6-digit code itself, so it can log in again after Upstox ends the session at 3:30 am.",
+        steps: [
+          { text: "In the Upstox app or website, open your account's security settings and turn on TOTP (authenticator app). Menu names may differ, so follow what your screen shows." },
+          { text: "When the QR code appears, copy the long text key shown with it, not a 6-digit code. Add the same key to your authenticator app too, so you can finish Upstox's own setup." },
+          { text: "Already using TOTP with Upstox? Use the key you saved then. If you've lost it, turn TOTP off and on again in Upstox to get a new one." },
+        ],
+      },
+      {
+        title: "Connect to Arth",
+        steps: [
+          { text: "Below, enter your API Key, your 6-digit Upstox PIN and the TOTP secret." },
+          { text: "Read the card, tick the box and tap Connect." },
+          { text: "Back on the Upstox screen, tap Sync, then link your demat account with Update snapshot." },
+        ],
+      },
+    ],
+    ifItFails: "Won't connect? Copy the API Key again and check for extra spaces, check the PIN, and check your phone's clock is set automatically. The 6-digit code depends on it.",
+  },
+  dhan: {
+    title: "How to set up Dhan",
+    sections: [
+      {
+        title: "Turn on TOTP",
+        intro: `${READ_ONLY_NOTE} Dhan doesn't need an app or an API key for this, only TOTP.`,
+        steps: [
+          {
+            text: "Open Dhan Web and log in. Go to the DhanHQ Trading APIs section.",
+            link: { label: "Open Dhan Web", url: "https://web.dhan.co" },
+          },
+          { text: "Tap Setup TOTP and confirm with the OTP sent to your phone or email." },
+          { text: "A QR code appears. Copy the long text key shown with it, not a 6-digit code. Add the same key to your authenticator app too." },
+          { text: "Finish by entering the first 6-digit code from your authenticator app." },
+        ],
+      },
+      {
+        title: "Connect to Arth",
+        steps: [
+          { text: "Below, enter your Dhan Client ID (shown on your Dhan profile), your Dhan PIN and the TOTP secret." },
+          { text: "Read the card, tick the box and tap Connect." },
+          { text: "Back on the Dhan screen, tap Sync, then link your demat account with Update snapshot." },
+          { text: "Dhan's static IP rule is only for placing orders. Arth only reads, so you don't need one." },
+        ],
+      },
+    ],
+    ifItFails: "Won't connect? Check the Client ID and PIN, that TOTP is set up on Dhan Web, and that your phone's clock is set automatically. The 6-digit code depends on it.",
+  },
   zebpay: {
     title: "How to set up ZebPay",
     sections: [
