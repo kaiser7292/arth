@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { View } from "react-native";
 import { Button, EmptyState, Text } from "@/components/ui";
 import { AnimatedNumber, Appear } from "@/components/motion";
 import type { CatchUpStats } from "@/services/catch-up";
+import { maybeAskForReview } from "@/services/review-prompt";
 import { formatAmount } from "@/utils/format";
 
 interface CatchUpDoneProps {
@@ -11,6 +13,15 @@ interface CatchUpDoneProps {
 }
 
 export function CatchUpDone({ stats, onViewSpending, onClose }: CatchUpDoneProps) {
+  // A good moment to ask for a Play rating: the queue is clear and something was approved.
+  // maybeAskForReview decides whether to (rarely), after the screen has settled.
+  const approvedAny = stats.approved > 0;
+  useEffect(() => {
+    if (!approvedAny) return;
+    const timer = setTimeout(() => void maybeAskForReview(), 1200);
+    return () => clearTimeout(timer);
+  }, [approvedAny]);
+
   const lines: string[] = [];
   if (stats.approved > 0) {
     lines.push(

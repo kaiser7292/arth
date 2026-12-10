@@ -39,6 +39,7 @@ const DEVICE = (why: string): Partial<SettingSpec> => ({ backup: false, why });
 
 const SESSION = DEVICE("broker session / cache - tied to credentials in secure storage; re-synced on the device");
 const PROGRESS = DEVICE("per-device progress marker");
+const REVIEW = DEVICE("when to ask for a Play rating; Play limits the prompt per install, so a new phone starts fresh");
 
 export const SETTINGS_REGISTRY: SettingSpec[] = [
   // ── Preferences & decisions (backed up) ──
@@ -166,6 +167,10 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("biometric_app_start_time", "number", PROGRESS),
   S("biometric_home_screen_landed", "boolean", PROGRESS),
   S("biometric_pending_deep_link", "string", PROGRESS),
+  S("review_prompt_approved_count", "number", REVIEW),
+  S("review_prompt_first_approved_at", "number", REVIEW),
+  S("review_prompt_ask_count", "number", REVIEW),
+  S("review_prompt_last_asked_at", "number", REVIEW),
   S("calendar_sync_prefs", "string", DEVICE("names a calendar on this phone")),
   S("calendar_sync_events", "string", DEVICE("event ids in this phone's calendar store")),
   S("calendar_sync_last", "string", PROGRESS),
