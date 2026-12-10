@@ -7,6 +7,7 @@ import { findPaymentModeByType } from "@/services/account-master";
 import { dropBinnedPaybackEntries } from "@/services/hisaab-payback";
 import { learnMerchantAlias } from "@/services/merchant-alias";
 import { bumpDataVersion } from "@/services/settings";
+import { noteApproved } from "@/services/review-prompt";
 import { categorizeByMerchant } from "@/services/smart-categorizer";
 import { applyAllRules, applyDeferredRuleLinks, applyRuleLinkActions, applyRuleTags, stampApplication } from "@/services/smart-rules";
 import { inferPaymentMode, parseBankSMS } from "@/services/sms/bank-patterns";
@@ -1032,6 +1033,7 @@ export async function approveExpense(id: string): Promise<void> {
     id,
   );
   bumpDataVersion();
+  noteApproved(1);
 
   // Smart-rule loan/bucket links for SMS expenses are deferred to approval.
   await applyDeferredRuleLinks([id]);
@@ -1180,6 +1182,7 @@ export async function approveExpenses(ids: string[]): Promise<void> {
     ...ids,
   );
   bumpDataVersion();
+  noteApproved(ids.length);
 
   // Smart-rule loan/bucket links for SMS expenses are deferred to approval.
   await applyDeferredRuleLinks(ids);
