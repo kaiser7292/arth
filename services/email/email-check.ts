@@ -22,6 +22,7 @@ import { matchAlert } from "./alert-match";
 import { suggestFromAlert } from "./suggestions";
 import { readEmailedStatement, takeCrashMarker } from "./statements";
 import { IMAP_HOST, IMAP_PORT, getAppPassword, getConnectedAddress, getEmailKinds, getLastCheckAt, getReadFrom, isAuthBroken, setAuthBroken, setLastCheckAt } from "./settings";
+import { setAsideUnreadStatements } from "./store";
 
 /**
  * One email check (docs/EMAIL_IMAP_PROPOSAL.md 3.2), like runSmsScan for SMS:
@@ -630,7 +631,11 @@ async function doCheck(opts: EmailCheckOptions): Promise<EmailCheckOutcome> {
         if (r) handled.push(r);
       }
     }
-    if (status === "done") handled.push(...(await revisitPasswords(session, box, opts.retryPasswords ?? opts.manual, clock())));
+    if (status === "done") {
+      // Statements Arth no longer reads (a broker's, say) stop waiting on you.
+      if ((await setAsideUnreadStatements().catch(() => 0)) > 0) bumpDataVersion();
+      handled.push(...(await revisitPasswords(session, box, opts.retryPasswords ?? opts.manual, clock())));
+    }
   } catch (e) {
     status = "error";
     error = e instanceof Error ? e.message : String(e);

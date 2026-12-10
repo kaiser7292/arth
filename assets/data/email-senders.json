@@ -1385,6 +1385,15 @@
    ]
   },
   {
+   "id": "wallet:pluxee.in",
+   "name": "Pluxee",
+   "kind": "wallet",
+   "bank": "Pluxee",
+   "domains": [
+    "pluxee.in"
+   ]
+  },
+  {
    "id": "wallet:mobikwik.com",
    "name": "MobiKwik",
    "kind": "wallet",

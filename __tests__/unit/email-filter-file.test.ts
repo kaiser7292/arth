@@ -15,7 +15,7 @@ const DOCS_JSON = path.join(__dirname, "../../docs/gmail-filters.json");
 
 /** Institutional sending domains from real Gmail filters for bank, card and investment mail. */
 const REAL_SENDER_DOMAINS = [
-  "axisbank.com", "axis.bank.in", "dcbbank.com", "dcb.bank.in", "hdfcbank.net", "mycardshdfcbank.co", "hdfcbank.bank.in",
+  "axisbank.com", "axis.bank.in", "services.pluxee.in", "dcbbank.com", "dcb.bank.in", "hdfcbank.net", "mycardshdfcbank.co", "hdfcbank.bank.in",
   "idfcfirstbank.com", "idfcfirst.bank.in", "emailer.idfcfirst.bank.in", "kotak.com", "mail.kotak.in", "mail.kotakalert.bank.in",
   "kotak.bank.in", "getonecard.app", "paytm.com", "rblbank.com", "icicibank.com", "custcomm.icicibank.com", "icici.bank.in",
   "alerts.sbi.co.in", "alerts.sbi.bank.in", "communications.sbi.co.in", "sbimf.com", "amazonpay.in", "tataaig.com",

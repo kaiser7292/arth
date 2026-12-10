@@ -1,4 +1,7 @@
 import { getDatabase } from "@/database";
+import { bumpDataVersion } from "@/services/settings";
+import { orgForDomain } from "./senders";
+import { NOT_READ_STATEMENT, STATEMENT_KINDS } from "./classify";
 
 /** Reads of email_messages for the screens (Scan history, Bank emails). */
 
@@ -73,4 +76,33 @@ export async function getEmailCount(): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+/** You chose Skip on a statement that needs you: it stays in Scan history, set aside. False if it no longer needed you. */
+export async function skipStatement(id: string): Promise<boolean> {
+  const r = await getDatabase().runAsync(
+    `UPDATE email_messages SET status = 'ignored', reason = 'You skipped it.', last_checked_at = datetime('now') WHERE id = ? AND status IN ('needs_look', 'needs_password');`,
+    id,
+  );
+  bumpDataVersion();
+  return (r?.changes ?? 0) > 0;
+}
+
+/**
+ * Statements waiting on you from senders whose statements Arth doesn't read (a broker's margin
+ * statement, say), picked up before that rule: set aside, so they stop asking. Returns how many.
+ */
+export async function setAsideUnreadStatements(): Promise<number> {
+  const db = getDatabase();
+  const rows = await db.getAllAsync<{ id: string; sender: string | null }>(
+    `SELECT id, sender FROM email_messages WHERE kind = 'statement' AND status IN ('needs_look', 'needs_password');`,
+  );
+  let n = 0;
+  for (const r of rows) {
+    const org = orgForDomain(r.sender?.split("@")[1] ?? null);
+    if (!org || STATEMENT_KINDS.has(org.kind)) continue;
+    await db.runAsync(`UPDATE email_messages SET status = 'ignored', reason = ? WHERE id = ?;`, NOT_READ_STATEMENT, r.id);
+    n++;
+  }
+  return n;
 }

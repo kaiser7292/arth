@@ -64,9 +64,11 @@ const READS: [layout: string, org: string, text: string, want: Want][] = [
   ["onecard_spend", "onecard", "Hi, Your Demo One Credit Card ending in 1313 was used to make a payment. Amount: INR 1,999.00 Merchant: DEMO LIVING PRIVATE Date: 27/04/2025 Time: 10:11:12 If you", { amount: 1999, last4: "1313", date: "2025-04-27" }],
   ["dcb_account_move", "dcb", "Your DCB Account Number ***1414 was debited with INR 2000.00 on 18-07-2025 01:02:03 PM IST at VS/123456789012/13:02:03/DEMO SHOP/CITY 12 . Available Bal is INR 3000.00 For", { amount: 2000, time: "13:02:03", merchant: "DEMO SHOP", paymentMode: "debit_card", balance: 3000 }],
   ["dcb_account_move", "dcb", "Your account number ***1414 is credited by INR 10.00 on 01-06-2025 09:00:00 AM IST . Available Bal is INR 3010.00 For clarification", { amount: 10, direction: "credit", merchant: null }],
+  ["pluxee_spend", "wallet:pluxee.in", "TRANSACTIONS RECEIPT Transaction confirmation on your Pluxee Card Dear TEST, You’ve made a payment of ₹123.45 at DEMO CAFE . Please call 18000000000 if this was not made by you. ₹ 123.45 Successfully paid Receipt ID: 100001 | 13:05,02 Dec | DEMO CAFE | Meal 600000-xxxxxx-4242 | ₹ 123.45 Total Amount ₹ 123.45 Updated Account Balance | ₹1000.55", { amount: 123.45, last4: "4242", merchant: "DEMO CAFE", time: "13:05:00", balance: 1000.55, accountType: "wallet", direction: "debit" }],
 ];
 
 const INFOS: [layout: string, org: string, text: string][] = [
+  ["pluxee_load", "wallet:pluxee.in", "Dear TEST Your Pluxee Card has been successfully loaded with ₹1000 towards Meal Wallet on Tue Dec 01 2026 20:00:00. Your current Meal Wallet Balance is Rs.1000.00"],
   ["icici_fastag", "icici", "Transaction of ₹ 50.00 ICICI Bank FASTag 12345678 Linked to vehicle: XX00XX0000 On: Dec 01, 2026 At: 01:02:03 p.m Toll Plaza: Demo Plaza Available balance: ₹ 100.00"],
   ["icici_info", "icici", "Dear Customer, We are unable to reach you to confirm the transaction of INR 999.00 made through your ICICI Bank Credit Card XX1111 on SEP 01, 2024."],
   ["icici_si_due", "icici", "Your payment of INR 199.00 towards DEMO STREAMING through Standing Instruction ABC123 is due on 10/12/2026 and will be debited from your ICICI Bank Credit Card 1111."],
@@ -114,6 +116,14 @@ describe("bank alert layouts", () => {
     const t = Date.now();
     readWithBankLayouts("kotak", long);
     expect(Date.now() - t).toBeLessThan(1500);
+  });
+
+  it("dates a Pluxee receipt by the year it was sent in", () => {
+    const text = READS.find((r) => r[0] === "pluxee_spend")![2];
+    const at = (iso: string) => Date.parse(iso);
+    expect(readWithBankLayouts("wallet:pluxee.in", text, at("2026-12-02T08:00:00Z"))).toMatchObject({ kind: "read", read: { date: "2026-12-02" } });
+    // A December receipt emailed in January belongs to the year before.
+    expect(readWithBankLayouts("wallet:pluxee.in", text, at("2027-01-01T05:00:00Z"))).toMatchObject({ kind: "read", read: { date: "2026-12-02" } });
   });
 
   it("uses only the sender's own layouts", () => {
