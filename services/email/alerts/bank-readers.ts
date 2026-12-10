@@ -431,6 +431,27 @@ const LAYOUTS: Layout[] = [
 
   { name: "paytm_bill", orgs: ["wallet:paytm.com"], re: /Credit Card Bill (?:Due )?Card Provider/, info: "A bill reminder from Paytm, not a transaction." },
 
+  // ── Pluxee (meal card). The receipt gives the day without a year ("8:11,10 Dec"). ──
+  {
+    name: "pluxee_spend",
+    orgs: ["wallet:pluxee.in"],
+    re: new RegExp(String.raw`You(?:’|')ve made a payment of ₹ ?(?<amt>${AMT.slice(1, -1)}) at (?<m>.{1,120}?) ?\. Please call.{0,800}?(?<time>\d{1,2}:\d{2}) ?, ?(?<day>\d{1,2} [A-Za-z]{3,9})\b.{0,800}?\b[A-Za-z]+ \d{6}-x+-(?<card>\d{4})(?:.{0,800}?Updated Account Balance[^\d₹]{0,20}₹ ?(?<bal>${AMT.slice(1, -1)}))?`, "i"),
+    read: (g) => ({
+      ...base,
+      amount: g.amt,
+      direction: "debit" as const,
+      type: "debit" as TransactionType,
+      last4: g.card!,
+      accountType: "wallet" as const,
+      date: g.day,
+      time: g.time,
+      merchant: g.m?.trim() || null,
+      balance: parseAmount(g.bal),
+      paymentMode: "wallet" as const,
+    }),
+  },
+  { name: "pluxee_load", orgs: ["wallet:pluxee.in"], re: /Your Pluxee Card has been successfully loaded with/i, info: "A Pluxee top-up. The email has no card number, so Arth leaves it to the SMS." },
+
   // ── DCB ──
   {
     name: "dcb_account_move",
@@ -445,7 +466,21 @@ const LAYOUTS: Layout[] = [
 ];
 
 /** Reads an alert with the layouts for this sender. */
-export function readWithBankLayouts(orgId: string | null | undefined, rawText: string): BankReadResult {
+/**
+ * A day written without a year ("10 Dec"): the year it was sent in, or the one before for a
+ * December payment emailed in January.
+ */
+function dayWithoutYear(s: string, sentAt: number): string | null {
+  const m = /^(\d{1,2}) ([A-Za-z]{3,9})$/.exec(s.trim());
+  const mon = m ? monthOf(m[2]) : null;
+  if (!m || !mon) return null;
+  const sent = new Date(sentAt + 330 * 60_000);
+  const year = sent.getUTCFullYear() - (mon > sent.getUTCMonth() + 1 ? 1 : 0);
+  return iso(year, mon, Number(m[1]));
+}
+
+/** Reads an alert with the layouts for this sender. `sentAt` (ms) dates a day written without a year. */
+export function readWithBankLayouts(orgId: string | null | undefined, rawText: string, sentAt: number | null = null): BankReadResult {
   if (!orgId) return { kind: "none" };
   const text = normaliseAlertText(rawText);
   for (const l of LAYOUTS) {
@@ -456,7 +491,7 @@ export function readWithBankLayouts(orgId: string | null | undefined, rawText: s
     const g = (m.groups ?? {}) as G;
     const r = l.read!(g);
     const amount = parseAmount(r.amount);
-    const date = r.date ? parseDay(r.date) : null;
+    const date = r.date ? (parseDay(r.date) ?? dayWithoutYear(r.date, sentAt ?? Date.now())) : null;
     if (amount == null || !date || !/^\d{3,4}$/.test(r.last4 ?? "")) continue;
     return {
       kind: "read",

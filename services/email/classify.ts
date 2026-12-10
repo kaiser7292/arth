@@ -30,6 +30,14 @@ const STATEMENT = /\b(e-?statement|statement\s+of\s+account|account\s+statement|
 const BILL = /\b(payment\s+due|due\s+date|bill\s+(is\s+)?(generated|due|summary)|minimum\s+(amount\s+)?due|total\s+(amount\s+)?due)\b/i;
 const ALERT = /\b(debit(ed)?|credit(ed)?|spent|transaction|txn|upi|imps|neft|rtgs|withdraw(n|al)|purchase|payment\s+(of|received|successful|made)|received|transferred|alert|refund|autopay|mandate|e-?mandate|nach|ecs|emi)\b/i;
 
+/**
+ * Whose statements Arth reads: banks, card companies and wallets keep accounts it reconciles. A
+ * broker's margin statement or contract note, a fund house's or an insurer's statement isn't an
+ * account statement, so it's set aside rather than offered against a bank account.
+ */
+export const STATEMENT_KINDS = new Set(["bank", "card", "wallet"]);
+export const NOT_READ_STATEMENT = "A statement from a broker, fund house or insurer. Arth reads only bank, card and wallet statements.";
+
 export function classifyEmail(org: SenderOrg | null, subject: string, parts: MimePart[]): Classified {
   if (!org) return { kind: "other", file: null, reason: "Not from a known bank or financial sender." };
   const s = subject.replace(/\s+/g, " ").trim();
@@ -44,6 +52,7 @@ export function classifyEmail(org: SenderOrg | null, subject: string, parts: Mim
   }
 
   if (STATEMENT.test(s) || (files.length > 0 && /\bstatement\b/i.test(s))) {
+    if (!STATEMENT_KINDS.has(org.kind)) return { kind: "other", file: null, reason: NOT_READ_STATEMENT };
     const file = pdf ?? files[0] ?? null;
     if (!file) return { kind: "link_only", file: null, reason: "Statement sent as a link, download it yourself." };
     if (file.size > MAX_ATTACHMENT_BYTES) return { kind: "other", file: null, reason: "The statement file is larger than 15 MB." };

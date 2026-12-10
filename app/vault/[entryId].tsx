@@ -210,7 +210,7 @@ export default function VaultEntryScreen() {
             value={formatCardNumber(customFields.card_number)}
             show={showCardNumber}
             onToggle={() => setShowCardNumber((p) => !p)}
-            onCopy={() => handleCopy("Card Number", formatCardNumber(customFields.card_number))}
+            onCopy={() => handleCopy("Card Number", cardDigits(customFields.card_number))}
             copied={copiedField === "Card Number"}
             colors={colors}
           />
@@ -512,6 +512,15 @@ function TotpRow({
       </View>
     </View>
   );
+}
+
+/**
+ * What the copy button puts on the clipboard: digits only, so it pastes into any payment form.
+ * A number saved only in part (such as "XXXX-1234") is copied as saved.
+ */
+function cardDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  return digits.length >= 12 ? digits : raw;
 }
 
 function formatCardNumber(raw: string): string {

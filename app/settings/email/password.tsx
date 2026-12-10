@@ -6,7 +6,7 @@ import { Button, Card, Input, ScreenContainer, Text, useToast } from "@/componen
 import { useTheme } from "@/hooks/use-theme";
 import { accountChoicesForSender, saveStatementPassword, type AccountChoice } from "@/services/email/passwords";
 import { retryStatement } from "@/services/email/email-check";
-import { getEmailMessagesByIds, type EmailMessageRow } from "@/services/email/store";
+import { getEmailMessagesByIds, skipStatement, type EmailMessageRow } from "@/services/email/store";
 import { logger } from "@/utils/logger";
 
 /**
@@ -72,6 +72,17 @@ export default function StatementPasswordScreen() {
     }
   };
 
+  const skip = async () => {
+    if (!email) return;
+    try {
+      toast((await skipStatement(email.id)) ? "Statement skipped" : "This statement no longer needs you");
+      router.back();
+    } catch (e) {
+      logger.warn("[email] skipping a statement failed", e);
+      setMessage("Couldn't skip it. Try again.");
+    }
+  };
+
   return (
     <ScreenContainer padTop={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }} keyboardShouldPersistTaps="handled">
@@ -115,6 +126,8 @@ export default function StatementPasswordScreen() {
         </Card>
         {message ? <Text className="text-meta text-danger leading-5">{message}</Text> : null}
         <Button title={busy ? "Reading…" : "Save and read the statement"} onPress={save} loading={busy} disabled={busy || !accountId || (needsPassword && !password.trim())} />
+        <Button title="Skip this statement" variant="ghost" onPress={() => void skip()} disabled={busy || !email} />
+        <Text className="text-label text-muted-foreground text-center leading-5">Not an account statement, or not one you want read? It stays in Scan history.</Text>
       </ScrollView>
     </ScreenContainer>
   );

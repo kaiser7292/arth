@@ -174,6 +174,9 @@ describe("classifyEmail", () => {
     expect(classifyEmail(hdfc, "Alert : Update on your HDFC Bank Credit Card", []).kind).toBe("alert");
     expect(classifyEmail(hdfc, "Your account statement for November", [pdf])).toMatchObject({ kind: "statement", file: pdf });
     expect(classifyEmail(hdfc, "Your e-statement is ready", []).kind).toBe("link_only");
+    // A broker's statement isn't an account statement: set aside, never offered against a bank.
+    const broker = { id: "broker:demo.com", name: "demo.com", kind: "broker", bank: "demo.com", domains: ["demo.com"] } as never;
+    expect(classifyEmail(broker, "Daily Equity Margin Statement for AB1234", [pdf])).toMatchObject({ kind: "other", file: null });
     expect(classifyEmail(hdfc, "Credit card bill: payment due on 12 Dec", []).kind).toBe("bill");
     expect(classifyEmail(hdfc, "OTP for your transaction", []).kind).toBe("other");
     expect(classifyEmail(hdfc, "Exclusive festive offer just for you", []).kind).toBe("other");

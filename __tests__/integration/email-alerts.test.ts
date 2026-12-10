@@ -42,6 +42,7 @@ import { runMigrations } from "../../database/migrations";
 import type { AlertReading } from "../../services/email/alerts/read-alert";
 import { matchAlert } from "../../services/email/alert-match";
 import { findEmailTransactionForSms, joinSmsToEmail } from "../../services/email/sms-join";
+import { setAsideUnreadStatements, skipStatement } from "../../services/email/store";
 import { acceptSuggestions, betterMerchant, getPendingSuggestionCount, getPendingSuggestions, suggestFromAlert, undoSuggestion } from "../../services/email/suggestions";
 import type { ParsedSMS } from "../../services/sms/bank-patterns";
 import * as ignore from "../../services/account-ignore";
@@ -372,5 +373,23 @@ describe("an SMS after the email", () => {
     expense("e-mail", { source: "email_auto", amount: 500, reference_no: "600000000088" });
     expense("e-mail2", { source: "email_auto", amount: 500 });
     expect((await findEmailTransactionForSms(sms({ upiRef: "600000000088" }), null))?.id).toBe("e-mail");
+  });
+});
+
+describe("statements waiting on you", () => {
+  it("sets aside a broker's statement, keeps a bank's, and Skip sets one aside", async () => {
+    insert("email_messages", { id: "m-broker", gm_msgid: "2000000000000000001", sender: "reports@zerodha.com", kind: "statement", status: "needs_look" });
+    insert("email_messages", { id: "m-bank", gm_msgid: "2000000000000000002", sender: "estatement@hdfcbank.net", kind: "statement", status: "needs_password" });
+    expect(await setAsideUnreadStatements()).toBe(1);
+    const status = (id: string) => one<{ status: string; reason: string | null }>(`SELECT status, reason FROM email_messages WHERE id = ?`, id);
+    expect(status("m-broker").status).toBe("ignored");
+    expect(status("m-bank").status).toBe("needs_password");
+
+    expect(await skipStatement("m-bank")).toBe(true);
+    expect(status("m-bank")).toEqual({ status: "ignored", reason: "You skipped it." });
+    // Skip touches only an email that still needs you.
+    mockDb.exec(`UPDATE email_messages SET status = 'reconciled', reason = NULL WHERE id = 'm-bank'`);
+    expect(await skipStatement("m-bank")).toBe(false);
+    expect(status("m-bank").status).toBe("reconciled");
   });
 });

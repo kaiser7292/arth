@@ -87,7 +87,7 @@ function istDate(ms: number): { date: string; time: string } {
  * date, converted to Indian time: a payment at 00:30 would otherwise fall on the day before.
  */
 export function readAlert(text: string, sentAt: number | null, ctx: { orgId?: string | null; bank?: string | null } = {}): AlertRead {
-  const byBank = readWithBankLayouts(ctx.orgId, text);
+  const byBank = readWithBankLayouts(ctx.orgId, text, sentAt);
   if (byBank.kind === "info") return { ok: false, reason: byBank.reason };
   if (byBank.kind === "read") return fromBankRead(byBank.read, ctx.bank ?? null);
 
