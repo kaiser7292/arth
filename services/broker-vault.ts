@@ -24,12 +24,12 @@ import {
  * normalizeCustomFields reads those too.
  */
 
-export type VaultBroker = "kite" | "angel" | "zebpay";
+export type VaultBroker = "kite" | "angel" | "zebpay" | "upstox" | "dhan";
 
 export interface BrokerSecrets {
-  /** Login / client ID (Angel). */
+  /** Login / client ID (Angel, Dhan). */
   clientId?: string;
-  /** Login password or MPIN (Angel). */
+  /** Login password, MPIN or PIN (Angel, Upstox, Dhan). */
   password?: string;
   apiKey?: string;
   apiSecret?: string;
@@ -48,6 +48,18 @@ const SPECS: Record<VaultBroker, { title: string; url: string; notes: string; se
     url: "https://smartapi.angelone.in",
     notes: "Angel One SmartAPI credentials used by Arth for portfolio sync",
     search: "Angel One",
+  },
+  upstox: {
+    title: "Upstox API",
+    url: "https://account.upstox.com/developer/apps",
+    notes: "Upstox API key, PIN and TOTP secret used by Arth for portfolio sync",
+    search: "Upstox",
+  },
+  dhan: {
+    title: "Dhan",
+    url: "https://web.dhan.co",
+    notes: "Dhan client ID, PIN and TOTP secret used by Arth for portfolio sync",
+    search: "Dhan",
   },
   zebpay: {
     title: "ZebPay API",

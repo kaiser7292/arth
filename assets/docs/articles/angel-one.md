@@ -34,7 +34,7 @@ Arth connects with **your own** SmartAPI key. There is no shared Arth server in 
 
 ## Set it up in Arth
 
-1. **Settings tab → Integrations → Angel One.**
+1. **Settings tab → Connections → Angel One.**
 2. Enter:
    - **API Key**
    - **Client ID** - the same ID you use to log in to Angel One
@@ -77,5 +77,7 @@ Tap **Disconnect Angel One** on the Angel One screen to end the session. To dele
 
 - [Investments and fixed deposits](investments)
 - [Zerodha Kite](kite-connect)
+- [Upstox](upstox)
+- [Dhan](dhan)
 - [Zebpay](zebpay)
 - [Vault - storing credentials and passwords](vault)

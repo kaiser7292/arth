@@ -6,11 +6,13 @@ import { settingsStorage } from "@/services/storage";
  * Kite keeps its own (services/kite-connect.ts); Angel One and Zebpay held theirs only in screen
  * state, so the link was forgotten on every visit and each snapshot asked for the account again.
  */
-export type LinkedBroker = "angel" | "zebpay";
+export type LinkedBroker = "angel" | "zebpay" | "upstox" | "dhan";
 
 const KEY: Record<LinkedBroker, string> = {
   angel: "angel_linked_account_id",
   zebpay: "zebpay_linked_account_id",
+  upstox: "upstox_linked_account_id",
+  dhan: "dhan_linked_account_id",
 };
 
 export function getBrokerLinkedAccount(broker: LinkedBroker): string | null {
@@ -22,9 +24,9 @@ export function setBrokerLinkedAccount(broker: LinkedBroker, accountId: string |
   else settingsStorage.delete(KEY[broker]);
 }
 
-export type Broker = "kite" | "angel" | "zebpay";
+export type Broker = "kite" | "angel" | "zebpay" | "upstox" | "dhan";
 
-const BROKER_NAME: Record<Broker, string> = { kite: "Zerodha", angel: "Angel One", zebpay: "Zebpay" };
+const BROKER_NAME: Record<Broker, string> = { kite: "Zerodha", angel: "Angel One", zebpay: "Zebpay", upstox: "Upstox", dhan: "Dhan" };
 
 export function brokerName(broker: Broker): string {
   return BROKER_NAME[broker];

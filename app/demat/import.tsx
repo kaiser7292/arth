@@ -5,7 +5,7 @@ import { ScrollView, View } from "react-native";
 
 import { Button, Card, ScreenContainer, SelectSheet, Text } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
-import { linkedAccountFor } from "@/services/broker-history/capture";
+import { API_BROKERS, linkedAccountFor } from "@/services/broker-history/capture";
 import { findTable, guessColumns, parseBrokerFile, parseGenericTrades, type GenericColumns } from "@/services/broker-history/parse";
 import { LockedFileError, pickReportFile } from "@/services/broker-history/read-file";
 import { saveReport } from "@/services/broker-history/store";
@@ -97,7 +97,7 @@ export default function ImportBrokerReportScreen() {
 
   const otherBroker = useMemo(() => {
     if (!report) return null;
-    for (const b of ["kite", "angel", "zebpay"] as ApiBroker[]) {
+    for (const b of API_BROKERS) {
       if (b !== report.broker && linkedAccountFor(b) === accountId) return HISTORY_BROKER_NAMES[b];
     }
     return null;

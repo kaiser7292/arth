@@ -25,6 +25,7 @@ const CONCEPTS: string[][] = [
   ["crypto", "bitcoin", "btc", "zebpay"],
   ["zerodha", "kite"],
   ["angel", "angel one", "angelone"],
+  ["connection", "connections", "integration", "integrations"],
   ["sync", "refresh", "fetch", "snapshot"],
   ["edit", "change", "changing", "fix", "correct", "correction", "modify", "update", "alter", "rename", "wrong", "mistake", "badlo", "sudhar"],
   ["bulk", "many", "multiple", "several", "batch", "mass", "ek saath"],

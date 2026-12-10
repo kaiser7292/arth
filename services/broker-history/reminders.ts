@@ -17,19 +17,23 @@ import type { ApiBroker } from "./types";
 
 const OFF_KEY = "broker_reminder_off__";
 /** Zerodha at 5 pm, with the sync, so there's still time to log in that evening. The others log in by themselves, so only a failure is worth a later nudge. */
-const REMINDER_HOUR: Record<ApiBroker, number> = { kite: 17, angel: 20, zebpay: 20 };
+const REMINDER_HOUR: Record<ApiBroker, number> = { kite: 17, angel: 20, zebpay: 20, upstox: 20, dhan: 20 };
 const DAYS_AHEAD = 7;
 
 const SCREEN: Record<ApiBroker, string> = {
   kite: "settings/kite-connect",
   angel: "settings/angel-connect",
   zebpay: "settings/zebpay-connect",
+  upstox: "settings/upstox-connect",
+  dhan: "settings/dhan-connect",
 };
 
 const TEXT: Record<ApiBroker, { title: string; body: string }> = {
   kite: { title: "Save today's Zerodha trades", body: "Log in once so today's trades are kept." },
   angel: { title: "Save today's Angel One trades", body: "Open Arth so today's trades are kept." },
   zebpay: { title: "Save today's Zebpay trades", body: "Open Arth so today's trades are kept." },
+  upstox: { title: "Save today's Upstox trades", body: "Open Arth so today's trades are kept." },
+  dhan: { title: "Save today's Dhan trades", body: "Open Arth so today's trades are kept." },
 };
 
 export function isBrokerReminderOn(broker: ApiBroker): boolean {

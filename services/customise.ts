@@ -78,6 +78,8 @@ const PATH_PARTS: [string, PartId][] = [
   ["/settings/kite-connect", "investments"],
   ["/settings/angel-connect", "investments"],
   ["/settings/zebpay-connect", "investments"],
+  ["/settings/upstox-connect", "investments"],
+  ["/settings/dhan-connect", "investments"],
   ["/loans", "loans"],
   ["/goals/loans", "loans"],
   ["/goals/loan-payoff", "loans"],

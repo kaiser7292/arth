@@ -27,9 +27,9 @@ const STORE_EXPORTS: Record<string, SettingsStoreId> = {
  */
 const DYNAMIC: Record<string, string[]> = {
   "services/start-date.ts|START_DATE_KEY": ["ignore_before_date"], // shared with the balance book, in utils/start-date-marker.ts
-  "services/broker-link.ts|KEY[broker]": ["angel_linked_account_id", "zebpay_linked_account_id"],
+  "services/broker-link.ts|KEY[broker]": ["angel_linked_account_id", "zebpay_linked_account_id", "upstox_linked_account_id", "dhan_linked_account_id"],
   "services/broker-vault.ts|ENTRY_KEY(broker)": ["broker_vault_entry__angel"],
-  "services/broker-terms.ts|ACCEPTED_KEYS[id]": ["broker_terms_accepted_kite", "broker_terms_accepted_angel", "broker_terms_accepted_zebpay"],
+  "services/broker-terms.ts|ACCEPTED_KEYS[id]": ["broker_terms_accepted_kite", "broker_terms_accepted_angel", "broker_terms_accepted_zebpay", "broker_terms_accepted_upstox", "broker_terms_accepted_dhan"],
   "services/home-card-preferences.ts|key": ["home_card_hidden__investments"],
   "services/customise.ts|key": ["customise_off__vault"],
   "services/group-by-preference.ts|key": ["group_by__transactions_credit"],

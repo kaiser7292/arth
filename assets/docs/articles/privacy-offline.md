@@ -37,7 +37,7 @@ Arth is a **local-first** app. No account to create. No email to verify. No phon
 
 Everything you track works in airplane mode. Arth only goes online for optional extras you switch on yourself:
 
-- **Broker connections** - [Zerodha Kite](kite-connect), [Angel One](angel-one) and [Zebpay](zebpay). Arth talks directly to the broker with your own API key. Nothing goes through an Arth server.
+- **Broker connections** - [Zerodha Kite](kite-connect), [Angel One](angel-one), [Upstox](upstox), [Dhan](dhan) and [Zebpay](zebpay). Arth talks directly to the broker with your own API key. Nothing goes through an Arth server.
 - **Bank emails** - if you connect the separate Gmail inbox you made for Arth, Arth reads it straight from Google's mail server, read-only, with an app password. Nothing goes through an Arth server. See [Bank emails](bank-emails).
 - **Households** - if you start or join one, what you choose to share is locked on your phone (end-to-end encrypted) and passes through Arth's relay to the other members' phones. The relay can't read it and deletes it once everyone has it. See [Households](household).
 - **Help links** - links to a broker's terms or developer console open in your browser.
@@ -84,7 +84,7 @@ The `.arth` backup file uses **AES-256-GCM** with a key derived from your passwo
 ## What you control
 
 - **Turn off SMS** anytime from Settings tab → Transactions → Transaction Messages.
-- **Disconnect a broker** from its screen under Settings tab → Integrations.
+- **Disconnect a broker** from its screen under Settings tab → Connections.
 - **Disconnect bank emails** from Settings tab → Transaction messages → Bank emails, then delete the app password in your Google Account.
 - **Delete individual expenses** - from the Transactions tab or the expense screen. They move to the Recycle Bin (Settings tab → Backup and Data → Recycle bin).
 - **Delete by time range** - Settings tab → Backup and Data → Permanently delete data. Pick a scope (Today / This Week / This Month / Quarter / Everything / Custom) and what types of data to remove.

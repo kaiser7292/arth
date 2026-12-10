@@ -11,6 +11,8 @@ const NOTE: Record<ApiBroker, string> = {
   kite: "Once a day after 5 pm on weekdays, on days you've logged in to Zerodha. Your phone picks the exact moment, so it can run later.",
   angel: "Once a day after 5 pm on weekdays. Your phone picks the exact moment, so it can run later.",
   zebpay: "Once a day after 5 pm, every day. Your phone picks the exact moment, so it can run later. Tap Sync for the latest.",
+  upstox: "Once a day after 5 pm on weekdays. Your phone picks the exact moment, so it can run later.",
+  dhan: "Once a day after 5 pm on weekdays. Your phone picks the exact moment, so it can run later.",
 };
 
 /** This broker's own automatic sync. Switching it off leaves the other brokers alone. */

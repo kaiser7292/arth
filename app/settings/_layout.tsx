@@ -60,6 +60,11 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="angel-connect-credentials" options={{ title: "Angel One Credentials" }} />
       <Stack.Screen name="zebpay-connect" options={{ title: "Zebpay" }} />
       <Stack.Screen name="zebpay-connect-credentials" options={{ title: "Zebpay Credentials" }} />
+      <Stack.Screen name="upstox-connect" options={{ title: "Upstox" }} />
+      <Stack.Screen name="upstox-connect-credentials" options={{ title: "Upstox Credentials" }} />
+      <Stack.Screen name="dhan-connect" options={{ title: "Dhan" }} />
+      <Stack.Screen name="dhan-connect-credentials" options={{ title: "Dhan Credentials" }} />
+      <Stack.Screen name="connections" options={{ title: "Connections" }} />
       <Stack.Screen name="smart-rules/index" options={{ title: "Smart Rules" }} />
       <Stack.Screen name="smart-rules/[id]" options={{ title: "Rule" }} />
       <Stack.Screen name="sms-templates/index" options={{ title: "Message Templates" }} />

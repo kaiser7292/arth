@@ -34,7 +34,7 @@ It's optional, off until you connect an inbox, and Android only.
 
 ## Where to find it
 
-**Settings tab → Transaction messages → Bank emails.**
+**Settings tab → Connections → Bank emails** (also under Settings tab → Transaction messages).
 
 ## How it works
 

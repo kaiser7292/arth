@@ -15,6 +15,8 @@ import { getFlag } from "@/services/feature-flags";
 import { getLastBackupAt, getThemePreference, ignoreNeeds, isNeedIgnored, setThemePreference } from "@/services/settings";
 import { isSmsDetectionEnabled } from "@/services/sms";
 import { countUnrecognisedSms } from "@/services/sms/user-sms-templates";
+import { connectionsSummary, getConnections } from "@/services/connections";
+import { emailReadingAvailable } from "@/services/email/settings";
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -58,6 +60,7 @@ export default function SettingsScreen() {
   // Status lines for the combined screens.
   const [messagesLine, setMessagesLine] = useState("Scan, templates, your name, duplicates");
   const [backupLine, setBackupLine] = useState("Backups, recycle bin, import, clean up");
+  const [connectionsLine, setConnectionsLine] = useState("Brokers and bank emails");
   /** What "Needs a look" shows: only when something does. */
   const [needs, setNeeds] = useState<{ backupDays: number | null; unread: number; dupes: number }>({ backupDays: null, unread: 0, dupes: 0 });
   const toast = useToast();
@@ -87,6 +90,10 @@ export default function SettingsScreen() {
       );
       const lastMs = last ? new Date(last).getTime() : NaN;
       const backupDays = Number.isFinite(lastMs) ? Math.floor((Date.now() - lastMs) / DAY_MS) : -1;
+
+      getConnections()
+        .then((l) => setConnectionsLine(connectionsSummary(l)))
+        .catch(() => {});
 
       const android = Platform.OS === "android";
       const smsOn = android && isSmsDetectionEnabled();
@@ -159,15 +166,21 @@ export default function SettingsScreen() {
     ...(getFlag("household") && isPartOn("together")
       ? [{ title: "Together", color: uiTheme.data.series[4], items: [{ key: "household", icon: "people-outline" as const, label: "Household", subtitle: "Share household spending with your partner or family", onPress: go("/settings/household") }] }]
       : []),
-    ...(isPartOn("investments")
+    // One row for every outside account Arth reads from: brokers and the bank inbox.
+    ...(isPartOn("investments") || emailReadingAvailable()
       ? [
           {
-            title: "Integrations",
+            title: "Connections",
             color: uiTheme.data.series[4],
             items: [
-              { key: "kite", icon: "trending-up-outline" as const, label: "Zerodha Kite", subtitle: "Connect your Zerodha account to sync portfolio", keywords: "broker", onPress: go("/settings/kite-connect") },
-              { key: "angel", icon: "bar-chart-outline" as const, label: "Angel One", subtitle: "Connect your Angel One account to sync portfolio", keywords: "broker", onPress: go("/settings/angel-connect") },
-              { key: "zebpay", icon: "logo-bitcoin" as const, label: "Zebpay", subtitle: "Connect your Zebpay account to view crypto portfolio", keywords: "crypto", onPress: go("/settings/zebpay-connect") },
+              {
+                key: "connections",
+                icon: "git-network-outline" as const,
+                label: "Connections",
+                subtitle: connectionsLine,
+                keywords: "broker zerodha kite angel upstox dhan zebpay crypto bank emails integrations",
+                onPress: go("/settings/connections"),
+              },
             ],
           },
         ]

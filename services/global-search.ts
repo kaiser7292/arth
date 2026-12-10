@@ -2,6 +2,8 @@ import { isPathOn } from "@/services/customise";
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getCachedAngelHoldings } from "@/services/angel-connect";
+import { getCachedUpstoxHoldings } from "@/services/upstox-connect";
+import { getCachedDhanHoldings } from "@/services/dhan-connect";
 import { getCategories } from "@/services/category";
 import { searchDocs } from "@/services/docs";
 import { effectiveAmountSql } from "@/services/expense-effective-amount";
@@ -309,7 +311,9 @@ export async function searchData(query: string): Promise<SearchGroup[]> {
       const kite = getCachedHoldings().map((h) => ({ name: h.tradingsymbol, sub: "Zerodha", route: "/settings/kite-connect" }));
       const funds = getCachedMFHoldings().map((h) => ({ name: h.fund, sub: "Zerodha mutual fund", route: "/settings/kite-connect" }));
       const angel = getCachedAngelHoldings().map((h) => ({ name: h.tradingsymbol, sub: "Angel One", route: "/settings/angel-connect" }));
-      return scoreGroup("holdings", "Holdings", q, [...kite, ...funds, ...angel], (h) => [h.name], (h) => ({
+      const upstox = getCachedUpstoxHoldings().map((h) => ({ name: h.trading_symbol || h.company_name, sub: "Upstox", route: "/settings/upstox-connect" }));
+      const dhan = getCachedDhanHoldings().map((h) => ({ name: h.tradingSymbol, sub: "Dhan", route: "/settings/dhan-connect" }));
+      return scoreGroup("holdings", "Holdings", q, [...kite, ...funds, ...angel, ...upstox, ...dhan], (h) => [h.name], (h) => ({
         title: h.name,
         subtitle: h.sub,
         icon: "trending-up-outline",

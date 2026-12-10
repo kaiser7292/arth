@@ -11,7 +11,7 @@ import {
 } from "@/services/broker-vault";
 import { logger } from "@/utils/logger";
 
-const NAMES: Record<VaultBroker, string> = { kite: "Kite", angel: "Angel One", zebpay: "ZebPay" };
+const NAMES: Record<VaultBroker, string> = { kite: "Kite", angel: "Angel One", zebpay: "ZebPay", upstox: "Upstox", dhan: "Dhan" };
 
 /**
  * "Save to Vault" / "Fill from Vault" for a broker's credentials screen. Broker secrets aren't in

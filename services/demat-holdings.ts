@@ -6,13 +6,17 @@ import { getCachedHoldings, getCachedMFHoldings, getLastSynced, getLinkedAccount
 import {
   DEFAULT_SORT,
   angelHoldingRow,
+  dhanHoldingRow,
   kiteHoldingRow,
   kiteMFRow,
   sortRows,
+  upstoxHoldingRow,
   zebpayBalanceRow,
   type PortfolioRow,
 } from "@/services/portfolio-rows";
 import { getZebpayCache, getZebpayLastSynced } from "@/services/zebpay-connect";
+import { getCachedUpstoxHoldings, getUpstoxLastSynced, upstoxInvested } from "@/services/upstox-connect";
+import { dhanInvested, getCachedDhanHoldings, getDhanLastSynced } from "@/services/dhan-connect";
 
 export interface AccountHoldings {
   broker: Broker;
@@ -45,6 +49,8 @@ function holdings(broker: Broker, rows: PortfolioRow[], invested: number | null,
 export const BROKER_SCREENS: { broker: Broker; label: string; route: Href }[] = [
   { broker: "kite", label: brokerName("kite"), route: "/settings/kite-connect" },
   { broker: "angel", label: brokerName("angel"), route: "/settings/angel-connect" },
+  { broker: "upstox", label: brokerName("upstox"), route: "/settings/upstox-connect" },
+  { broker: "dhan", label: brokerName("dhan"), route: "/settings/dhan-connect" },
   { broker: "zebpay", label: brokerName("zebpay"), route: "/settings/zebpay-connect" },
 ];
 
@@ -70,6 +76,14 @@ export function getHoldingsForAccount(accountId: string): AccountHoldings[] {
     const stocks = getCachedAngelHoldings();
     const invested = stocks.reduce((sum, h) => sum + h.quantity * h.averageprice, 0);
     out.push(holdings("angel", stocks.map(angelHoldingRow), invested, getAngelLastSynced(), "/settings/angel-connect"));
+  }
+  if (getBrokerLinkedAccount("upstox") === accountId) {
+    const stocks = getCachedUpstoxHoldings();
+    out.push(holdings("upstox", stocks.map(upstoxHoldingRow), upstoxInvested(stocks), getUpstoxLastSynced(), "/settings/upstox-connect"));
+  }
+  if (getBrokerLinkedAccount("dhan") === accountId) {
+    const stocks = getCachedDhanHoldings();
+    out.push(holdings("dhan", stocks.map(dhanHoldingRow), dhanInvested(stocks), getDhanLastSynced(), "/settings/dhan-connect"));
   }
   if (getBrokerLinkedAccount("zebpay") === accountId) {
     out.push(holdings("zebpay", getZebpayCache().balances.map(zebpayBalanceRow), null, getZebpayLastSynced(), "/settings/zebpay-connect"));
