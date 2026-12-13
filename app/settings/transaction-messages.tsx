@@ -280,6 +280,17 @@ export default function TransactionMessagesScreen() {
               </Card>
             </FocusTarget>
 
+            {/* Bank emails sit with the reading switch: another way transactions come in, not history. */}
+            {emailReadingAvailable() && (
+              <Card className="mt-3">
+                <Row
+                  title="Bank emails"
+                  subtitle={getConnectedAddress() ?? "Check Arth against your bank's emails and statements"}
+                  onPress={() => router.push("/settings/email")}
+                  first
+                />
+              </Card>
+            )}
             {enabled && (
               <>
                 <SectionLabel>Scan</SectionLabel>
@@ -355,7 +366,7 @@ export default function TransactionMessagesScreen() {
               {unread > 0 && (
                 <Row
                   title={`${unread} message${unread === 1 ? "" : "s"} Arth couldn't read`}
-                  subtitle="Teach it the format once and it reads them from then on"
+                  subtitle="Teach Arth the format once"
                   badge={String(unread)}
                   onPress={() => router.push("/settings/sms-templates/unrecognised")}
                   first
@@ -378,13 +389,13 @@ export default function TransactionMessagesScreen() {
         <Card>
           <Row
             title="Message templates"
-            subtitle="Teach Arth a message format it doesn't know yet"
+            subtitle="Formats you taught Arth"
             onPress={() => router.push("/settings/sms-templates")}
             first
           />
           <Row
             title="Picture templates"
-            subtitle="Payment picture layouts you taught Arth"
+            subtitle="Payment picture layouts"
             onPress={() => router.push("/settings/image-templates")}
           />
           {isAndroid && (
@@ -392,7 +403,7 @@ export default function TransactionMessagesScreen() {
               <View className="py-3" style={{ borderTopWidth: 1, borderTopColor: theme.border }}>
                 <Text className="text-body font-medium text-foreground">Your name in messages</Text>
                 <Text className="text-label text-muted-foreground mt-0.5">
-                  Spots money moved between your own accounts, so it isn't counted as spending
+                  Spots money moved between your own accounts, so it isn&apos;t spending
                 </Text>
                 <View className="flex-row flex-wrap mt-2" style={{ gap: 6 }}>
                   {names.map((n) => (
@@ -457,15 +468,7 @@ export default function TransactionMessagesScreen() {
 
         <SectionLabel>History</SectionLabel>
         <Card>
-          {emailReadingAvailable() && (
-            <Row
-              title="Bank emails"
-              subtitle={getConnectedAddress() ?? "Check Arth against your bank's emails and statements"}
-              onPress={() => router.push("/settings/email")}
-              first
-            />
-          )}
-          <Row title="Scan history" subtitle="Every scan, message by message, and what happened to each" onPress={() => router.push("/settings/sms-scan-runs")} first={!emailReadingAvailable()} />
+          <Row title="Scan history" subtitle="Every scan, message by message" onPress={() => router.push("/settings/sms-scan-runs")} first />
         </Card>
       </ScrollView>
       </FocusScope>
