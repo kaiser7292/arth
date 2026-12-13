@@ -180,9 +180,29 @@ function directionFromText(text: string): "debit" | "credit" | null {
 //  3. Direction: CR/DR markers → +/- sign column → balance delta → narration keywords
 //  4. Narration: columns between date and first amount, excluding time, markers, serials
 
+const GLUED_DATE = /^(\d{1,2}[-\/.]\d{1,2}[-\/.](?:\d{4}|\d{2}))(?=[A-Za-z])(.+)$/;
+const AMOUNT = "\\d{1,3}(?:,\\d{2,3})*\\.\\d{2}";
+const GLUED_AMOUNTS = new RegExp(`^(${AMOUNT})(${AMOUNT})$`);
+
+/**
+ * Some statements (SBI and Axis savings) set their columns so close that the 15pt gap rule keeps
+ * the date and the narration in one cell ("11-11-26UPI/DR/…"), and Axis the amount and the balance
+ * ("1,234.5612,345.67"). Split them back. Amounts always have two decimals, so a pair splits one way.
+ */
+export function splitGluedCells(cols: string[]): string[] {
+  return cols.flatMap((c) => {
+    const d = c.match(GLUED_DATE);
+    if (d) return [d[1], d[2]];
+    const two = c.trim().match(GLUED_AMOUNTS);
+    if (two) return [two[1], two[2]];
+    return [c];
+  });
+}
+
 export function parseStructuredRows(
-  allRows: string[][]
+  rawRows: string[][]
 ): { rows: StatementRow[]; closing: number | null } {
+  const allRows = rawRows.map(splitGluedCells);
   const results: StatementRow[] = [];
   let prevBalance: number | null = null;
   let closing: number | null = null;
@@ -299,8 +319,15 @@ export function parseStructuredRows(
     const hasPlus = cols.some((c) => isSign(c) && c.trim() === "+");
     const kwDirection = directionFromText(rowText);
 
+    // Card statements that mark the amount itself ("1,234.56 Dr" | cashback "12.34 Cr"): that
+    // mark is the direction, and the amount after it is cashback or points, not a balance.
+    const ownMark = allAmts.length <= 2 ? cols[decimalAmts[0].idx].trim().match(/\d\s*(Dr|Cr)\.?$/i) : null;
+    if (ownMark) balance = null;
+
     let direction: "debit" | "credit";
-    if (hasCR && !hasDR) {
+    if (ownMark) {
+      direction = ownMark[1].toLowerCase() === "cr" ? "credit" : "debit";
+    } else if (hasCR && !hasDR) {
       direction = "credit";
     } else if (hasDR) {
       // Keyword match (e.g. "cashback", "refund") overrides the DR marker —
@@ -507,6 +534,19 @@ const IFSC_BANKS: Record<string, string> = {
 };
 
 export function detectBank(text: string): string | null {
+  // Transaction lines name other banks ("NEFT FROM … (HDFC BANK)"): look past them first.
+  const outside = text
+    .split("\n")
+    .filter((l) => !/^\s*\d{1,2}[-\/. ](\d{1,2}|[A-Za-z]{3})[-\/. ]\d{2,4}/.test(l))
+    .join("\n");
+  if (outside !== text) {
+    const own = detectBankIn(outside);
+    if (own) return own;
+  }
+  return detectBankIn(text);
+}
+
+function detectBankIn(text: string): string | null {
   const t = text.toLowerCase();
   if (t.includes("hdfc bank")) return "HDFC";
   if (t.includes("icici bank")) return "ICICI";
