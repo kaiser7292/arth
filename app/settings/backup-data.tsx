@@ -1,9 +1,9 @@
 import { IN_RECYCLE_BIN } from "@/utils/start-date-marker";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Card, ScreenContainer, Text } from "@/components/ui";
+import { Button, Card, Text } from "@/components/ui";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getDatabase } from "@/database";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
@@ -16,9 +16,9 @@ import { getStartDate } from "@/services/start-date";
 import { formatDisplayDate } from "@/utils/date";
 
 /**
- * Backups and everything about removing data, together: backup status and restore, importing,
- * the recycle bin, duplicates you chose to keep, and the permanent clean-up.
- * Replaces the Backup & Storage section of the Settings tab.
+ * Backups and everything about your data, together: backup status with Back up now and Restore,
+ * automatic backup, bringing data in, the recycle bin, duplicates you chose to keep, and the
+ * permanent clean-up. Opened with start=backup or start=restore it opens at that step.
  */
 export default function BackupDataScreen() {
   const router = useRouter();
@@ -52,29 +52,40 @@ export default function BackupDataScreen() {
   const ageDays = last ? (Date.now() - new Date(last).getTime()) / 86_400_000 : null;
   const stale = ageDays == null || ageDays > 7;
 
-  // One screen (board "Backup and data"): Back up and Restore, then your data links.
+  // One screen (board "Backup and data"): the status with Back up now and Restore, automatic
+  // backup, then everything else about your data in two groups.
   return (
     <BackupRestoreScreen
-      header={
+      header={({ backUp, restore }) => (
         // When it was last backed up, manual or automatic, and whether automatic backup is on.
-        <View className="flex-row items-center rounded-card px-3.5 py-3 mt-3" style={{ backgroundColor: stale ? theme.alpha("warning", 0.08) : theme.alpha("success", 0.08), gap: 10 }}>
-          <Ionicons name={stale ? "warning-outline" : "shield-checkmark-outline"} size={20} color={stale ? theme.warning : theme.success} />
-          <View className="flex-1">
-            <Text className="text-body font-semibold text-foreground">
-              {last ? `Backed up ${formatLastBackupTime(last).toLowerCase()}` : "Not backed up yet"}
-            </Text>
-            <Text className="text-meta text-muted-foreground">
-              {schedule.enabled ? `Automatic backup ${formatFrequency(schedule.frequencyHours).toLowerCase()}` : "Automatic backup is off"}
-            </Text>
+        <View className="rounded-card px-3.5 py-3 mt-3" style={{ backgroundColor: stale ? theme.alpha("warning", 0.08) : theme.alpha("success", 0.08) }}>
+          <View className="flex-row items-center" style={{ gap: 10 }}>
+            <Ionicons name={stale ? "warning-outline" : "shield-checkmark-outline"} size={20} color={stale ? theme.warning : theme.success} />
+            <View className="flex-1">
+              <Text className="text-body font-semibold text-foreground">
+                {last ? `Backed up ${formatLastBackupTime(last).toLowerCase()}` : "Not backed up yet"}
+              </Text>
+              <Text className="text-meta text-muted-foreground">
+                {schedule.enabled ? `Automatic backup ${formatFrequency(schedule.frequencyHours).toLowerCase()}` : "Automatic backup is off"}
+              </Text>
+            </View>
+          </View>
+          <View className="flex-row mt-3" style={{ gap: 8 }}>
+            <View className="flex-1">
+              <Button title="Back up now" onPress={backUp} />
+            </View>
+            <View className="flex-1">
+              <Button title="Restore" variant="outline" onPress={restore} />
+            </View>
           </View>
         </View>
-      }
+      )}
       footer={
       <View className="pt-2">
-        <Label>Your data</Label>
+        <Label>Bring data in</Label>
         <Card>
-          <Row icon="download-outline" title="Import from Excel" subtitle="Bring in past transactions from a spreadsheet" onPress={() => router.push("/settings/import-excel")} first />
-          <Row icon="checkmark-done-outline" title="Reconcile statements" subtitle="Match a statement against your Arth ledger" onPress={() => router.push("/settings/reconciliation")} />
+          <Row icon="download-outline" title="Import from Excel" subtitle="Past transactions from a spreadsheet" onPress={() => router.push("/settings/import-excel")} first />
+          <Row icon="checkmark-done-outline" title="Reconcile statements" subtitle="Match a statement against your ledger" onPress={() => router.push("/settings/reconciliation")} />
           <Row
             icon="calendar-clear-outline"
             title="Start date"
@@ -98,17 +109,12 @@ export default function BackupDataScreen() {
             subtitle={keptDupes > 0 ? `${keptDupes} group${keptDupes === 1 ? "" : "s"} marked "not a duplicate"` : "None yet"}
             onPress={() => router.push("/settings/dismissed-duplicates")}
           />
-        </Card>
-
-        <Label>Clean up</Label>
-        <Card>
           <Row
             icon="trash-outline"
             danger
             title="Permanently delete data"
-            subtitle="Pick a date range and what to remove. This can't be undone."
+            subtitle="Pick dates and what to remove. Can't be undone."
             onPress={() => router.push("/settings/clean-up")}
-            first
           />
         </Card>
       </View>
