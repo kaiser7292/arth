@@ -69,7 +69,7 @@ FDs that have matured or closed are left out, so the payout isn't counted twice.
 
 **"My FD isn't listed."** Look under the savings account that funded it and tap to expand. If it has no funding account, it appears as its own line under Investments.
 
-**"A loan appears under assets."** Check the account type is **Loan** in Settings tab → Data Management → Accounts.
+**"A loan appears under assets."** Check the account type is **Loan** in Settings tab → Accounts.
 
 **"Today's column doesn't match my account balance."** Net Worth only counts approved transactions. Approve or reject pending items in the Review Queue first.
 

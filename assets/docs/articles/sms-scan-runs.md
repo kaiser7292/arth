@@ -22,7 +22,7 @@ phrasings:
   - Diagnose missing transaction
 ---
 
-**Transaction Messages → Scan history** (Settings → Transactions → Transaction Messages → Scan history) shows a log of every scan Arth has run on your bank SMS messages — what it found, what it created, and why anything was ignored.
+**Transaction Messages → Scan history** (Settings → Transaction messages → Scan history) shows a log of every scan Arth has run on your bank SMS messages — what it found, what it created, and why anything was ignored.
 
 This screen is useful when an expected transaction did not show up after a scan, or when you want to understand exactly how a particular SMS was handled.
 

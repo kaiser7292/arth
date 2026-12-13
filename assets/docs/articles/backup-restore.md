@@ -27,7 +27,7 @@ Arth keeps your data on your phone - there is no cloud copy of it. (A household 
 
 ## Where to find it
 
-**Settings tab → Backup and Data → Back up or restore.**
+**Settings tab → Backup and data → Back up now.**
 
 ## Make an encrypted backup
 
@@ -62,7 +62,7 @@ Turn on **Auto backup** in the Scheduled Backup section and choose how often: ev
 ## Restore
 
 1. Install Arth, open it, complete onboarding (you can skip any step).
-2. **Settings tab → Backup and Data → Back up or restore → Select backup file.**
+2. **Settings tab → Backup and data → Restore.**
 3. Pick an `.arth` file (older `.artha` files work too) or an auto-backup `.json` file.
 4. For an `.arth` file, enter its password.
 5. Confirm. Arth **replaces all your current data** with the backup, then restores your settings.

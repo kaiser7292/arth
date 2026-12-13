@@ -23,7 +23,7 @@ phrasings:
 
 ## Creating a tag
 
-1. Open **Settings → Data Management → Tags**.
+1. Open **Settings → Tags**.
 2. Tap the **+** button.
 3. Enter a **name** for the tag.
 4. Choose a **colour** from the available palette.
