@@ -166,7 +166,7 @@ export default function NotificationPreferencesScreen() {
 
         <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mx-4 mb-2">Money</Text>
         <Card className="mx-4 mb-3">
-          <FocusTarget id="new-tx">
+          <FocusTarget id="new-tx" also={emailConnected ? undefined : ["email"]}>
             <NotifToggle
               icon="chatbubble-ellipses-outline"
               iconColor={theme.primary}

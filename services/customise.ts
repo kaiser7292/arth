@@ -92,9 +92,9 @@ const PATH_PARTS: [string, PartId][] = [
   ["/(tabs)/goals", "goals"],
 ];
 
-/** What a screen belongs to, when something can switch it off: search's "switched off" hint names it. */
-export function partForPath(pathname: string): PartId | null {
-  return PATH_PARTS.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(`${prefix}-`))?.[1] ?? null;
+/** What keeps a screen hidden: the first part it belongs to that's off (Loans Payoff sits in Loans and Goals). */
+export function offPartForPath(pathname: string): PartId | null {
+  return PATH_PARTS.find(([prefix, id]) => (pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(`${prefix}-`)) && !isPartOn(id))?.[1] ?? null;
 }
 
 export function partLabel(id: PartId): string {

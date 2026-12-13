@@ -254,6 +254,15 @@ describe("search extras", () => {
     expect(switchedOffResult("vault", 0)).toBeNull();
   });
 
+  it("names the part that's actually off when a screen sits in two", () => {
+    setPartOn("goals", false);
+    try {
+      expect(switchedOffResult("loan payoff plan", 0)?.title).toBe("Goals is switched off");
+    } finally {
+      setPartOn("goals", true);
+    }
+  });
+
   it("suggests the corrected words when nothing matched", () => {
     expect(didYouMean("bakcupp", SEARCH_CATALOG)).toBe("backup");
     expect(didYouMean("notificashuns", SEARCH_CATALOG)).toBeNull();

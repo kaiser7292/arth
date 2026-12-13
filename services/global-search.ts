@@ -13,7 +13,7 @@ import { getLifeMilestones } from "@/services/life-milestone";
 import { listMerchants } from "@/services/merchants-overview";
 import { listImageTemplates } from "@/services/receipt/image-templates";
 import { availableCatalog, switchedOffCatalog, whereItLives, type CatalogEntry, type SearchTarget } from "@/services/search-catalog";
-import { isPathOn, partForPath, partLabel } from "@/services/customise";
+import { isPathOn, offPartForPath, partLabel } from "@/services/customise";
 import { settingsStorage } from "@/services/storage";
 import { listUserTemplates } from "@/services/sms/user-sms-templates";
 import type { RecurringFrequency } from "@/services/recurring-detector";
@@ -118,7 +118,7 @@ export function switchedOffResult(query: string, foundScore: number): SearchResu
   }
   // Only a clear match, and only when nothing that's on matched better.
   if (!best || best.score < 85 || best.score < foundScore) return null;
-  const part = partForPath(best.e.target!.pathname);
+  const part = offPartForPath(best.e.target!.pathname);
   if (!part) return null;
   return {
     key: `off:${part}`,
