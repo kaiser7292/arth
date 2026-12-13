@@ -20,12 +20,13 @@ import { emailReadingAvailable } from "@/services/email/settings";
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
 import { PRIVACY_POLICY_URL, TERMS_URL } from "@/components/sms/SmsDisclosure";
 import { isDemoBuild, seedDemoData } from "@/services/demo-data";
 import { useTheme } from "@/hooks/use-theme";
 import { AppUpdateRow } from "@/components/settings/AppUpdateRow";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 const THEME_OPTIONS: { value: "system" | "light" | "dark"; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { value: "system", label: "System", icon: "phone-portrait-outline" },
@@ -56,6 +57,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colorScheme, setColorScheme } = useColorScheme();
   const uiTheme = useTheme();
+  const scrollRef = useRef<ScrollView>(null);
   const [theme, setTheme] = useState(getThemePreference);
   // Status lines for the combined screens.
   const [messagesLine, setMessagesLine] = useState("Scan, templates, your name, duplicates");
@@ -281,22 +283,25 @@ export default function SettingsScreen() {
   );
 
   const themePicker = (
+    <FocusTarget id="theme">
     <View className="rounded-card bg-card border border-border p-4">
-      <Text className="text-body font-semibold text-foreground">Theme</Text>
-      <Text className="text-meta text-muted-foreground mb-3">Now: {activeThemeLabel}</Text>
-      <Segmented<"system" | "light" | "dark">
-        options={THEME_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: o.icon }))}
-        value={theme}
-        onChange={handleThemeChange}
-      />
-    </View>
+        <Text className="text-body font-semibold text-foreground">Theme</Text>
+        <Text className="text-meta text-muted-foreground mb-3">Now: {activeThemeLabel}</Text>
+        <Segmented<"system" | "light" | "dark">
+          options={THEME_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: o.icon }))}
+          value={theme}
+          onChange={handleThemeChange}
+        />
+      </View>
+    </FocusTarget>
   );
 
   return (
     <ScreenContainer>
       {/* Settings are found with the header's search icon (owner, Nov 2026): no second search box. */}
       <ContextualHeader title="Settings" />
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
         <View className="px-4 pt-2" style={{ gap: 16 }}>
               {needItems.length > 0 && (
                 <View>
@@ -345,6 +350,7 @@ export default function SettingsScreen() {
               ))}
         </View>
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

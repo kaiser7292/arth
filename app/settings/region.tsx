@@ -34,9 +34,10 @@ import { formatDateWith, todayIso } from "@/utils/date";
 import { formatAmount, formatAmountPreview, formatReportShort } from "@/utils/format";
 import { formatDateTimeInTimezone } from "@/utils/timezone";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useTheme } from "@/hooks/use-theme";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 const FY_OPTIONS: Array<{ month: number; label: string; region: string }> = [
   { month: 1, label: "January", region: "Calendar year" },
@@ -73,6 +74,7 @@ const COMMON_TIMEZONES = [
  * that currency's default; the user can override it afterwards.
  */
 export default function RegionSettingsScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   const { colors } = useColorScheme();
   const theme = useTheme();
   const [currency, setCurrencyState] = useState<CurrencyCode>(getCurrency());
@@ -135,7 +137,8 @@ export default function RegionSettingsScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1" contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
         <Text className="text-meta text-muted-foreground px-4 pt-4 pb-2">
           These are display-only preferences. They don&apos;t convert any amounts or
           dates - they just change how numbers and dates look.
@@ -143,56 +146,64 @@ export default function RegionSettingsScreen() {
 
         {/* One card: each setting with a live sample and its choices as pills (board "Region") */}
         <View className="mx-4 rounded-card bg-card border border-border overflow-hidden">
-          <RegionRow label="Currency" sample={formatAmountPreview(123456, currency, grouping)} first>
-            <RegionPill label={`${selectedCurrencyDef.symbol || ""} ${selectedCurrencyDef.displayName} ▾`.trim()} on onPress={() => setCurrencyPickerOpen(true)} />
-          </RegionRow>
-          <RegionRow label="Number grouping" sample={formatAmountPreview(1234567, "NONE" as CurrencyCode, grouping)}>
-            {(Object.keys(NUMBER_GROUPING_LABELS) as NumberGrouping[]).map((g) => (
-              <RegionPill key={g} label={NUMBER_GROUPING_LABELS[g]} on={grouping === g} onPress={() => handleGroupingChange(g)} />
-            ))}
-          </RegionRow>
-          <RegionRow
-            label="Decimals"
-            sample={formatAmountPreview(decimals === "round" ? 159017 : 159017.45, currency, grouping)}
-            note="Round off shows whole amounts in lists, cards and reports. Typing an amount, a transaction's details, card dues, account ledgers and Update balances stay exact."
-          >
-            {(
-              [
-                { value: "show", label: "Show" },
-                { value: "round", label: "Round off" },
-              ] as { value: DecimalsStyle; label: string }[]
-            ).map((o) => (
-              <RegionPill
-                key={o.value}
-                label={o.label}
-                on={decimals === o.value}
-                onPress={() => {
-                  setDecimalsStyle(o.value);
-                  setDecimalsState(o.value);
-                  bumpDataVersion();
-                }}
-              />
-            ))}
-          </RegionRow>
-          <RegionRow label="Short amounts" sample={shortStyle === "lakh" ? "₹14.9K · ₹2.3L · ₹1.2Cr" : "₹14.9K · ₹2.3M · ₹1.2B"}>
-            {(
-              [
-                { value: "lakh", label: "Lakh and crore" },
-                { value: "million", label: "Million and billion" },
-              ] as { value: ShortAmountStyle; label: string }[]
-            ).map((o) => (
-              <RegionPill
-                key={o.value}
-                label={o.label}
-                on={shortStyle === o.value}
-                onPress={() => {
-                  setShortAmountStyle(o.value);
-                  setShortStyleState(o.value);
-                  bumpDataVersion();
-                }}
-              />
-            ))}
-          </RegionRow>
+          <FocusTarget id="currency">
+            <RegionRow label="Currency" sample={formatAmountPreview(123456, currency, grouping)} first>
+              <RegionPill label={`${selectedCurrencyDef.symbol || ""} ${selectedCurrencyDef.displayName} ▾`.trim()} on onPress={() => setCurrencyPickerOpen(true)} />
+            </RegionRow>
+          </FocusTarget>
+          <FocusTarget id="grouping">
+            <RegionRow label="Number grouping" sample={formatAmountPreview(1234567, "NONE" as CurrencyCode, grouping)}>
+              {(Object.keys(NUMBER_GROUPING_LABELS) as NumberGrouping[]).map((g) => (
+                <RegionPill key={g} label={NUMBER_GROUPING_LABELS[g]} on={grouping === g} onPress={() => handleGroupingChange(g)} />
+              ))}
+            </RegionRow>
+          </FocusTarget>
+          <FocusTarget id="decimals">
+            <RegionRow
+              label="Decimals"
+              sample={formatAmountPreview(decimals === "round" ? 159017 : 159017.45, currency, grouping)}
+              note="Round off shows whole amounts in lists, cards and reports. Typing an amount, a transaction's details, card dues, account ledgers and Update balances stay exact."
+            >
+              {(
+                [
+                  { value: "show", label: "Show" },
+                  { value: "round", label: "Round off" },
+                ] as { value: DecimalsStyle; label: string }[]
+              ).map((o) => (
+                <RegionPill
+                  key={o.value}
+                  label={o.label}
+                  on={decimals === o.value}
+                  onPress={() => {
+                    setDecimalsStyle(o.value);
+                    setDecimalsState(o.value);
+                    bumpDataVersion();
+                  }}
+                />
+              ))}
+            </RegionRow>
+          </FocusTarget>
+          <FocusTarget id="short">
+            <RegionRow label="Short amounts" sample={shortStyle === "lakh" ? "₹14.9K · ₹2.3L · ₹1.2Cr" : "₹14.9K · ₹2.3M · ₹1.2B"}>
+              {(
+                [
+                  { value: "lakh", label: "Lakh and crore" },
+                  { value: "million", label: "Million and billion" },
+                ] as { value: ShortAmountStyle; label: string }[]
+              ).map((o) => (
+                <RegionPill
+                  key={o.value}
+                  label={o.label}
+                  on={shortStyle === o.value}
+                  onPress={() => {
+                    setShortAmountStyle(o.value);
+                    setShortStyleState(o.value);
+                    bumpDataVersion();
+                  }}
+                />
+              ))}
+            </RegionRow>
+          </FocusTarget>
           <RegionRow
             label="Tight spaces"
             sample={reportStyle === "short" ? formatReportShort(2492209.1) : formatAmount(2492209.1)}
@@ -216,22 +227,29 @@ export default function RegionSettingsScreen() {
               />
             ))}
           </RegionRow>
-          <RegionRow label="Date format" sample={formatDateWith(sampleDate, dateFormat)}>
-            {DATE_FORMATS.map((f) => (
-              <RegionPill key={f} label={formatDateWith(sampleDate, f)} on={dateFormat === f} onPress={() => handleDateFormatChange(f)} />
-            ))}
-          </RegionRow>
-          <RegionRow label="Financial year starts" sample={FY_OPTIONS.find((o) => o.month === fyStartMonth)?.region ?? ""}>
-            {FY_OPTIONS.map((o) => (
-              <RegionPill key={o.month} label={o.label} on={fyStartMonth === o.month} onPress={() => handleFyChange(o.month)} />
-            ))}
-          </RegionRow>
-          <RegionRow label="Timezone" sample={`Now ${formatDateTimeInTimezone(sampleDateTime)}`}>
-            <RegionPill label={`${timezoneState} ▾`} on onPress={() => setTimezonePickerOpen(true)} />
-          </RegionRow>
+          <FocusTarget id="date-format">
+            <RegionRow label="Date format" sample={formatDateWith(sampleDate, dateFormat)}>
+              {DATE_FORMATS.map((f) => (
+                <RegionPill key={f} label={formatDateWith(sampleDate, f)} on={dateFormat === f} onPress={() => handleDateFormatChange(f)} />
+              ))}
+            </RegionRow>
+          </FocusTarget>
+          <FocusTarget id="fy">
+            <RegionRow label="Financial year starts" sample={FY_OPTIONS.find((o) => o.month === fyStartMonth)?.region ?? ""}>
+              {FY_OPTIONS.map((o) => (
+                <RegionPill key={o.month} label={o.label} on={fyStartMonth === o.month} onPress={() => handleFyChange(o.month)} />
+              ))}
+            </RegionRow>
+          </FocusTarget>
+          <FocusTarget id="timezone">
+            <RegionRow label="Timezone" sample={`Now ${formatDateTimeInTimezone(sampleDateTime)}`}>
+              <RegionPill label={`${timezoneState} ▾`} on onPress={() => setTimezonePickerOpen(true)} />
+            </RegionRow>
+          </FocusTarget>
         </View>
         <Text className="text-label text-muted-foreground px-5 mt-2">All budgets, reports and yearly comparisons follow the financial year.</Text>
       </ScrollView>
+      </FocusScope>
 
       {/* Currency picker overlay */}
       {currencyPickerOpen && (

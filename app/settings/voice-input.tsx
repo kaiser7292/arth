@@ -9,6 +9,7 @@ import { getVoiceSettings, saveVoiceSettings } from "@/services/voice-settings";
 import type { VoiceSettings } from "@/services/voice-settings";
 import { useTheme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 interface DisplayVoice {
   identifier: string;
@@ -89,6 +90,7 @@ function buildDisplayVoices(raw: Speech.Voice[]): DisplayVoice[] {
 }
 
 export default function VoiceInputSettingsScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   const { colors } = useColorScheme();
   const theme = useTheme();
   const accentColor = theme.primary;
@@ -141,7 +143,8 @@ export default function VoiceInputSettingsScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef}
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
@@ -164,125 +167,130 @@ export default function VoiceInputSettingsScreen() {
         </Card>
 
         {/* Behaviour */}
-        <Card title="Behaviour" className="mb-4">
-          <View className="flex-row items-center justify-between py-1">
-            <View className="flex-1 mr-4">
-              <Text className="text-body font-semibold text-foreground">
-                Speak back questions
-              </Text>
-              <Text className="text-label text-muted-foreground mt-0.5">
-                {settings.speakBack
-                  ? "Arth reads follow-up questions aloud while listening"
-                  : "Questions appear as text only — silent mode"}
-              </Text>
+        <FocusTarget id="behaviour">
+          <Card title="Behaviour" className="mb-4">
+            <View className="flex-row items-center justify-between py-1">
+              <View className="flex-1 mr-4">
+                <Text className="text-body font-semibold text-foreground">
+                  Speak back questions
+                </Text>
+                <Text className="text-label text-muted-foreground mt-0.5">
+                  {settings.speakBack
+                    ? "Arth reads follow-up questions aloud while listening"
+                    : "Questions appear as text only — silent mode"}
+                </Text>
+              </View>
+              <Switch
+                value={settings.speakBack}
+                onValueChange={(v) => updateSettings({ speakBack: v })}
+                trackColor={{ false: theme.border, true: accentColor }}
+                thumbColor="#ffffff"
+              />
             </View>
-            <Switch
-              value={settings.speakBack}
-              onValueChange={(v) => updateSettings({ speakBack: v })}
-              trackColor={{ false: theme.border, true: accentColor }}
-              thumbColor="#ffffff"
-            />
-          </View>
-        </Card>
+          </Card>
+        </FocusTarget>
 
         {/* Voice sound */}
-        <Card title="Voice Sound" className="mb-4">
-          <Text className="text-label text-muted-foreground mb-3">
-            Tap Preview to hear a voice before selecting it. Voices come from your device's
-            installed text-to-speech engine.
-          </Text>
-
-          {loading ? (
-            <LoadingState message="Loading voices…" rows={3} />
-          ) : voices.length === 0 ? (
-            <Text className="text-meta text-muted-foreground py-3 text-center">
-              No English voices found. Install Google Text-to-Speech for more options.
+        <FocusTarget id="sound">
+          <Card title="Voice Sound" className="mb-4">
+            <Text className="text-label text-muted-foreground mb-3">
+              Tap Preview to hear a voice before selecting it. Voices come from your device's
+              installed text-to-speech engine.
             </Text>
-          ) : (
-            <>
-              {/* System default */}
-              {(() => {
-                const isSelected = settings.voiceIdentifier === null;
-                return (
-                  <Pressable
-                    onPress={() => updateSettings({ voiceIdentifier: null })}
-                    className="flex-row items-center py-3 border-b border-border"
-                  >
-                    <View
-                      className="w-5 h-5 rounded-full border-2 items-center justify-center mr-3 flex-shrink-0"
-                      style={{ borderColor: isSelected ? accentColor : theme.border }}
+
+            {loading ? (
+              <LoadingState message="Loading voices…" rows={3} />
+            ) : voices.length === 0 ? (
+              <Text className="text-meta text-muted-foreground py-3 text-center">
+                No English voices found. Install Google Text-to-Speech for more options.
+              </Text>
+            ) : (
+              <>
+                {/* System default */}
+                {(() => {
+                  const isSelected = settings.voiceIdentifier === null;
+                  return (
+                    <Pressable
+                      onPress={() => updateSettings({ voiceIdentifier: null })}
+                      className="flex-row items-center py-3 border-b border-border"
                     >
-                      {isSelected && (
-                        <View className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accentColor }} />
-                      )}
-                    </View>
-                    <View className="flex-1">
+                      <View
+                        className="w-5 h-5 rounded-full border-2 items-center justify-center mr-3 flex-shrink-0"
+                        style={{ borderColor: isSelected ? accentColor : theme.border }}
+                      >
+                        {isSelected && (
+                          <View className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accentColor }} />
+                        )}
+                      </View>
+                      <View className="flex-1">
+                        <Text
+                          className="text-body font-medium text-foreground"
+                          style={isSelected ? { color: accentColor } : undefined}
+                        >
+                          System Default
+                        </Text>
+                        <Text className="text-label text-faint-foreground mt-0.5">
+                          Uses your device's default TTS voice
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })()}
+
+                {voices.map((voice, i) => {
+                  const isSelected = settings.voiceIdentifier === voice.identifier;
+                  const isPreviewing = previewingId === voice.identifier;
+                  const isLast = i === voices.length - 1;
+                  return (
+                    <Pressable
+                      key={voice.identifier}
+                      onPress={() => updateSettings({ voiceIdentifier: voice.identifier })}
+                      className={`flex-row items-center py-3 ${isLast ? "" : "border-b border-border"}`}
+                    >
+                      <View
+                        className="w-5 h-5 rounded-full border-2 items-center justify-center mr-3 flex-shrink-0"
+                        style={{ borderColor: isSelected ? accentColor : theme.border }}
+                      >
+                        {isSelected && (
+                          <View className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accentColor }} />
+                        )}
+                      </View>
                       <Text
-                        className="text-body font-medium text-foreground"
+                        className="text-body font-medium text-foreground flex-1"
                         style={isSelected ? { color: accentColor } : undefined}
                       >
-                        System Default
+                        {voice.friendlyName}
                       </Text>
-                      <Text className="text-label text-faint-foreground mt-0.5">
-                        Uses your device's default TTS voice
-                      </Text>
-                    </View>
-                  </Pressable>
-                );
-              })()}
-
-              {voices.map((voice, i) => {
-                const isSelected = settings.voiceIdentifier === voice.identifier;
-                const isPreviewing = previewingId === voice.identifier;
-                const isLast = i === voices.length - 1;
-                return (
-                  <Pressable
-                    key={voice.identifier}
-                    onPress={() => updateSettings({ voiceIdentifier: voice.identifier })}
-                    className={`flex-row items-center py-3 ${isLast ? "" : "border-b border-border"}`}
-                  >
-                    <View
-                      className="w-5 h-5 rounded-full border-2 items-center justify-center mr-3 flex-shrink-0"
-                      style={{ borderColor: isSelected ? accentColor : theme.border }}
-                    >
-                      {isSelected && (
-                        <View className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accentColor }} />
-                      )}
-                    </View>
-                    <Text
-                      className="text-body font-medium text-foreground flex-1"
-                      style={isSelected ? { color: accentColor } : undefined}
-                    >
-                      {voice.friendlyName}
-                    </Text>
-                    <Pressable
-                      onPress={() => handlePreview(voice)}
-                      hitSlop={8}
-                      className="flex-row items-center px-3 py-1.5 rounded-full ml-2"
-                      style={{ backgroundColor: isPreviewing ? `${accentColor}22` : `${accentColor}12` }}
-                    >
-                      <Ionicons
-                        name={isPreviewing ? "stop-circle-outline" : "volume-high-outline"}
-                        size={13}
-                        color={accentColor}
-                      />
-                      <Text className="text-label ml-1 font-medium" style={{ color: accentColor }}>
-                        {isPreviewing ? "Stop" : "Preview"}
-                      </Text>
+                      <Pressable
+                        onPress={() => handlePreview(voice)}
+                        hitSlop={8}
+                        className="flex-row items-center px-3 py-1.5 rounded-full ml-2"
+                        style={{ backgroundColor: isPreviewing ? `${accentColor}22` : `${accentColor}12` }}
+                      >
+                        <Ionicons
+                          name={isPreviewing ? "stop-circle-outline" : "volume-high-outline"}
+                          size={13}
+                          color={accentColor}
+                        />
+                        <Text className="text-label ml-1 font-medium" style={{ color: accentColor }}>
+                          {isPreviewing ? "Stop" : "Preview"}
+                        </Text>
+                      </Pressable>
                     </Pressable>
-                  </Pressable>
-                );
-              })}
+                  );
+                })}
 
-              {selectedVoice && (
-                <Text className="text-label text-faint-foreground mt-3 text-center">
-                  Active: {selectedVoice.friendlyName}
-                </Text>
-              )}
-            </>
-          )}
-        </Card>
+                {selectedVoice && (
+                  <Text className="text-label text-faint-foreground mt-3 text-center">
+                    Active: {selectedVoice.friendlyName}
+                  </Text>
+                )}
+              </>
+            )}
+          </Card>
+        </FocusTarget>
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

@@ -196,6 +196,26 @@ describe("settings in search", () => {
     expect(SEARCH_CATALOG.find((e) => e.id === "terms")?.url).toBe(TERMS_URL);
   });
 
+  it("every setting search lands on is marked on its screen", () => {
+    const appDir = path.join(__dirname, "../../app");
+    const fileFor = (pathname: string) => {
+      const direct = path.join(appDir, `${pathname}.tsx`);
+      return fs.existsSync(direct) ? direct : path.join(appDir, pathname, "index.tsx");
+    };
+    const missing = SEARCH_CATALOG.filter((e) => e.target?.params?.focus).filter((e) => {
+      const file = fileFor(e.target!.pathname);
+      let src = fs.readFileSync(file, "utf8");
+      // A screen built from another (Backup and data shows the backup screen): look in that one too.
+      for (const m of src.matchAll(/from "\.\/([\w-]+)"/g)) {
+        const other = path.join(path.dirname(file), `${m[1]}.tsx`);
+        if (fs.existsSync(other)) src += fs.readFileSync(other, "utf8");
+      }
+      const id = e.target!.params!.focus;
+      return !src.includes(`<FocusTarget id="${id}"`);
+    }).map((e) => `${e.id}: ${e.target!.pathname} has no FocusTarget "${e.target!.params!.focus}"`);
+    expect(missing).toEqual([]);
+  });
+
   it("says where each result lives", () => {
     const sub = (q: string, title: string) => top(q).find((r) => r.title === title)?.subtitle;
     expect(sub("auto backup", "Automatic backup")).toBe("Settings › Backup and data");

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -24,6 +24,7 @@ import {
   setEmailKinds,
   type EmailKinds,
 } from "@/services/email/settings";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 /**
  * Settings → Transaction messages → Bank emails (docs/EMAIL_IMAP_PROPOSAL.md 2.1). Android only,
@@ -54,6 +55,7 @@ function outcomeText(o: EmailCheckOutcome): string {
 }
 
 export default function BankEmailsScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   const router = useRouter();
   const theme = useTheme();
   const alert = useAlert();
@@ -198,7 +200,8 @@ export default function BankEmailsScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }}>
         <Card>
           <View style={{ gap: 4 }}>
             <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Inbox</Text>
@@ -253,8 +256,12 @@ export default function BankEmailsScreen() {
 
         <Card>
           <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">What Arth reads</Text>
-          <SwitchRow title="Alerts" subtitle="Checks each transaction alert is in Arth, and suggests details the SMS left out" value={kinds.alerts} onChange={(v) => toggle("alerts", v)} first />
-          <SwitchRow title="Statements" subtitle="Bank and card statements are matched row by row" value={kinds.statements} onChange={(v) => toggle("statements", v)} />
+          <FocusTarget id="alerts">
+            <SwitchRow title="Alerts" subtitle="Checks each transaction alert is in Arth, and suggests details the SMS left out" value={kinds.alerts} onChange={(v) => toggle("alerts", v)} first />
+          </FocusTarget>
+          <FocusTarget id="statements">
+            <SwitchRow title="Statements" subtitle="Bank and card statements are matched row by row" value={kinds.statements} onChange={(v) => toggle("statements", v)} />
+          </FocusTarget>
           <SwitchRow title="CAS" subtitle="Holdings statements from NSDL and CDSL. Reading them comes in a later version; they're kept until then" value={kinds.cas} onChange={(v) => toggle("cas", v)} />
         </Card>
 
@@ -266,8 +273,11 @@ export default function BankEmailsScreen() {
           <Row title="Gmail filters" subtitle="Forwarding for your main Gmail: one file to import, or copy them one at a time" onPress={() => router.push({ pathname: "/settings/email/connect", params: { step: "filters" } })} />
         </Card>
 
-        <Button title="Disconnect" variant="outline" onPress={disconnect} />
+        <FocusTarget id="disconnect">
+          <Button title="Disconnect" variant="outline" onPress={disconnect} />
+        </FocusTarget>
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

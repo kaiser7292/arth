@@ -35,6 +35,7 @@ import {
 import type { BackupScheduleSettings, ScheduledBackupInfo } from "@/services/backup-schedule";
 import { useTheme } from "@/hooks/use-theme";
 import { tint } from "@/constants/brand";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 type Mode = "menu" | "backup" | "restore";
 
@@ -52,6 +53,7 @@ const FREQ_OPTIONS = [
  * footer (board "Backup and data": one screen), so the two are never out of step.
  */
 export default function BackupRestoreScreen({ header, footer }: { header?: React.ReactNode; footer?: React.ReactNode } = {}) {
+  const scrollRef = useRef<ScrollView>(null);
   const router = useRouter();
   const alert = useAlert();
   const { colors } = useColorScheme();
@@ -271,7 +273,8 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
   return (
     <>
     <ScreenContainer padTop={false} keyboardAware>
-      <ScrollView className="flex-1 px-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1 px-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {header}
         {/* Menu */}
         {mode === "menu" && (
@@ -333,22 +336,24 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
               </Text>
 
               {/* Toggle */}
-              <View className="flex-row items-center p-4 mb-3 rounded-control border border-border">
-                <View className="flex-1 mr-4">
-                  <Text className="text-body font-semibold text-foreground">
-                    Auto backup
-                  </Text>
-                  <Text className="text-label text-muted-foreground mt-0.5">
-                    Saves a backup automatically at the chosen interval, even when the app is closed
-                  </Text>
+              <FocusTarget id="auto-backup" also={schedBackups.length > 0 ? undefined : ["stored-backups"]}>
+                <View className="flex-row items-center p-4 mb-3 rounded-control border border-border">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-body font-semibold text-foreground">
+                      Auto backup
+                    </Text>
+                    <Text className="text-label text-muted-foreground mt-0.5">
+                      Saves a backup automatically at the chosen interval, even when the app is closed
+                    </Text>
+                  </View>
+                  <Switch
+                    value={schedSettings.enabled}
+                    onValueChange={handleToggleScheduled}
+                    trackColor={{ false: theme.border, true: theme.primary }}
+                    thumbColor={schedSettings.enabled ? "#FFFFFF" : "#FFFFFF"}
+                  />
                 </View>
-                <Switch
-                  value={schedSettings.enabled}
-                  onValueChange={handleToggleScheduled}
-                  trackColor={{ false: theme.border, true: theme.primary }}
-                  thumbColor={schedSettings.enabled ? "#FFFFFF" : "#FFFFFF"}
-                />
-              </View>
+              </FocusTarget>
 
               {schedSettings.enabled && (
                 <>
@@ -400,17 +405,19 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
               {/* Stored backups list */}
               {schedBackups.length > 0 && (
                 <>
-                  <Pressable
-                    onPress={() => setShowStored((v) => !v)}
-                    className="flex-row items-center py-1 mb-2"
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: showStored }}
-                  >
-                    <Text className="text-label text-muted-foreground flex-1">
-                      {schedBackups.length} stored backup{schedBackups.length !== 1 ? "s" : ""} · newest first, the newest 3 are kept
-                    </Text>
-                    <Ionicons name={showStored ? "chevron-up" : "chevron-down"} size={16} color={theme.mutedForeground} />
-                  </Pressable>
+                  <FocusTarget id="stored-backups">
+                    <Pressable
+                      onPress={() => setShowStored((v) => !v)}
+                      className="flex-row items-center py-1 mb-2"
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: showStored }}
+                    >
+                      <Text className="text-label text-muted-foreground flex-1">
+                        {schedBackups.length} stored backup{schedBackups.length !== 1 ? "s" : ""} · newest first, the newest 3 are kept
+                      </Text>
+                      <Ionicons name={showStored ? "chevron-up" : "chevron-down"} size={16} color={theme.mutedForeground} />
+                    </Pressable>
+                  </FocusTarget>
                   {showStored && schedBackups.map((b) => (
                     <View
                       key={b.filePath}
@@ -730,6 +737,7 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
         )}
         {footer}
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
     </>
   );
