@@ -1,5 +1,7 @@
 import { Pressable, ScrollView, Switch, View } from "react-native";
 import { DragHandle } from "@/components/ui/DragHandle";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
+import { useRef } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, ScreenContainer, Text } from "@/components/ui";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -28,6 +30,7 @@ import {
  * cards, Settings rows and search. Off only hides; nothing is deleted.
  */
 export default function CustomiseScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   useCustomisation();
   const { colors } = useColorScheme();
   const theme = useTheme();
@@ -35,8 +38,10 @@ export default function CustomiseScreen() {
   const blocks = getHomeCardBlocks(order);
   const trackColor = { false: theme.border, true: theme.primary };
 
+  // Search's "Vault is switched off · Turn on" lands on that switch (focus=part-<id>).
   const partRow = (p: { id: PartId; label: string; description: string }, last: boolean) => (
-    <View key={p.id} className={`flex-row items-center py-3 ${last ? "" : "border-b border-border"}`}>
+    <FocusTarget key={p.id} id={`part-${p.id}`}>
+    <View className={`flex-row items-center py-3 ${last ? "" : "border-b border-border"}`}>
       <View className="flex-1 mr-3">
         <Text className="text-body font-semibold text-foreground">{p.label}</Text>
         <Text className="text-label text-muted-foreground mt-0.5">{p.description}</Text>
@@ -49,6 +54,7 @@ export default function CustomiseScreen() {
         accessibilityLabel={p.label}
       />
     </View>
+    </FocusTarget>
   );
 
   // Drag the ⋮⋮ to reorder (board "Customise"); it replaces the up / down arrows.
@@ -87,7 +93,8 @@ export default function CustomiseScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <Text className="text-meta text-muted-foreground mb-3 px-1">
           Switch off what you don&apos;t use and it&apos;s gone from every screen and from search. Nothing is deleted: switch it back on and it&apos;s all there.
         </Text>
@@ -155,6 +162,7 @@ export default function CustomiseScreen() {
 
         <Button title="Reset to defaults" variant="outline" onPress={resetCustomisation} />
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

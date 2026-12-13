@@ -63,13 +63,16 @@ import {
   clearRecentSearchResults,
   dateWordsIn,
   closeNames,
+  didYouMean,
   getRecentSearchResults,
+  switchedOffResult,
   rememberSearchResult,
   searchCatalog,
   searchData,
   withoutActionWords,
 } from "../../services/global-search";
-import { SEARCH_CATALOG, SUGGESTED_ACTION_IDS, whereItLives } from "../../services/search-catalog";
+import { SEARCH_CATALOG, SETTINGS_SUGGESTED_IDS, SUGGESTED_ACTION_IDS, whereItLives } from "../../services/search-catalog";
+import { setPartOn } from "../../services/customise";
 import { PRIVACY_POLICY_URL, TERMS_URL } from "../../components/sms/SmsDisclosure";
 import { createVaultEntry } from "../../services/vault";
 
@@ -233,6 +236,33 @@ describe("settings in search", () => {
     expect(recycle).toHaveLength(1);
     const titles = SEARCH_CATALOG.map((e) => e.title);
     expect(titles).toContain("Help center");
+  });
+});
+
+describe("search extras", () => {
+  it("a switched-off feature says so, and leads to its switch", () => {
+    setPartOn("vault", false);
+    try {
+      const hint = switchedOffResult("vault", searchCatalog("vault").best);
+      expect(hint?.title).toBe("Vault is switched off");
+      expect(hint?.target).toEqual({ pathname: "/settings/customise", params: { focus: "part-vault" } });
+      // A loose match isn't worth a hint.
+      expect(switchedOffResult("open", 0)).toBeNull();
+    } finally {
+      setPartOn("vault", true);
+    }
+    expect(switchedOffResult("vault", 0)).toBeNull();
+  });
+
+  it("suggests the corrected words when nothing matched", () => {
+    expect(didYouMean("bakcupp", SEARCH_CATALOG)).toBe("backup");
+    expect(didYouMean("notificashuns", SEARCH_CATALOG)).toBeNull();
+    expect(didYouMean("backup", SEARCH_CATALOG)).toBeNull();
+  });
+
+  it("opened from Settings, it suggests settings that exist", () => {
+    const ids = SEARCH_CATALOG.map((e) => e.id);
+    for (const id of SETTINGS_SUGGESTED_IDS) expect(ids).toContain(id);
   });
 });
 

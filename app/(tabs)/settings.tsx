@@ -328,7 +328,7 @@ export default function SettingsScreen() {
   return (
     <ScreenContainer>
       {/* Settings are found with the header's search icon (owner, Nov 2026): no second search box. */}
-      <ContextualHeader title="Settings" />
+      <ContextualHeader title="Settings" searchFrom="settings" />
       <FocusScope scrollRef={scrollRef}>
       <ScrollView ref={scrollRef} className="flex-1" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
         <View className="px-4 pt-2" style={{ gap: 16 }}>

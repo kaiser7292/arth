@@ -363,18 +363,28 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
 /** Shown before anything's typed. */
 export const SUGGESTED_ACTION_IDS = ["add-expense", "add-investment", "add-goal", "change-income", "my-month", "split", "sync", "vault"];
 
-export function availableCatalog(): CatalogEntry[] {
-  return SEARCH_CATALOG.filter((e) => {
-    if (e.target && !isPathOn(e.target.pathname)) return false;
-    if (e.id === "safe-to-spend" && !isHomeCardVisible("safe_to_spend")) return false;
-    if (e.only === "household") return getFlag("household");
-    if (e.only === "ios") return Platform.OS === "ios";
-    if (e.only === "android") return Platform.OS === "android";
-    if (e.only === "on-device-ai") return aiReadingBuilt();
-    if (e.only === "email-reading") return getFlag("email_reading") && Platform.OS === "android";
-    return true;
-  });
+/** Whether this phone and build offer it at all, leaving aside what the person switched off. */
+function offeredHere(e: CatalogEntry): boolean {
+  if (e.id === "safe-to-spend" && !isHomeCardVisible("safe_to_spend")) return false;
+  if (e.only === "household") return getFlag("household");
+  if (e.only === "ios") return Platform.OS === "ios";
+  if (e.only === "android") return Platform.OS === "android";
+  if (e.only === "on-device-ai") return aiReadingBuilt();
+  if (e.only === "email-reading") return getFlag("email_reading") && Platform.OS === "android";
+  return true;
 }
+
+export function availableCatalog(): CatalogEntry[] {
+  return SEARCH_CATALOG.filter((e) => (!e.target || isPathOn(e.target.pathname)) && offeredHere(e));
+}
+
+/** What's here but switched off in Customise Arth: search says so instead of finding nothing. */
+export function switchedOffCatalog(): CatalogEntry[] {
+  return SEARCH_CATALOG.filter((e) => !!e.target && !isPathOn(e.target.pathname) && offeredHere(e));
+}
+
+/** Shown first when search is opened from Settings. */
+export const SETTINGS_SUGGESTED_IDS = ["backup", "theme", "auto-backup", "app-lock", "notifications", "region", "accounts", "categories"];
 
 /** Where a screen sits, as a short path for search results: "Settings › Backup and data". */
 const SETTINGS_PLACES: [string[], string][] = [

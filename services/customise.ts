@@ -92,6 +92,15 @@ const PATH_PARTS: [string, PartId][] = [
   ["/(tabs)/goals", "goals"],
 ];
 
+/** What a screen belongs to, when something can switch it off: search's "switched off" hint names it. */
+export function partForPath(pathname: string): PartId | null {
+  return PATH_PARTS.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(`${prefix}-`))?.[1] ?? null;
+}
+
+export function partLabel(id: PartId): string {
+  return [...FEATURES, ...TABS, ...INNER_TABS].find((p) => p.id === id)?.label ?? id;
+}
+
 /** Whether a screen belongs to something that's on. Search leaves out the ones that aren't. */
 export function isPathOn(pathname: string): boolean {
   return PATH_PARTS.every(([prefix, id]) => !(pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(`${prefix}-`)) || isPartOn(id));

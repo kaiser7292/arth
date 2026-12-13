@@ -1,4 +1,3 @@
-import { isPathOn } from "@/services/customise";
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getCachedAngelHoldings } from "@/services/angel-connect";
@@ -13,7 +12,8 @@ import { getCachedHoldings, getCachedMFHoldings } from "@/services/kite-connect"
 import { getLifeMilestones } from "@/services/life-milestone";
 import { listMerchants } from "@/services/merchants-overview";
 import { listImageTemplates } from "@/services/receipt/image-templates";
-import { availableCatalog, whereItLives, type CatalogEntry, type SearchTarget } from "@/services/search-catalog";
+import { availableCatalog, switchedOffCatalog, whereItLives, type CatalogEntry, type SearchTarget } from "@/services/search-catalog";
+import { isPathOn, partForPath, partLabel } from "@/services/customise";
 import { settingsStorage } from "@/services/storage";
 import { listUserTemplates } from "@/services/sms/user-sms-templates";
 import type { RecurringFrequency } from "@/services/recurring-detector";
@@ -107,6 +107,47 @@ export function searchCatalog(
     settings: settings.map((x) => catalogResult(x.e)),
     best: scored[0]?.score ?? 0,
   };
+}
+
+/** A strong match that's only missing because it's switched off: "Vault is switched off · Turn on". */
+export function switchedOffResult(query: string, foundScore: number): SearchResult | null {
+  let best: { e: CatalogEntry; score: number } | null = null;
+  for (const e of switchedOffCatalog()) {
+    const score = semanticScore(query, [e.title, e.words]);
+    if (score > (best?.score ?? 0)) best = { e, score };
+  }
+  // Only a clear match, and only when nothing that's on matched better.
+  if (!best || best.score < 85 || best.score < foundScore) return null;
+  const part = partForPath(best.e.target!.pathname);
+  if (!part) return null;
+  return {
+    key: `off:${part}`,
+    title: `${partLabel(part)} is switched off`,
+    subtitle: "Turn it on in Customise Arth",
+    icon: "power-outline",
+    target: { pathname: "/settings/customise", params: { focus: `part-${part}` } },
+  };
+}
+
+/** For a search that found nothing: the same words with any typo corrected, or null. */
+export function didYouMean(query: string, entries: CatalogEntry[] = availableCatalog()): string | null {
+  const vocabulary = new Set<string>();
+  for (const e of entries) for (const w of normalizeText(`${e.title} ${e.words ?? ""}`).split(" ")) if (w.length >= 4) vocabulary.add(w);
+  const words = normalizeText(query).split(" ").filter(Boolean);
+  let changed = false;
+  const fixed = words.map((w) => {
+    if (w.length < 4 || vocabulary.has(w)) return w;
+    const allowed = w.length <= 5 ? 1 : 2;
+    let best: { word: string; d: number } | null = null;
+    for (const v of vocabulary) {
+      const d = editDistance(w, v, allowed);
+      if (d <= allowed && (!best || d < best.d)) best = { word: v, d };
+    }
+    if (!best) return w;
+    changed = true;
+    return best.word;
+  });
+  return changed ? fixed.join(" ") : null;
 }
 
 /** Date words at the end or start of a search: "food last month". */
