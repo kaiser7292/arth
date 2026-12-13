@@ -388,6 +388,66 @@ test("everything already in Sourav's Hisaab with her reaches Aastha: settle-ups,
   expect((await getBalances((await getActiveHousehold())!))[0].amount).toBe(0);
 });
 
+test("money Aastha sends Sourav is a settle-up, counted once when both put it down", async () => {
+  const { getBalances } = require("../../services/household/settle");
+  const { getMemberLinks } = require("../../services/household/shares");
+  const { splitExistingExpense } = require("../../services/expense-splits");
+  // She sends him 5,000 and puts it down as a transfer to him, on him in full.
+  on(aastha);
+  const ah = (await getActiveHousehold())!;
+  const souravPerson = (await getMemberLinks(ah.id)).get((await getMembers(ah.id)).find((m) => m.name === "Sourav")!.id);
+  const family = addCategory(aastha, "Family");
+  const transfer = addSpend(aastha, family, 5000, "SOURAV  BAID");
+  aastha.db.prepare("UPDATE expenses SET description = 'Bf' WHERE id = ?").run(transfer);
+  await splitExistingExpense(transfer, { paidBy: "me", splitMode: "they_owe_full", personId: souravPerson }, { skipAutoApprove: true });
+  await sync(aastha);
+  await sync(sourav);
+
+  // On his phone it's her paying him back: no "Paid by Aastha" spend in his budget.
+  on(sourav);
+  expect(sourav.db.prepare("SELECT COUNT(*) AS n FROM expenses WHERE household_ref IS NOT NULL AND merchant_name = 'SOURAV  BAID'").get()).toEqual({ n: 0 });
+  expect(sourav.db.prepare("SELECT type, amount, description FROM hisaab_entries WHERE household_ref IS NOT NULL AND amount = 5000").all()).toEqual([
+    { type: "settlement", amount: 5000, description: "Settle-up · Bf" },
+  ]);
+  expect((await getBalances((await getActiveHousehold())!))[0].amount).toBe(-5000);
+
+  // He also marks the money coming in as her settlement. Still one payment, on both phones.
+  const sh = (await getActiveHousehold())!;
+  const aasthaPerson = (await getMemberLinks(sh.id)).get((await getMembers(sh.id)).find((m) => m.name === "Aastha")!.id);
+  sourav.db
+    .prepare("INSERT INTO hisaab_entries (id, hisaab_person_id, amount, description, date, type, created_at) VALUES ('his-settle', ?, 5000, 'Settlement from Aastha — Aastha', ?, 'settlement', datetime('now'))")
+    .run(aasthaPerson, today());
+  for (let i = 0; i < 2; i++) {
+    await sync(sourav);
+    await sync(aastha);
+  }
+  on(sourav);
+  const [sb] = await getBalances((await getActiveHousehold())!);
+  on(aastha);
+  const [ab] = await getBalances((await getActiveHousehold())!);
+  expect([sb.amount, ab.amount, ab.theirs]).toEqual([-5000, 5000, 5000]);
+  expect(sourav.db.prepare("SELECT COUNT(*) AS n FROM hisaab_entries WHERE household_ref IS NOT NULL AND amount = 5000").get()).toEqual({ n: 0 });
+  expect(aastha.db.prepare("SELECT COUNT(*) AS n FROM hisaab_entries WHERE household_ref IS NOT NULL AND amount = 5000").get()).toEqual({ n: 0 });
+
+  // A settle-up only he put down reads as one on her phone, not in his words.
+  sourav.db
+    .prepare("INSERT INTO hisaab_entries (id, hisaab_person_id, amount, description, date, type, created_at) VALUES ('his-rent', ?, 700, 'Settlement from Aastha — rent', ?, 'settlement', datetime('now'))")
+    .run(aasthaPerson, today());
+  await sync(sourav);
+  await sync(aastha);
+  expect(aastha.db.prepare("SELECT type, description FROM hisaab_entries WHERE household_ref IS NOT NULL AND amount = 700").get()).toEqual({ type: "debit", description: "Settle-up · rent" });
+
+  // Back to square.
+  aastha.db.prepare("UPDATE expenses SET deleted_at = datetime('now') WHERE id = ?").run(transfer);
+  sourav.db.prepare("DELETE FROM hisaab_entries WHERE id IN ('his-settle', 'his-rent')").run();
+  for (let i = 0; i < 2; i++) {
+    await sync(sourav);
+    await sync(aastha);
+  }
+  on(aastha);
+  expect((await getBalances((await getActiveHousehold())!))[0].amount).toBe(0);
+});
+
 test("a bill put on Sourav's card is filed against his card transaction, and both Hisaabs agree", async () => {
   const { getMemberLinks, sharedInfoFor } = require("../../services/household/shares");
   const { splitExistingExpense, removeSplit } = require("../../services/expense-splits");

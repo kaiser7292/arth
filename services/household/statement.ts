@@ -1,5 +1,6 @@
 import { getDatabase } from "@/database";
 import { statementShares } from "@/utils/statement-view";
+import { paymentTo } from "./payments";
 import { getBalances, type Balance } from "./settle";
 import { getActiveHousehold, getItems, getMembers } from "./store";
 import type { Household, HouseholdItem, HouseholdMember } from "./types";
@@ -62,6 +63,7 @@ export async function getStatement(month: string): Promise<Statement | null> {
   const all = await getItems(h.id);
   const items = all.filter((i) => i.month === month);
   const me = h.my_member_id;
+  const memberNames = new Map(everyone.map((m) => [m.id, m.name]));
   // Edits (services/household/edits.ts): which transactions the head changed, which have a change waiting.
   const head = everyone.find((m) => m.role === "creator" && !m.removed_at);
   const answered = new Set(all.filter((i) => head && i.member_id === head.id && (i.kind === "edit_ok" || i.kind === "edit_no")).map((i) => extraOf(i).request).filter(Boolean));
@@ -81,7 +83,28 @@ export async function getStatement(month: string): Promise<Statement | null> {
     const member = byId.get(i.member_id);
     if (!member) continue;
     const x = extraOf(i);
-    if (i.kind === "tx") {
+    const paidTo = paymentTo(i, memberNames);
+    if (paidTo) {
+      // Money sent to a member: a settle-up, whatever the sender's phone filed it as.
+      const payer = (x.paidBy && byId.get(x.paidBy)) || member;
+      rows.push({
+        id: i.id,
+        member: payer,
+        date: (i.date ?? "").slice(0, 10),
+        merchant: `Settle-up to ${paidTo === me ? "you" : (byId.get(paidTo)?.name ?? "them")}`,
+        category: null,
+        look: null,
+        paid: i.paid ?? 0,
+        relation: { kind: "settle", amount: i.paid ?? 0 },
+        split: null,
+        shares: [],
+        expenseId: i.member_id === me ? i.local_ref : null,
+        owner: member,
+        note: typeof x.note === "string" ? x.note : null,
+        paymentMode: typeof x.paymentMode === "string" ? x.paymentMode : null,
+        editState: waiting.has(i.id) ? "waiting" : (i.member_id === me ? !!i.local_ref && myEdited.has(i.local_ref) : edited.has(i.id)) ? "edited" : null,
+      });
+    } else if (i.kind === "tx") {
       const paid = i.paid ?? 0;
       // Usually the sender paid. paidBy: their split says another member did ("used Sourav's card").
       const payer = (x.paidBy && byId.get(x.paidBy)) || member;
