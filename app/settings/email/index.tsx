@@ -259,6 +259,7 @@ export default function BankEmailsScreen() {
         </Card>
 
         <Card>
+          <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">More</Text>
           {/* With details waiting, the row is under Needs you already. */}
           {details === 0 && <Row title="Details from email" subtitle="Nothing waiting" onPress={() => router.push("/settings/email/details")} first />}
           <Row title="Scan history" subtitle="Every email check, email by email" onPress={() => router.push("/settings/sms-scan-runs")} first={details > 0} />

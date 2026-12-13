@@ -50,6 +50,32 @@ export async function saveStatementPassword(accountId: string, password: string,
   });
 }
 
+/**
+ * How a bank usually sets its statement password, to show under the box. Only rules checked
+ * against real statements or published by the bank; anything else shows nothing rather than a guess.
+ */
+const PASSWORD_RULES: { bank: RegExp; savings?: string; card?: string }[] = [
+  {
+    bank: /^axis/i,
+    savings: "Axis usually uses the first 4 letters of your name in capitals, then your birth day and month (DDMM).",
+    card: "Axis usually uses the first 4 letters of your name in capitals, then your birth day and month (DDMM).",
+  },
+  { bank: /^(sbi(?! card)|state bank)/i, savings: "SBI usually uses the last 5 digits of your registered mobile, then your date of birth (DDMMYY)." },
+  { bank: /^hdfc/i, savings: "HDFC usually uses your Customer ID.", card: "HDFC usually uses the first 4 letters of your name in capitals, then your birth day and month (DDMM)." },
+  { bank: /^icici/i, savings: "ICICI usually uses the first 4 letters of your name in small letters, then your birth day and month (DDMM)." },
+];
+
+/** The sender bank's usual statement password rule for this kind of account, if known. */
+export function statementPasswordHint(bank: string | null, accountType: string | null): string | null {
+  if (!bank) return null;
+  const rule = PASSWORD_RULES.find((r) => r.bank.test(bank.trim()));
+  if (!rule) return null;
+  // No account chosen yet: only a rule that's the same for savings and cards.
+  if (accountType == null) return rule.savings && rule.savings === rule.card ? rule.savings : null;
+  if (accountType === "credit_card") return rule.card ?? null;
+  return accountType === "savings" || accountType === "bank" ? (rule.savings ?? null) : null;
+}
+
 export interface AccountChoice {
   id: string;
   label: string;

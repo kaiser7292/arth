@@ -29,7 +29,16 @@ import { logger } from "@/utils/logger";
  * Vault, so a restored phone can reconnect with it.
  */
 
-type Step = "consent" | "google" | "filters" | "login" | "test";
+type Step = "consent" | "google" | "forward" | "filters" | "login" | "test";
+
+/** The wizard's steps in order, for "Step 2 of 5". "filters" alone is the Gmail filters page. */
+const WIZARD: { step: Step; title: string }[] = [
+  { step: "consent", title: "What Arth reads" },
+  { step: "google", title: "Set up Google" },
+  { step: "forward", title: "Forward bank emails" },
+  { step: "login", title: "Sign in" },
+  { step: "test", title: "Check and start" },
+];
 
 const GOOGLE_LINKS = [
   { title: "Create a separate Gmail just for bank emails", url: "https://accounts.google.com/signup" },
@@ -58,6 +67,7 @@ export default function ConnectEmailScreen() {
   const [startDay, setStartDay] = useState(getReadFrom() ?? getStartDate() ?? shiftDay(todayIso(), -90));
   const filters = useMemo(() => gmailFilters(), []);
   const [showAll, setShowAll] = useState(false);
+  const [oneAtATime, setOneAtATime] = useState(false);
   const [forwardTo, setForwardTo] = useState(params.address ?? getConnectedAddress() ?? "");
   const [sharingFile, setSharingFile] = useState(false);
   const onlyFilters = params.step === "filters";
@@ -158,8 +168,13 @@ export default function ConnectEmailScreen() {
       </View>
     </Card>
     <Card>
-      <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Or make them one at a time</Text>
-      <Text className="text-meta text-muted-foreground leading-5 mb-2">
+      <Pressable onPress={() => setOneAtATime((v) => !v)} className="flex-row items-center" accessibilityRole="button" accessibilityState={{ expanded: oneAtATime }}>
+        <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex-1">Or make them one at a time</Text>
+        <Ionicons name={oneAtATime ? "chevron-up" : "chevron-down"} size={16} color={theme.mutedForeground} />
+      </Pressable>
+      {oneAtATime && (
+      <>
+      <Text className="text-meta text-muted-foreground leading-5 mb-2 mt-1">
         In your main Gmail: Settings → Filters → Create a new filter. Paste one into “Has the words”, then choose Forward it to your new address. Make one filter per row. Gmail refuses a filter much longer than these, so the list is split.
       </Text>
       {filters.map((f, i) => (
@@ -191,6 +206,8 @@ export default function ConnectEmailScreen() {
           {filters.map((f) => `${f.name}:\n${f.query}`).join("\n\n")}
         </Text>
       )}
+      </>
+      )}
     </Card>
     </>
   );
@@ -199,6 +216,23 @@ export default function ConnectEmailScreen() {
     <ScreenContainer padTop={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }} keyboardShouldPersistTaps="handled">
         {onlyFilters ? filterList : null}
+
+        {!onlyFilters && !reconnect && (() => {
+          const at = WIZARD.findIndex((w) => w.step === step);
+          if (at < 0) return null;
+          return (
+            <View style={{ gap: 6 }} accessibilityLabel={`Step ${at + 1} of ${WIZARD.length}: ${WIZARD[at].title}`}>
+              <Text className="text-label font-semibold text-muted-foreground">
+                Step {at + 1} of {WIZARD.length} · {WIZARD[at].title}
+              </Text>
+              <View className="flex-row" style={{ gap: 4 }}>
+                {WIZARD.map((w, i) => (
+                  <View key={w.step} className="flex-1 rounded-full" style={{ height: 4, backgroundColor: i <= at ? theme.primary : theme.border }} />
+                ))}
+              </View>
+            </View>
+          );
+        })()}
 
         {!onlyFilters && step === "consent" && (
           <>
@@ -231,11 +265,11 @@ export default function ConnectEmailScreen() {
         {!onlyFilters && step === "google" && (
           <>
             <Card>
-              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Steps in Google · 10 to 15 minutes</Text>
+              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">About 10 minutes</Text>
               <Text className="text-meta text-muted-foreground leading-5 mb-2">
                 A separate inbox keeps the worst case small: if its app password ever leaked, only bank emails would be exposed, never your main mailbox.
               </Text>
-              {GOOGLE_LINKS.map((l, i) => (
+              {GOOGLE_LINKS.slice(0, 3).map((l, i) => (
                 <Pressable
                   key={l.url}
                   onPress={() => void Linking.openURL(l.url)}
@@ -248,9 +282,32 @@ export default function ConnectEmailScreen() {
                   <Ionicons name="open-outline" size={14} color={theme.mutedForeground} />
                 </Pressable>
               ))}
-              <Text className="text-label text-muted-foreground mt-1 leading-5">
-                5. Confirm forwarding from the new inbox (Google emails it a code), then add the forwarding filters below to your main Gmail: import the file, or make them one at a time.
-              </Text>
+            </Card>
+            <Button title="Done, next" onPress={() => setStep("forward")} />
+          </>
+        )}
+
+        {!onlyFilters && step === "forward" && (
+          <>
+            <Card>
+              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">In your main Gmail</Text>
+              <Pressable
+                onPress={() => void Linking.openURL(GOOGLE_LINKS[3].url)}
+                className="flex-row items-center py-3"
+                accessibilityRole="link"
+              >
+                <Text className="text-body font-semibold mr-3" style={{ color: theme.primary }}>1</Text>
+                <Text className="text-body text-foreground flex-1">Add the new address for forwarding</Text>
+                <Ionicons name="open-outline" size={14} color={theme.mutedForeground} />
+              </Pressable>
+              <View className="flex-row items-center py-3" style={{ borderTopWidth: 1, borderTopColor: theme.border }}>
+                <Text className="text-body font-semibold mr-3" style={{ color: theme.primary }}>2</Text>
+                <Text className="text-body text-foreground flex-1">Confirm it with the code Google emails to the new inbox</Text>
+              </View>
+              <View className="flex-row items-center py-3" style={{ borderTopWidth: 1, borderTopColor: theme.border }}>
+                <Text className="text-body font-semibold mr-3" style={{ color: theme.primary }}>3</Text>
+                <Text className="text-body text-foreground flex-1">Add the filters below, so bank emails are forwarded</Text>
+              </View>
             </Card>
             {filterList}
             <Button
@@ -344,6 +401,17 @@ export default function ConnectEmailScreen() {
             </Card>
             <Button title="Save and start checking" onPress={finish} />
           </>
+        )}
+        {/* Back a step inside the wizard (not from where it started). */}
+        {!onlyFilters && step !== "consent" && step !== "test" && !(reconnect && step === "login") && (
+          <Button
+            title="Back"
+            variant="ghost"
+            onPress={() => {
+              const at = WIZARD.findIndex((w) => w.step === step);
+              if (at > 0) setStep(WIZARD[at - 1].step);
+            }}
+          />
         )}
       </ScrollView>
     </ScreenContainer>

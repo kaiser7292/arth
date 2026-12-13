@@ -427,3 +427,22 @@ describe("which account a statement's page ticks", () => {
     expect(preselectedAccount([choice("sav", true), choice("card", true)], "gone")).toBeNull();
   });
 });
+
+describe("the statement password hint", () => {
+  const { statementPasswordHint } = require("../../services/email/passwords");
+  it("gives the bank's usual rule for the kind of account", () => {
+    expect(statementPasswordHint("Axis Bank", "credit_card")).toMatch(/first 4 letters/);
+    expect(statementPasswordHint("SBI", "savings")).toMatch(/last 5 digits of your registered mobile/);
+    expect(statementPasswordHint("HDFC Bank", "savings")).toMatch(/Customer ID/);
+  });
+  it("gives nothing rather than a guess", () => {
+    expect(statementPasswordHint("SBI Card", "credit_card")).toBeNull();
+    expect(statementPasswordHint("SBI Card", "savings")).toBeNull();
+    expect(statementPasswordHint("Demo Bank", "savings")).toBeNull();
+    expect(statementPasswordHint(null, "savings")).toBeNull();
+    // No account chosen: HDFC savings and cards differ, so nothing; Axis uses one rule for both.
+    expect(statementPasswordHint("HDFC Bank", null)).toBeNull();
+    expect(statementPasswordHint("Axis Bank", null)).toMatch(/first 4 letters/);
+    expect(statementPasswordHint("HDFC Bank", "wallet")).toBeNull();
+  });
+});

@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, Input, ScreenContainer, Text, useToast } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
-import { accountChoicesForSender, preselectedAccount, saveStatementPassword, type AccountChoice } from "@/services/email/passwords";
+import { accountChoicesForSender, preselectedAccount, saveStatementPassword, statementPasswordHint, type AccountChoice } from "@/services/email/passwords";
 import { retryStatement } from "@/services/email/email-check";
 import { getEmailMessagesByIds, skipStatement, type EmailMessageRow } from "@/services/email/store";
 import { logger } from "@/utils/logger";
@@ -131,6 +131,10 @@ export default function StatementPasswordScreen() {
               autoCorrect={false}
               autoComplete="off"
             />
+            {(() => {
+              const hint = statementPasswordHint(email?.bank ?? null, accounts.find((a) => a.id === accountId)?.type ?? null);
+              return hint ? <Text className="text-label text-foreground leading-5">{hint}</Text> : null;
+            })()}
             <Text className="text-label text-muted-foreground leading-5">Saved in your Vault for this account, so the next statement opens by itself.</Text>
           </View>
         </Card>
