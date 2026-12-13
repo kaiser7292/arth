@@ -13,7 +13,7 @@ import { getCachedHoldings, getCachedMFHoldings } from "@/services/kite-connect"
 import { getLifeMilestones } from "@/services/life-milestone";
 import { listMerchants } from "@/services/merchants-overview";
 import { listImageTemplates } from "@/services/receipt/image-templates";
-import { availableCatalog, type CatalogEntry, type SearchTarget } from "@/services/search-catalog";
+import { availableCatalog, whereItLives, type CatalogEntry, type SearchTarget } from "@/services/search-catalog";
 import { settingsStorage } from "@/services/storage";
 import { listUserTemplates } from "@/services/sms/user-sms-templates";
 import type { RecurringFrequency } from "@/services/recurring-detector";
@@ -42,6 +42,8 @@ export interface SearchResult {
   icon: string;
   target?: SearchTarget;
   action?: CatalogEntry["action"];
+  /** A web page, opened in the browser. */
+  url?: string;
 }
 
 export interface SearchGroup {
@@ -71,9 +73,17 @@ export function withoutActionWords(tokens: string[]): string[] {
   return rest.length > 0 ? rest : tokens;
 }
 
-export function searchCatalog(query: string, entries: CatalogEntry[] = availableCatalog()): { actions: SearchResult[]; screens: SearchResult[]; best: number } {
+/** A catalog entry as a search row, with where it lives underneath. */
+export function catalogResult(e: CatalogEntry): SearchResult {
+  return { key: `catalog:${e.id}`, title: e.title, subtitle: whereItLives(e), icon: e.icon, target: e.target, action: e.action, url: e.url };
+}
+
+export function searchCatalog(
+  query: string,
+  entries: CatalogEntry[] = availableCatalog(),
+): { actions: SearchResult[]; screens: SearchResult[]; settings: SearchResult[]; best: number } {
   // Most changes are to one transaction: bulk actions lead only when the search asks for many.
-  const wantsMany = /(bulk|many|multiple|several|batch|mass|all)/i.test(query);
+  const wantsMany = /(bulk|many|multiple|several|batch|mass|all)/i.test(query);
   const score = (q: string) =>
     entries
       .map((e) => {
@@ -88,10 +98,13 @@ export function searchCatalog(query: string, entries: CatalogEntry[] = available
     if (useful.length > 0) matches = score(useful.join(" "));
   }
   const scored = matches.sort((a, b) => b.score - a.score);
-  const toResult = ({ e }: { e: CatalogEntry }): SearchResult => ({ key: `catalog:${e.id}`, title: e.title, icon: e.icon, target: e.target, action: e.action });
+  const actions = scored.filter((x) => x.e.kind === "do").slice(0, 6);
+  const screens = scored.filter((x) => x.e.kind === "go").slice(0, 6);
+  const settings = scored.filter((x) => x.e.kind === "setting").slice(0, 6);
   return {
-    actions: scored.filter((x) => x.e.kind === "do").slice(0, 6).map(toResult),
-    screens: scored.filter((x) => x.e.kind === "go").slice(0, 6).map(toResult),
+    actions: actions.map((x) => catalogResult(x.e)),
+    screens: screens.map((x) => catalogResult(x.e)),
+    settings: settings.map((x) => catalogResult(x.e)),
     best: scored[0]?.score ?? 0,
   };
 }
@@ -457,7 +470,8 @@ export function getRecentSearchResults(): SearchResult[] {
 
 export function rememberSearchResult(r: SearchResult): void {
   // A shortcut back, not a record: titles only, never amounts.
-  const entry: SearchResult = { key: r.key, title: r.title, subtitle: undefined, icon: r.icon, target: r.target, action: r.action };
+  // Where a screen lives is kept; a transaction's date or amount never is.
+  const entry: SearchResult = { key: r.key, title: r.title, subtitle: r.key.startsWith("catalog:") ? r.subtitle : undefined, icon: r.icon, target: r.target, action: r.action, url: r.url };
   const next = [entry, ...getRecentSearchResults().filter((x) => x.key !== r.key)].slice(0, MAX_RECENT);
   settingsStorage.set(RECENT_KEY, JSON.stringify(next));
 }

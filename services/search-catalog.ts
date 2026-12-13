@@ -15,14 +15,17 @@ export interface SearchTarget {
 
 export interface CatalogEntry {
   id: string;
-  kind: "do" | "go";
+  /** do: an action; go: a screen; setting: one setting inside a screen, which the screen scrolls to. */
+  kind: "do" | "go" | "setting";
   title: string;
   /** Extra words that should find this, beyond what search-semantics already knows. */
   words?: string;
   icon: string;
   target?: SearchTarget;
   /** Not a screen: the search screen carries this out itself. */
-  action?: "toggleAmounts";
+  action?: "toggleAmounts" | "theme";
+  /** A web page (privacy policy, terms), opened in the browser. */
+  url?: string;
   only?: "household" | "ios" | "android" | "on-device-ai" | "email-reading";
 }
 
@@ -42,6 +45,17 @@ const go = (id: string, title: string, icon: string, pathname: string, words?: s
   icon,
   words,
   target: { pathname, params },
+  only,
+});
+
+/** One setting inside a screen: `focus` names the row the screen scrolls to and lights up. */
+const set = (id: string, title: string, icon: string, pathname: string, focus: string, words?: string, only?: CatalogEntry["only"]): CatalogEntry => ({
+  id,
+  kind: "setting",
+  title,
+  icon,
+  words,
+  target: { pathname, params: { focus } },
   only,
 });
 
@@ -177,7 +191,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   add("vault-add", "Add a password", "key-outline", "/vault/add", "new login vault"),
   add("vault-card", "Add a card to the Vault", "card-outline", "/vault/add", "number cvv pin", { prefill_category: "card" }),
   add("vault-upi", "Add a UPI PIN", "keypad-outline", "/vault/add", "vault", { prefill_category: "upi" }),
-  add("vault-statement", "Add a statement password", "document-lock-outline", "/vault/add", "pdf vault", { prefill_category: "banking" }),
+  add("vault-statement", "Add a statement password", "document-lock-outline", "/vault/add", "pdf vault statement passwords email open", { prefill_category: "banking" }),
   // ── Teach Arth ──
   add("add-rule", "Add a smart rule", "flash-outline", "/settings/smart-rules", "automatic categorise"),
   add("teach-sms", "Teach a new SMS format", "school-outline", "/settings/sms-templates/new", "template bank message unrecognised"),
@@ -189,27 +203,55 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   add("add-mode", "Add a payment mode", "card-outline", "/settings/payment-mode-edit", "new upi"),
   // ── Data ──
   add("scan", "Scan my messages", "scan-outline", "/settings/transaction-messages", "sms read", undefined, "android"),
-  add("backup", "Back up now", "cloud-upload-outline", "/settings/backup-restore", "save export"),
-  add("restore", "Restore a backup", "cloud-download-outline", "/settings/backup-restore", "new phone"),
+  add("backup", "Back up now", "cloud-upload-outline", "/settings/backup-data", "save export", { start: "backup" }),
+  add("restore", "Restore a backup", "cloud-download-outline", "/settings/backup-data", "new phone", { start: "restore" }),
   add("import", "Import from Excel", "document-outline", "/settings/import-excel", "csv sheet"),
   add("reconcile", "Reconcile a statement", "git-compare-outline", "/settings/reconciliation/new", "pdf match tally"),
   add("export-ai", "Export for AI", "sparkles-outline", "/insights/export-for-ai", "chatgpt claude"),
   add("ai-setup", "Ask your AI assistant", "sparkles-outline", "/settings/ai-request", "use ai to set up ai-assisted setup chatgpt claude gemini suggestions paste reply"),
   add("update-balances", "Update balances", "scale-outline", "/settings/update-balances", "adjust balance correct card due utilisation outstanding bank wallet"),
   add("fix-my-data", "Data health", "medkit-outline", "/settings/fix-my-data", "fix my data clean correct duplicates transfers balance chatgpt claude ai"),
-  add("recycle", "Restore something deleted", "trash-outline", "/settings/recycle-bin", "undo empty recycle bin"),
   add("clean-up", "Clean up data", "brush-outline", "/settings/clean-up", "reset old"),
   // ── Settings ──
   { id: "hide-amounts", kind: "do", title: "Hide or show amounts", icon: "eye-off-outline", words: "privacy mask", action: "toggleAmounts" },
-  add("app-lock", "Turn on app lock", "lock-closed-outline", "/settings/security", "fingerprint face"),
+  add("app-lock", "Turn on app lock", "lock-closed-outline", "/settings/security", "fingerprint face biometric", { focus: "app-lock" }),
   add("notifications", "Change notifications", "notifications-outline", "/settings/notifications", "alerts"),
   add("calendar", "Sync to calendar", "calendar-outline", "/settings/calendar-sync", "dues"),
   add("home-cards", "Show or hide Home cards", "grid-outline", "/settings/customise", "customise"),
   add("reorder-cards", "Reorder Home cards", "reorder-four-outline", "/settings/customise", "move order arrange customise"),
   add("switch-off", "Switch off a feature or tab", "options-outline", "/settings/customise", "hide remove disable vault simulator insights hisaab loans investments together budget goals tab customise"),
-  add("region", "Change region or currency", "globe-outline", "/settings/region", "language date"),
-  add("fy", "Change financial year", "calendar-outline", "/settings/region", "april start"),
-  add("theme", "Change theme", "contrast-outline", SET, "dark light mode"),
+  add("region", "Change region or currency", "globe-outline", "/settings/region", "language date", { focus: "currency" }),
+  add("fy", "Change financial year", "calendar-outline", "/settings/region", "april start", { focus: "fy" }),
+  { id: "theme", kind: "do", title: "Change theme", icon: "contrast-outline", words: "dark light mode night appearance", action: "theme" },
+  // ── One setting inside a screen: the screen scrolls to it ──
+  set("auto-backup", "Automatic backup", "cloud-upload-outline", "/settings/backup-data", "auto-backup", "auto scheduled backup on off daily weekly"),
+  set("backup-frequency", "How often to back up", "time-outline", "/settings/backup-data", "auto-backup", "auto backup frequency interval every day week hours"),
+  set("stored-backups", "Saved automatic backups", "albums-outline", "/settings/backup-data", "stored-backups", "stored older backups list restore old auto"),
+  set("sms-reading", "Read transaction messages on or off", "chatbubbles-outline", "/settings/transaction-messages", "reading", "sms permission turn off stop reading access", "android"),
+  set("scan-range", "Scan older messages", "scan-outline", "/settings/transaction-messages", "scan", "sms date range past months rescan old", "android"),
+  set("my-name", "Your name in messages", "person-outline", "/settings/transaction-messages", "my-name", "own name self transfer sms", "android"),
+  set("dup-check", "Check for duplicates now", "copy-outline", "/settings/transaction-messages", "duplicates", "duplicate scan same twice double"),
+  set("notif-new", "New transaction alerts", "notifications-outline", "/settings/notifications", "new-tx", "notification sms background approve"),
+  set("notif-overdue", "Overdue payment alerts", "alarm-outline", "/settings/notifications", "overdue", "notification late bill digest"),
+  set("notif-upcoming", "Upcoming due alerts", "calendar-outline", "/settings/notifications", "upcoming", "notification dues bill reminder digest"),
+  set("notif-backup", "Backup done alerts", "cloud-done-outline", "/settings/notifications", "backup", "notification auto backup complete"),
+  set("notif-email", "Bank email alerts", "mail-outline", "/settings/notifications", "email", "notification inbox statement", "email-reading"),
+  set("number-grouping", "Lakh or million format", "text-outline", "/settings/region", "grouping", "number grouping lakh crore million commas indian"),
+  set("decimals", "Decimals in amounts", "calculator-outline", "/settings/region", "decimals", "paise decimal places rounding"),
+  set("short-amounts", "Short amounts like 1.2L", "contract-outline", "/settings/region", "short", "compact k lakh crore abbreviate"),
+  set("date-format", "Date format", "calendar-outline", "/settings/region", "date-format", "dd mm yyyy day month"),
+  set("timezone", "Timezone", "time-outline", "/settings/region", "timezone", "time zone ist"),
+  set("lock-when", "Lock when you leave Arth", "timer-outline", "/settings/security", "lock-when", "app lock timeout immediately minutes background"),
+  set("voice-behaviour", "Speak-back questions", "chatbubble-outline", "/settings/voice-input", "behaviour", "voice ask confirm questions"),
+  set("voice-sound", "Voice sound", "volume-high-outline", "/settings/voice-input", "sound", "voice tone beep"),
+  set("calendar-amounts", "Show amounts in calendar", "eye-outline", "/settings/calendar-sync", "amounts", "calendar privacy hide amount"),
+  set("email-alerts", "Check bank email alerts", "mail-outline", "/settings/email", "alerts", "email inbox transaction alerts missing", "email-reading"),
+  set("email-statements", "Read statements from email", "document-text-outline", "/settings/email", "statements", "email pdf bank card statement", "email-reading"),
+  set("email-disconnect", "Disconnect bank email", "log-out-outline", "/settings/email", "disconnect", "email remove stop gmail", "email-reading"),
+  go("gmail-filters", "Gmail filters", "funnel-outline", "/settings/email/connect", "email forwarding forward filter", { step: "filters" }, "email-reading"),
+  set("theme-row", "Theme", "contrast-outline", SET, "theme", "dark light mode night appearance"),
+  { id: "privacy", kind: "go", title: "Privacy policy", icon: "shield-checkmark-outline", words: "data what arth reads stores", url: "https://souravbaid.com/legal.html#privacy" },
+  { id: "terms", kind: "go", title: "Terms of use", icon: "reader-outline", words: "conditions legal", url: "https://souravbaid.com/legal.html#terms" },
   // ── Check-ins ──
   add("month-end", "Month-end check", "checkbox-outline", "/check-in/month-end", "balances"),
   add("bills-check", "Bills check", "receipt-outline", "/check-in/bills", "dues"),
@@ -227,7 +269,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   // ── Transactions ──
   go("tx", "All transactions", "receipt-outline", TX, "ledger history"),
   go("tx-credits", "Credits", "arrow-down-outline", TX, "money in received", { preset: "credits" }),
-  go("recycle-go", "Recycle bin", "trash-outline", "/settings/recycle-bin", "deleted"),
+  go("recycle-go", "Recycle bin", "trash-outline", "/settings/recycle-bin", "deleted restore something deleted undo recover"),
   // ── Accounts ──
   go("banks", "Bank accounts", "business-outline", "/reconciliation/bank-accounts", "savings balance"),
   go("cards", "Credit cards", "card-outline", "/reconciliation/credit-cards", "bill limit utilised"),
@@ -312,7 +354,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("upstox", "Upstox", "stats-chart-outline", "/settings/upstox-connect"),
   go("dhan", "Dhan", "pulse-outline", "/settings/dhan-connect", "dhanhq"),
   // ── About ──
-  go("help", "Help centre", "help-circle-outline", "/settings/help", "faq guide"),
+  go("help", "Help center", "help-circle-outline", "/settings/help", "faq guide"),
   go("disclosure", "SMS disclosure", "document-text-outline", "/settings/sms-disclosure", "privacy what arth reads"),
   go("licences", "Open-source licences", "code-slash-outline", "/settings/licenses"),
   go("all-settings", "Settings", "settings-outline", SET),
@@ -332,4 +374,70 @@ export function availableCatalog(): CatalogEntry[] {
     if (e.only === "email-reading") return getFlag("email_reading") && Platform.OS === "android";
     return true;
   });
+}
+
+/** Where a screen sits, as a short path for search results: "Settings › Backup and data". */
+const SETTINGS_PLACES: [string[], string][] = [
+  [["backup-data", "backup-restore", "import-excel", "reconciliation", "start-date", "recycle-bin", "dismissed-duplicates", "clean-up"], "Backup and data"],
+  [["transaction-messages", "sms-templates", "image-templates", "image-template", "sms-scan-runs", "iphone-bank-messages", "sms-disclosure"], "Transaction messages"],
+  [["email"], "Connections › Bank emails"],
+  [["connections", "kite-connect", "angel-connect", "zebpay-connect", "upstox-connect", "dhan-connect"], "Connections"],
+  [["ai", "ai-request", "ai-history", "on-device-ai", "ai-suggestions"], "AI"],
+  [["account-master", "account-add", "account-detail", "duplicate-accounts"], "Accounts"],
+  [["categories", "category-edit", "category-organise"], "Categories"],
+  [["payment-modes", "payment-mode-edit"], "Payment modes"],
+  [["merchants", "merchant-detail", "merchant-categories"], "Merchants"],
+  [["recurring-rules", "recurring-rule-detail"], "Reminders"],
+  [["smart-rules"], "Smart rules"],
+  [["fix-my-data", "update-balances", "transfer-review", "data-health-issue"], "Data health"],
+  [["budget-config"], "Budgets"],
+  [["tags"], "Tags"],
+  [["household"], "Household"],
+  [["region"], "Region"],
+  [["notifications"], "Notifications"],
+  [["calendar-sync"], "Calendar sync"],
+  [["customise"], "Customise Arth"],
+  [["security"], "Security"],
+  [["voice-input"], "Voice input"],
+  [["audit-log"], "Audit log"],
+  [["help", "licenses"], "Help and about"],
+  [["speed"], "Speed diagnostics"],
+];
+const AREAS: [string, string][] = [
+  ["/(tabs)/expenses", "Transactions"],
+  ["/(tabs)/budget", "Budget"],
+  ["/(tabs)/goals", "Goals"],
+  ["/(tabs)/settings", "Settings"],
+  ["/expense", "Transactions"],
+  ["/budget", "Budget"],
+  ["/goals", "Goals"],
+  ["/insights", "Insights"],
+  ["/investments", "Investments"],
+  ["/reconciliation", "Accounts"],
+  ["/vault", "Vault"],
+  ["/hisaab", "Hisaab"],
+  ["/together", "Together"],
+  ["/loans", "Loans"],
+  ["/simulator", "Simulator"],
+  ["/check-in", "Check-ins"],
+  ["/summary", "My Month"],
+  ["/demat", "Investments"],
+];
+
+export function whereItLives(entry: Pick<CatalogEntry, "target" | "action" | "url" | "title">): string | undefined {
+  if (entry.action === "theme") return "Settings";
+  if (entry.url) return "Settings › Help and about";
+  const path = entry.target?.pathname;
+  if (!path) return undefined;
+  let where: string | undefined;
+  const m = /^\/settings\/([^/]+)/.exec(path);
+  if (m) {
+    const place = SETTINGS_PLACES.find(([pages]) => pages.includes(m[1]))?.[1];
+    where = place ? `Settings › ${place}` : "Settings";
+  } else {
+    where = AREAS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))?.[1];
+  }
+  // "Settings › Tags" under a result called Tags says nothing new.
+  if (!where || where.toLowerCase().endsWith(entry.title.toLowerCase())) return undefined;
+  return where;
 }

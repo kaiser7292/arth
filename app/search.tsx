@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, SectionList, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, SectionList, TextInput, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ScreenContainer, Text, useToast } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import {
+  catalogResult,
   clearRecentSearchResults,
   getRecentSearchResults,
   rememberSearchResult,
@@ -58,7 +59,7 @@ export default function SearchScreen() {
     const byId = new Map(availableCatalog().map((e) => [e.id, e]));
     return SUGGESTED_ACTION_IDS.flatMap((id) => {
       const e = byId.get(id);
-      return e ? [{ key: `catalog:${e.id}`, title: e.title, icon: e.icon, target: e.target, action: e.action } as SearchResult] : [];
+      return e ? [catalogResult(e)] : [];
     });
   }, []);
 
@@ -69,9 +70,10 @@ export default function SearchScreen() {
         ...(recent.length > 0 ? [{ key: "recent", title: "Recent", data: recent }] : []),
       ];
     }
-    const { actions, screens } = searchCatalog(query);
+    const { actions, screens, settings } = searchCatalog(query);
     return [
       ...(actions.length > 0 ? [{ key: "do", title: "Do", data: actions }] : []),
+      ...(settings.length > 0 ? [{ key: "settings", title: "Settings", data: settings }] : []),
       ...(screens.length > 0 ? [{ key: "go", title: "Go to", data: screens }] : []),
       ...groups.map((g) => ({ key: g.key, title: g.title, total: g.total, seeAll: g.seeAll, data: g.results })),
     ];
@@ -86,9 +88,18 @@ export default function SearchScreen() {
         router.back();
         return;
       }
+      if (r.url) {
+        Linking.openURL(r.url).catch(() => {});
+        return;
+      }
+      if (r.action === "theme") {
+        router.push({ pathname: "/(tabs)/settings", params: { focus: "theme", request: String(Date.now()) } } as Href);
+        return;
+      }
       if (!r.target) return;
       // A new value each time, so the same action works again with the Transactions tab already open.
-      const params = r.target.pathname === "/(tabs)/expenses" ? { ...r.target.params, request: String(Date.now()) } : r.target.params;
+      // Settings, a tab that stays open, needs the same so it scrolls to the setting again.
+      const params = r.target.pathname === "/(tabs)/expenses" || r.target.pathname === "/(tabs)/settings" ? { ...r.target.params, request: String(Date.now()) } : r.target.params;
       router.push({ pathname: r.target.pathname, params } as Href);
     },
     [router, toast],
