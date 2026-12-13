@@ -24,7 +24,7 @@ Deleting in Arth happens in **two steps**. The first delete moves the item to th
 
 ## Where to find it
 
-**Settings tab → Backup and Data → Recycle bin.**
+**Settings tab → Backup and data → Recycle bin.**
 
 ## The three tabs
 

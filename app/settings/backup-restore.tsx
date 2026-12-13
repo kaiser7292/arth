@@ -35,6 +35,7 @@ import {
 import type { BackupScheduleSettings, ScheduledBackupInfo } from "@/services/backup-schedule";
 import { useTheme } from "@/hooks/use-theme";
 import { tint } from "@/constants/brand";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 type Mode = "menu" | "backup" | "restore";
 
@@ -51,12 +52,23 @@ const FREQ_OPTIONS = [
  * Back up and restore. Backup and data shows this same screen with its "Your data" links as the
  * footer (board "Backup and data": one screen), so the two are never out of step.
  */
-export default function BackupRestoreScreen({ header, footer }: { header?: React.ReactNode; footer?: React.ReactNode } = {}) {
+/** Backup and data passes its status card as `header`, with the buttons that start a backup or a restore. */
+type HeaderActions = { backUp: () => void; restore: () => void };
+
+export default function BackupRestoreScreen({
+  header,
+  footer,
+}: { header?: React.ReactNode | ((actions: HeaderActions) => React.ReactNode); footer?: React.ReactNode } = {}) {
+  const scrollRef = useRef<ScrollView>(null);
   const router = useRouter();
   const alert = useAlert();
   const { colors } = useColorScheme();
   const theme = useTheme();
-  const [mode, setMode] = useState<Mode>("menu");
+  // Opened at a step (from "Not backed up", the Back up button or search): Back and Done return to
+  // where it was opened from, not to this screen's menu.
+  const { start, focus } = useLocalSearchParams<{ start?: string; focus?: string }>();
+  const openedAt: Mode | null = start === "backup" || start === "restore" ? start : null;
+  const [mode, setMode] = useState<Mode>(openedAt ?? "menu");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -91,8 +103,8 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
   // Scheduled backup state
   const [schedSettings, setSchedSettings] = useState<BackupScheduleSettings>(() => getBackupScheduleSettings());
   const [schedBackups, setSchedBackups] = useState<ScheduledBackupInfo[]>([]);
-  /** The stored backups list starts folded away. */
-  const [showStored, setShowStored] = useState(false);
+  /** The stored backups list starts folded away, unless search asked for it. */
+  const [showStored, setShowStored] = useState(focus === "stored-backups");
   const [restoringScheduled, setRestoringScheduled] = useState<string | null>(null);
 
   const reloadSchedBackups = useCallback(() => {
@@ -268,14 +280,25 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
     setFileError(null);
   }, []);
 
+  const leaveStep = useCallback(() => {
+    if (openedAt && router.canGoBack()) router.back();
+    else resetState();
+  }, [openedAt, router, resetState]);
+
+  const ownHeader = typeof header === "function";
+
   return (
     <>
     <ScreenContainer padTop={false} keyboardAware>
-      <ScrollView className="flex-1 px-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {header}
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1 px-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {mode === "menu" && (typeof header === "function" ? header({ backUp: () => setMode("backup"), restore: () => setMode("restore") }) : header)}
         {/* Menu */}
         {mode === "menu" && (
           <View className="py-4">
+            {/* With Backup and data's status card, its two buttons do this. */}
+            {!ownHeader && (
+            <>
             <Text className="text-meta text-muted-foreground mb-6">
               Create encrypted backups of your data or restore from a previous backup.
             </Text>
@@ -316,39 +339,34 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
               <Ionicons name="chevron-forward" size={20} color={theme.mutedForeground} />
             </Pressable>
 
-            <View className="mt-4 p-3 rounded-control bg-warning/8">
-              <Text className="text-body font-medium mb-1" style={{ color: theme.warning }}>
-                Keep your password safe
-              </Text>
-              <Text className="text-label text-muted-foreground">
-                Without your backup password, the backup cannot be restored.
-                There is no recovery mechanism.
-              </Text>
-            </View>
+            </>
+            )}
 
             {/* Scheduled Backup */}
-            <View className="mt-6">
+            <View className={ownHeader ? "" : "mt-6"}>
               <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-                Scheduled Backup
+                Automatic backup
               </Text>
 
               {/* Toggle */}
-              <View className="flex-row items-center p-4 mb-3 rounded-control border border-border">
-                <View className="flex-1 mr-4">
-                  <Text className="text-body font-semibold text-foreground">
-                    Auto backup
-                  </Text>
-                  <Text className="text-label text-muted-foreground mt-0.5">
-                    Saves a backup automatically at the chosen interval, even when the app is closed
-                  </Text>
+              <FocusTarget id="auto-backup" also={schedBackups.length > 0 ? undefined : ["stored-backups"]}>
+                <View className="flex-row items-center p-4 mb-3 rounded-control border border-border">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-body font-semibold text-foreground">
+                      Auto backup
+                    </Text>
+                    <Text className="text-label text-muted-foreground mt-0.5">
+                      Saves a backup automatically at the chosen interval, even when the app is closed
+                    </Text>
+                  </View>
+                  <Switch
+                    value={schedSettings.enabled}
+                    onValueChange={handleToggleScheduled}
+                    trackColor={{ false: theme.border, true: theme.primary }}
+                    thumbColor={schedSettings.enabled ? "#FFFFFF" : "#FFFFFF"}
+                  />
                 </View>
-                <Switch
-                  value={schedSettings.enabled}
-                  onValueChange={handleToggleScheduled}
-                  trackColor={{ false: theme.border, true: theme.primary }}
-                  thumbColor={schedSettings.enabled ? "#FFFFFF" : "#FFFFFF"}
-                />
-              </View>
+              </FocusTarget>
 
               {schedSettings.enabled && (
                 <>
@@ -400,17 +418,19 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
               {/* Stored backups list */}
               {schedBackups.length > 0 && (
                 <>
-                  <Pressable
-                    onPress={() => setShowStored((v) => !v)}
-                    className="flex-row items-center py-1 mb-2"
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: showStored }}
-                  >
-                    <Text className="text-label text-muted-foreground flex-1">
-                      {schedBackups.length} stored backup{schedBackups.length !== 1 ? "s" : ""} · newest first, the newest 3 are kept
-                    </Text>
-                    <Ionicons name={showStored ? "chevron-up" : "chevron-down"} size={16} color={theme.mutedForeground} />
-                  </Pressable>
+                  <FocusTarget id="stored-backups">
+                    <Pressable
+                      onPress={() => setShowStored((v) => !v)}
+                      className="flex-row items-center py-1 mb-2"
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: showStored }}
+                    >
+                      <Text className="text-label text-muted-foreground flex-1">
+                        {schedBackups.length} stored backup{schedBackups.length !== 1 ? "s" : ""} · newest first, the newest 3 are kept
+                      </Text>
+                      <Ionicons name={showStored ? "chevron-up" : "chevron-down"} size={16} color={theme.mutedForeground} />
+                    </Pressable>
+                  </FocusTarget>
                   {showStored && schedBackups.map((b) => (
                     <View
                       key={b.filePath}
@@ -455,7 +475,7 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
         {/* Create backup */}
         {mode === "backup" && !backupResult && (
           <View className="py-4">
-            <Pressable onPress={resetState} className="flex-row items-center mb-4">
+            <Pressable onPress={leaveStep} className="flex-row items-center mb-4">
               <Ionicons name="arrow-back" size={20} color={theme.data.series[3]} />
               <Text className="ml-2 font-medium" style={{ color: theme.primary }}>
                 Back
@@ -465,9 +485,16 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
             <Text className="text-title font-bold text-foreground mb-2">
               Create backup
             </Text>
-            <Text className="text-meta text-muted-foreground mb-6">
-              Set a password to encrypt your backup. You'll need this password to restore.
+            <Text className="text-meta text-muted-foreground mb-3">
+              Set a password to encrypt your backup. You&apos;ll need this password to restore.
             </Text>
+            {/* Said here, where the password is set (it was on the menu, far from the field). */}
+            <View className="p-3 rounded-control bg-warning/8 mb-5">
+              <Text className="text-label text-muted-foreground">
+                <Text className="text-label font-semibold" style={{ color: theme.warning }}>Keep this password safe. </Text>
+                Without it the backup can&apos;t be restored, and there&apos;s no way to recover it.
+              </Text>
+            </View>
 
             <Text className="text-body font-medium text-foreground mb-1">
               Password
@@ -578,7 +605,7 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
                 onPress={() => {
                   if (backupResult?.filePath) cleanupBackupFile(backupResult.filePath);
                   pendingBackupFileRef.current = null;
-                  resetState();
+                  leaveStep();
                 }}
                 variant="ghost"
               />
@@ -589,7 +616,7 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
         {/* Restore */}
         {mode === "restore" && !restoreResult && (
           <View className="py-4">
-            <Pressable onPress={resetState} className="flex-row items-center mb-4">
+            <Pressable onPress={leaveStep} className="flex-row items-center mb-4">
               <Ionicons name="arrow-back" size={20} color={theme.data.series[3]} />
               <Text className="ml-2 font-medium" style={{ color: theme.primary }}>
                 Back
@@ -728,8 +755,9 @@ export default function BackupRestoreScreen({ header, footer }: { header?: React
             />
           </View>
         )}
-        {footer}
+        {mode === "menu" && footer}
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
     </>
   );

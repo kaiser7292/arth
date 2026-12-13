@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Text } from "@/components/ui";
 import { View, Pressable, Switch, ScrollView, ActivityIndicator } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -20,8 +20,10 @@ import {
 } from "@/services/biometric-lock";
 import { useAlert } from "@/hooks/use-alert";
 import { useTheme } from "@/hooks/use-theme";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 export default function SecuritySettingsScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   
   const theme = useTheme();
   const accentColor = theme.primary;
@@ -114,62 +116,67 @@ export default function SecuritySettingsScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         <View className="px-4 py-4">
-          <Card className="mb-4">
-            <View className="flex-row items-center py-3">
-              <View className="w-10 h-10 rounded-control items-center justify-center" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
-                <Ionicons name="finger-print-outline" size={20} color={accentColor} />
+          <FocusTarget id="app-lock" also={enabled ? undefined : ["lock-when"]}>
+            <Card className="mb-4">
+              <View className="flex-row items-center py-3">
+                <View className="w-10 h-10 rounded-control items-center justify-center" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
+                  <Ionicons name="finger-print-outline" size={20} color={accentColor} />
+                </View>
+                <View className="flex-1 ml-3">
+                  <Text className="text-body text-foreground font-semibold">
+                    App lock
+                  </Text>
+                  <Text className="text-label text-faint-foreground mt-0.5">
+                    {canEnable
+                      ? `Use ${biometricLabel} to unlock Arth`
+                      : !hasHardware
+                      ? "This device has no biometric hardware"
+                      : "Set up biometric or passcode on your device first"}
+                  </Text>
+                </View>
+                {busy ? (
+                  <ActivityIndicator size="small" color={accentColor} />
+                ) : (
+                  <Switch
+                    value={enabled}
+                    onValueChange={onToggle}
+                    disabled={!canEnable && !enabled}
+                    trackColor={{ false: theme.border, true: accentColor }}
+                  />
+                )}
               </View>
-              <View className="flex-1 ml-3">
-                <Text className="text-body text-foreground font-semibold">
-                  App lock
-                </Text>
-                <Text className="text-label text-faint-foreground mt-0.5">
-                  {canEnable
-                    ? `Use ${biometricLabel} to unlock Arth`
-                    : !hasHardware
-                    ? "This device has no biometric hardware"
-                    : "Set up biometric or passcode on your device first"}
-                </Text>
-              </View>
-              {busy ? (
-                <ActivityIndicator size="small" color={accentColor} />
-              ) : (
-                <Switch
-                  value={enabled}
-                  onValueChange={onToggle}
-                  disabled={!canEnable && !enabled}
-                  trackColor={{ false: theme.border, true: accentColor }}
-                />
-              )}
-            </View>
-          </Card>
+            </Card>
+          </FocusTarget>
 
           {enabled && (
             <>
-              <Card title="Lock when you leave Arth" className="mb-4">
-                {LOCK_TIMEOUT_OPTIONS.map((opt) => (
-                  <Pressable
-                    key={opt}
-                    onPress={() => onSelectTimeout(opt)}
-                    className="flex-row items-center py-3 border-b border-border last:border-b-0"
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: timeout === opt }}
-                  >
-                    <Ionicons name={timeout === opt ? "radio-button-on" : "radio-button-off"} size={20} color={timeout === opt ? accentColor : theme.mutedForeground} style={{ marginRight: 12 }} />
-                    <View className="flex-1">
-                      <Text className="text-body text-foreground">
-                        {LOCK_TIMEOUT_LABELS[opt]}
-                      </Text>
-                    </View>
-                  </Pressable>
-                ))}
-                <Text className="text-label text-faint-foreground mt-3">
-                  "Never" means Arth only locks on cold start (after closing the app completely).
-                  Any other option also locks when the app is backgrounded for that long.
-                </Text>
-              </Card>
+              <FocusTarget id="lock-when">
+                <Card title="Lock when you leave Arth" className="mb-4">
+                  {LOCK_TIMEOUT_OPTIONS.map((opt) => (
+                    <Pressable
+                      key={opt}
+                      onPress={() => onSelectTimeout(opt)}
+                      className="flex-row items-center py-3 border-b border-border last:border-b-0"
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: timeout === opt }}
+                    >
+                      <Ionicons name={timeout === opt ? "radio-button-on" : "radio-button-off"} size={20} color={timeout === opt ? accentColor : theme.mutedForeground} style={{ marginRight: 12 }} />
+                      <View className="flex-1">
+                        <Text className="text-body text-foreground">
+                          {LOCK_TIMEOUT_LABELS[opt]}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                  <Text className="text-label text-faint-foreground mt-3">
+                    "Never" means Arth only locks on cold start (after closing the app completely).
+                    Any other option also locks when the app is backgrounded for that long.
+                  </Text>
+                </Card>
+              </FocusTarget>
 
               <Card className="mb-4">
                 <Pressable onPress={onLockNow} className="flex-row items-center py-3">
@@ -195,6 +202,7 @@ export default function SecuritySettingsScreen() {
           </Text>
         </View>
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

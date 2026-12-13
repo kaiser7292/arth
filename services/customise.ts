@@ -92,6 +92,15 @@ const PATH_PARTS: [string, PartId][] = [
   ["/(tabs)/goals", "goals"],
 ];
 
+/** What keeps a screen hidden: the first part it belongs to that's off (Loans Payoff sits in Loans and Goals). */
+export function offPartForPath(pathname: string): PartId | null {
+  return PATH_PARTS.find(([prefix, id]) => (pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(`${prefix}-`)) && !isPartOn(id))?.[1] ?? null;
+}
+
+export function partLabel(id: PartId): string {
+  return [...FEATURES, ...TABS, ...INNER_TABS].find((p) => p.id === id)?.label ?? id;
+}
+
 /** Whether a screen belongs to something that's on. Search leaves out the ones that aren't. */
 export function isPathOn(pathname: string): boolean {
   return PATH_PARTS.every(([prefix, id]) => !(pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(`${prefix}-`)) || isPartOn(id));

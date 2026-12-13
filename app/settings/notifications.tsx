@@ -5,7 +5,7 @@
  * Requests notification permission on first enable.
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { emailReadingAvailable, getConnectedAddress } from "@/services/email/settings";
 
 import { View, Switch, ScrollView } from "react-native";
@@ -33,6 +33,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { syncTransactionAlertTasks } from "@/services/transaction-alerts";
 import { drawsOwnDivider } from "@/components/ui/Rows";
 import { tint } from "@/constants/brand";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 interface NotifToggleProps {
   icon: keyof typeof Ionicons.glyphMap;
@@ -76,6 +77,7 @@ function NotifToggle({ icon, iconColor, title, subtitle, category, enabled, onTo
 }
 
 export default function NotificationPreferencesScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   const alert = useAlert();
   
   const theme = useTheme();
@@ -133,7 +135,8 @@ export default function NotificationPreferencesScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         <View className="px-4 pt-5 pb-3">
           <Text className="text-heading font-bold text-foreground">
             Notification Preferences
@@ -163,47 +166,55 @@ export default function NotificationPreferencesScreen() {
 
         <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mx-4 mb-2">Money</Text>
         <Card className="mx-4 mb-3">
-          <NotifToggle
-            icon="chatbubble-ellipses-outline"
-            iconColor={theme.primary}
-            title="New transactions"
-            subtitle="Checks bank SMS in the background (about every 30 min) and lets you approve or reject from the notification"
-            category="new_transaction"
-            enabled={newTransaction}
-            onToggle={handleToggle}
-          />
-
-          {emailConnected && (
+          <FocusTarget id="new-tx" also={emailConnected ? undefined : ["email"]}>
             <NotifToggle
-              icon="mail-outline"
+              icon="chatbubble-ellipses-outline"
               iconColor={theme.primary}
-              title="Bank emails"
-              subtitle="Once per email check, only when something needs you: a missing transaction, a statement or details to add"
-              category="bank_emails"
-              enabled={bankEmails}
+              title="New transactions"
+              subtitle="Checks bank SMS in the background (about every 30 min) and lets you approve or reject from the notification"
+              category="new_transaction"
+              enabled={newTransaction}
               onToggle={handleToggle}
             />
+          </FocusTarget>
+
+          {emailConnected && (
+            <FocusTarget id="email">
+              <NotifToggle
+                icon="mail-outline"
+                iconColor={theme.primary}
+                title="Bank emails"
+                subtitle="Once per email check, only when something needs you: a missing transaction, a statement or details to add"
+                category="bank_emails"
+                enabled={bankEmails}
+                onToggle={handleToggle}
+              />
+            </FocusTarget>
           )}
 
-          <NotifToggle
-            icon="alert-circle-outline"
-            iconColor={theme.danger}
-            title="Overdue payments"
-            subtitle="Daily 9:10 AM digest when payments are overdue"
-            category="overdue_forecast"
-            enabled={overdue}
-            onToggle={handleToggle}
-          />
+          <FocusTarget id="overdue">
+            <NotifToggle
+              icon="alert-circle-outline"
+              iconColor={theme.danger}
+              title="Overdue payments"
+              subtitle="Daily 9:10 AM digest when payments are overdue"
+              category="overdue_forecast"
+              enabled={overdue}
+              onToggle={handleToggle}
+            />
+          </FocusTarget>
 
-          <NotifToggle
-            icon="time-outline"
-            iconColor={theme.warning}
-            title="Upcoming dues"
-            subtitle="Daily 9:10 AM digest for payments due within 2 days"
-            category="upcoming_due"
-            enabled={upcoming}
-            onToggle={handleToggle}
-          />
+          <FocusTarget id="upcoming">
+            <NotifToggle
+              icon="time-outline"
+              iconColor={theme.warning}
+              title="Upcoming dues"
+              subtitle="Daily 9:10 AM digest for payments due within 2 days"
+              category="upcoming_due"
+              enabled={upcoming}
+              onToggle={handleToggle}
+            />
+          </FocusTarget>
 
         </Card>
 
@@ -220,15 +231,17 @@ export default function NotificationPreferencesScreen() {
 
         <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mx-4 mb-2">App</Text>
         <Card className="mx-4 mb-3">
-          <NotifToggle
-            icon="cloud-upload-outline"
-            iconColor={theme.primary}
-            title="Auto-backup"
-            subtitle="When a scheduled backup completes"
-            category="scheduled_backup"
-            enabled={scheduledBackup}
-            onToggle={handleToggle}
-          />
+          <FocusTarget id="backup">
+            <NotifToggle
+              icon="cloud-upload-outline"
+              iconColor={theme.primary}
+              title="Auto-backup"
+              subtitle="When a scheduled backup completes"
+              category="scheduled_backup"
+              enabled={scheduledBackup}
+              onToggle={handleToggle}
+            />
+          </FocusTarget>
         </Card>
 
         <View className="mx-4 px-3 py-2.5 rounded-card" style={{ backgroundColor: theme.alpha("warning", 0.08) }}>
@@ -237,6 +250,7 @@ export default function NotificationPreferencesScreen() {
           </Text>
         </View>
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

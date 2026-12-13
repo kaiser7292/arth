@@ -43,7 +43,7 @@ These are just starting points. If you eat out on Swiggy but buy groceries on it
 
 ## See and change the rules
 
-**Settings → Transactions → Merchants** lists every rule:
+**Settings → Merchants** lists every rule:
 
 - **Built-in**: shipped with Arth, unchanged.
 - **Edited**: a built-in rule you changed or turned off.
@@ -70,7 +70,7 @@ If you change the same merchant to the same category **3 times**, Arth starts fi
 
 ## Override everything with Smart Rules
 
-For full control, use **Smart Rules** (Settings → Automation → Smart Rules). A Smart Rule always wins over the built-in rules, your merchant categories and anything Arth learned, and it can do more than set a category: match on amount, account or SMS text, add tags, split with someone, or auto-approve. For example: *IF merchant contains "swiggy" AND amount is over ₹1,000 THEN category is Dining Out*.
+For full control, use **Smart Rules** (Settings → Smart rules). A Smart Rule always wins over the built-in rules, your merchant categories and anything Arth learned, and it can do more than set a category: match on amount, account or SMS text, add tags, split with someone, or auto-approve. For example: *IF merchant contains "swiggy" AND amount is over ₹1,000 THEN category is Dining Out*.
 
 ## The order Arth checks
 

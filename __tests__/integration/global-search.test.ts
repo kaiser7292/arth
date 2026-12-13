@@ -63,13 +63,17 @@ import {
   clearRecentSearchResults,
   dateWordsIn,
   closeNames,
+  didYouMean,
   getRecentSearchResults,
+  switchedOffResult,
   rememberSearchResult,
   searchCatalog,
   searchData,
   withoutActionWords,
 } from "../../services/global-search";
-import { SEARCH_CATALOG, SUGGESTED_ACTION_IDS } from "../../services/search-catalog";
+import { SEARCH_CATALOG, SETTINGS_SUGGESTED_IDS, SUGGESTED_ACTION_IDS, whereItLives } from "../../services/search-catalog";
+import { setPartOn } from "../../services/customise";
+import { PRIVACY_POLICY_URL, TERMS_URL } from "../../components/sms/SmsDisclosure";
 import { createVaultEntry } from "../../services/vault";
 
 const USER = DEFAULT_USER_ID;
@@ -162,6 +166,112 @@ describe("the catalog", () => {
     expect(searchCatalog("emi").screens.map((a) => a.title)).toContain("Loans");
     expect(searchCatalog("passwrd").screens.map((a) => a.title)).toContain("Vault");
     expect(searchCatalog("where did my money go").screens.map((a) => a.title)).toContain("Spending split");
+  });
+});
+
+describe("settings in search", () => {
+  // Every entry, whatever this test phone is: the rows that only show on Android or with email are checked too.
+  const top = (q: string) => {
+    const r = searchCatalog(q, SEARCH_CATALOG);
+    return [...r.actions, ...r.settings, ...r.screens];
+  };
+  const firstSetting = (q: string) => searchCatalog(q, SEARCH_CATALOG).settings[0]?.title;
+
+  it("finds the setting inside a screen by the words people use", () => {
+    expect(firstSetting("auto backup")).toBe("Automatic backup");
+    expect(firstSetting("how often backup")).toBe("How often to back up");
+    expect(firstSetting("lakh format")).toBe("Lakh or million format");
+    expect(firstSetting("decimals")).toBe("Decimals in amounts");
+    expect(firstSetting("timezone")).toBe("Timezone");
+    expect(firstSetting("my name in sms")).toBe("Your name in messages");
+    expect(firstSetting("overdue alerts")).toBe("Overdue payment alerts");
+    expect(firstSetting("lock timeout")).toBe("Lock when you leave Arth");
+    expect(firstSetting("voice sound")).toBe("Voice sound");
+    expect(firstSetting("disconnect email")).toBe("Disconnect bank email");
+    expect(top("dark mode")[0]?.title).toBe("Change theme");
+    expect(top("fingerprint").map((r) => r.title)).toContain("Turn on app lock");
+    expect(top("privacy policy")[0]?.title).toBe("Privacy policy");
+  });
+
+  it("each setting says which row to scroll to, and links are the real pages", () => {
+    for (const e of SEARCH_CATALOG.filter((x) => x.kind === "setting")) expect(e.target?.params?.focus).toBeTruthy();
+    expect(SEARCH_CATALOG.find((e) => e.id === "privacy")?.url).toBe(PRIVACY_POLICY_URL);
+    expect(SEARCH_CATALOG.find((e) => e.id === "terms")?.url).toBe(TERMS_URL);
+  });
+
+  it("every setting search lands on is marked on its screen", () => {
+    const appDir = path.join(__dirname, "../../app");
+    const fileFor = (pathname: string) => {
+      const direct = path.join(appDir, `${pathname}.tsx`);
+      return fs.existsSync(direct) ? direct : path.join(appDir, pathname, "index.tsx");
+    };
+    const missing = SEARCH_CATALOG.filter((e) => e.target?.params?.focus).filter((e) => {
+      const file = fileFor(e.target!.pathname);
+      let src = fs.readFileSync(file, "utf8");
+      // A screen built from another (Backup and data shows the backup screen): look in that one too.
+      for (const m of src.matchAll(/from "\.\/([\w-]+)"/g)) {
+        const other = path.join(path.dirname(file), `${m[1]}.tsx`);
+        if (fs.existsSync(other)) src += fs.readFileSync(other, "utf8");
+      }
+      const id = e.target!.params!.focus;
+      return !src.includes(`<FocusTarget id="${id}"`);
+    }).map((e) => `${e.id}: ${e.target!.pathname} has no FocusTarget "${e.target!.params!.focus}"`);
+    expect(missing).toEqual([]);
+  });
+
+  it("says where each result lives", () => {
+    const sub = (q: string, title: string) => top(q).find((r) => r.title === title)?.subtitle;
+    expect(sub("auto backup", "Automatic backup")).toBe("Settings › Backup and data");
+    expect(sub("gmail filters", "Gmail filters")).toBe("Settings › Connections › Bank emails");
+    expect(sub("edit transaction", "Edit a transaction")).toBe("Transactions");
+    // Nothing that only repeats the title.
+    expect(whereItLives({ title: "Tags", target: { pathname: "/settings/tags" } })).toBeUndefined();
+  });
+
+  it("back up and restore open Backup and data, and the recycle bin is listed once", () => {
+    const backup = SEARCH_CATALOG.find((e) => e.id === "backup")!;
+    expect(backup.target).toEqual({ pathname: "/settings/backup-data", params: { start: "backup" } });
+    expect(SEARCH_CATALOG.find((e) => e.id === "restore")!.target?.params?.start).toBe("restore");
+    const recycle = top("recycle bin").filter((r) => r.target?.pathname === "/settings/recycle-bin");
+    expect(recycle).toHaveLength(1);
+    const titles = SEARCH_CATALOG.map((e) => e.title);
+    expect(titles).toContain("Help center");
+  });
+});
+
+describe("search extras", () => {
+  it("a switched-off feature says so, and leads to its switch", () => {
+    setPartOn("vault", false);
+    try {
+      const hint = switchedOffResult("vault", searchCatalog("vault").best);
+      expect(hint?.title).toBe("Vault is switched off");
+      expect(hint?.target).toEqual({ pathname: "/settings/customise", params: { focus: "part-vault" } });
+      // A loose match isn't worth a hint.
+      expect(switchedOffResult("open", 0)).toBeNull();
+    } finally {
+      setPartOn("vault", true);
+    }
+    expect(switchedOffResult("vault", 0)).toBeNull();
+  });
+
+  it("names the part that's actually off when a screen sits in two", () => {
+    setPartOn("goals", false);
+    try {
+      expect(switchedOffResult("loan payoff plan", 0)?.title).toBe("Goals is switched off");
+    } finally {
+      setPartOn("goals", true);
+    }
+  });
+
+  it("suggests the corrected words when nothing matched", () => {
+    expect(didYouMean("bakcupp", SEARCH_CATALOG)).toBe("backup");
+    expect(didYouMean("notificashuns", SEARCH_CATALOG)).toBeNull();
+    expect(didYouMean("backup", SEARCH_CATALOG)).toBeNull();
+  });
+
+  it("opened from Settings, it suggests settings that exist", () => {
+    const ids = SEARCH_CATALOG.map((e) => e.id);
+    for (const id of SETTINGS_SUGGESTED_IDS) expect(ids).toContain(id);
   });
 });
 

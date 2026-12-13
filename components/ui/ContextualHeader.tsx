@@ -29,9 +29,11 @@ interface Props {
   rightSlot?: ReactNode;
   /** Search and Hide amounts after the screen's own icons. Off where the screen has its own (Home). */
   globalActions?: boolean;
+  /** Where search was opened from, so it suggests what fits ("settings"). */
+  searchFrom?: string;
 }
 
-export function ContextualHeader({ title, subtitle, badge, rightActions, rightSlot, globalActions = true }: Props) {
+export function ContextualHeader({ title, subtitle, badge, rightActions, rightSlot, globalActions = true, searchFrom }: Props) {
   const theme = useTheme();
 
   const badgeColors = badge
@@ -100,7 +102,7 @@ export function ContextualHeader({ title, subtitle, badge, rightActions, rightSl
             />
           </Pressable>
         ))}
-        {globalActions && <HeaderGlobalActions color={theme.mutedForeground} />}
+        {globalActions && <HeaderGlobalActions color={theme.mutedForeground} searchFrom={searchFrom} />}
       </View>
     </View>
   );

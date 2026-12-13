@@ -33,7 +33,7 @@ Arth is a private finance tracker that runs on your phone. No account, no sign-u
 
 1. **Expenses arrive three ways.** Arth reads your bank SMS automatically, you tap the **+** button and log one yourself, or you tap the **mic** and say it.
 2. **You review before anything counts.** Auto-detected transactions land in the **Review Queue** on the Home tab. Nothing enters your budget or account balance until you approve it. **Catch up** lets you swipe through them one at a time.
-3. **Your data is yours.** Any time in **Settings tab → Backup and Data → Back up or restore**, you can export an encrypted backup file. Restore it on any device.
+3. **Your data is yours.** Any time in **Settings tab → Backup and data → Back up now**, you can export an encrypted backup file. Restore it on any device.
 
 ## The five tabs
 
@@ -64,11 +64,11 @@ My Month keeps money with other people apart from income and spending. On a bill
 ## Your first week (in order)
 
 1. **Onboarding** - set your region and financial year (default: April for India), choose your categories, add your monthly take-home pay, allow SMS reading if you want auto-detection, set a few budgets, and turn on app lock and notifications. Every step can be skipped. Moving phones? Tap **Restore from a backup** on the first screen.
-2. **Add your accounts.** Settings tab → Data Management → Accounts → **+**. Add savings, credit cards, wallets, loans, demat, pension - everything your money moves through. Add fixed deposits from the Investments card on Home.
+2. **Add your accounts.** Settings tab → Accounts → **+**. Add savings, credit cards, wallets, loans, demat, pension - everything your money moves through. Add fixed deposits from the Investments card on Home.
 3. **Turn on SMS detection** (if you skipped it). Settings tab → Transactions → Transaction Messages → **Enable**.
 4. **Open the Review Queue** after a day - approve what Arth auto-captured. This is the main loop of Arth.
 5. **Set one budget.** Budget tab → tap a category → set a monthly cap. Watch it fill up over the month.
-6. **Create your first backup.** Settings tab → Backup and Data → Back up or restore → **Create encrypted backup**. Save the `.arth` file somewhere safe (Drive, email to yourself, etc.). You can also turn on **Auto backup** on the same screen.
+6. **Create your first backup.** Settings tab → Backup and data → Back up now → **Create encrypted backup**. Save the `.arth` file somewhere safe (Drive, email to yourself, etc.). You can also turn on **Auto backup** on the same screen.
 
 ## Common situations
 

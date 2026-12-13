@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { emailReadingAvailable, getConnectedAddress } from "@/services/email/settings";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -28,6 +28,7 @@ import { countUnrecognisedSms } from "@/services/sms/user-sms-templates";
 import { getStartDate } from "@/services/start-date";
 import { formatDisplayDate } from "@/utils/date";
 import { accountNumberTail } from "@/utils/account-number";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 const PRESETS = [
   { value: "7", label: "Last 7 days", days: 7 },
@@ -64,6 +65,7 @@ function timeAgo(iso: string): string {
  * separate "Your Name in Bank SMS" screen (now chips here). Duplicate checking always runs after a scan.
  */
 export default function TransactionMessagesScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   const router = useRouter();
   const alert = useAlert();
   const theme = useTheme();
@@ -242,7 +244,8 @@ export default function TransactionMessagesScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {/* iPhone: no message access - a Shortcuts automation hands bank messages over instead. */}
         {!isAndroid && (
           <Card className="mb-3">
@@ -256,86 +259,101 @@ export default function TransactionMessagesScreen() {
         )}
         {isAndroid && (
           <>
-            <Card>
-              <View className="flex-row items-center">
-                <View className="flex-1 mr-3">
-                  <Text className="text-body font-medium text-foreground">Read transaction messages</Text>
-                  <Text className="text-label text-muted-foreground mt-0.5">
-                    {enabled
-                      ? lastRun
-                        ? `Last scan ${timeAgo(lastRun.created_at)}`
-                        : "On · no scans yet"
-                      : "Off. Turn on to add transactions from the messages you receive."}
-                  </Text>
+            <FocusTarget id="reading" also={enabled ? undefined : ["scan"]}>
+              <Card>
+                <View className="flex-row items-center">
+                  <View className="flex-1 mr-3">
+                    <Text className="text-body font-medium text-foreground">Read transaction messages</Text>
+                    <Text className="text-label text-muted-foreground mt-0.5">
+                      {enabled
+                        ? lastRun
+                          ? `Last scan ${timeAgo(lastRun.created_at)}`
+                          : "On · no scans yet"
+                        : "Off. Turn on to add transactions from the messages you receive."}
+                    </Text>
+                  </View>
+                  <Switch value={enabled} onValueChange={toggle} trackColor={{ false: theme.border, true: theme.primary }} thumbColor="#FFFFFF" />
                 </View>
-                <Switch value={enabled} onValueChange={toggle} trackColor={{ false: theme.border, true: theme.primary }} thumbColor="#FFFFFF" />
-              </View>
-              <View className="mt-3">
-                <LearnMoreChip contextKey="sms-settings" label="Is message access safe?" />
-              </View>
-            </Card>
+                <View className="mt-3">
+                  <LearnMoreChip contextKey="sms-settings" label="Is message access safe?" />
+                </View>
+              </Card>
+            </FocusTarget>
 
+            {/* Bank emails sit with the reading switch: another way transactions come in, not history. */}
+            {emailReadingAvailable() && (
+              <Card className="mt-3">
+                <Row
+                  title="Bank emails"
+                  subtitle={getConnectedAddress() ?? "Check Arth against your bank's emails and statements"}
+                  onPress={() => router.push("/settings/email")}
+                  first
+                />
+              </Card>
+            )}
             {enabled && (
               <>
                 <SectionLabel>Scan</SectionLabel>
-                <Card>
-                  <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-                    <Chip icon="calendar-outline" label={rangeLabel} onPress={() => setRangeSheet(true)} />
-                    <Chip icon="wallet-outline" label={accountsLabel} onPress={() => setAccountSheet(true)} />
-                  </View>
-                  {getStartDate() && (
-                    <Text className="text-label text-muted-foreground mt-2">
-                      Messages before {formatDisplayDate(getStartDate()!)} are skipped. Change your start date in Settings.
-                    </Text>
-                  )}
-                  {customOpen && (
-                    <View className="mt-3">
-                      <View className="flex-row">
-                        <View className="flex-1 mr-2"><DateInput label="From" value={customFrom} onChange={setCustomFrom} maximumDate={null} /></View>
-                        <View className="flex-1"><DateInput label="To" value={customTo} onChange={setCustomTo} maximumDate={null} /></View>
-                      </View>
-                      {customError && <Text className="text-label text-danger mt-1">{customError}</Text>}
-                      <Pressable onPress={applyCustom} className="py-2 rounded-control items-center mt-2" style={{ backgroundColor: theme.alpha("primary", 0.12) }}>
-                        <Text className="text-body font-medium" style={{ color: theme.primary }}>Use these dates</Text>
-                      </Pressable>
+                <FocusTarget id="scan">
+                  <Card>
+                    <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                      <Chip icon="calendar-outline" label={rangeLabel} onPress={() => setRangeSheet(true)} />
+                      <Chip icon="wallet-outline" label={accountsLabel} onPress={() => setAccountSheet(true)} />
                     </View>
-                  )}
-                  <Pressable
-                    onPress={() => void scan()}
-                    disabled={scanning}
-                    className="flex-row items-center justify-center py-3 mt-3 rounded-control"
-                    style={{ backgroundColor: theme.primary }}
-                    accessibilityRole="button"
-                  >
-                    {scanning ? (
-                      <ActivityIndicator size="small" color={theme.primaryForeground} />
-                    ) : (
-                      <>
-                        <Ionicons name="scan-outline" size={17} color={theme.primaryForeground} />
-                        <Text className="text-body font-medium text-primary-foreground ml-2">Scan now</Text>
-                      </>
-                    )}
-                  </Pressable>
-                  {scanResult ? (
-                    <View className="mt-2">
-                      <Text className="text-label text-muted-foreground text-center">{scanResult}</Text>
-                      {scanCreated > 0 && (
-                        <Pressable onPress={() => router.push("/expense/review-queue")} className="flex-row items-center justify-center mt-2 py-2 rounded-control" style={{ backgroundColor: theme.alpha("success", 0.1) }}>
-                          <Ionicons name="checkmark-circle-outline" size={16} color={theme.success} />
-                          <Text className="text-body font-medium ml-1.5" style={{ color: theme.success }}>Review {scanCreated}</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  ) : lastRun ? (
-                    <Pressable onPress={() => router.push("/settings/sms-scan-runs")} className="mt-2" accessibilityRole="button">
-                      <Text className="text-label text-muted-foreground">
-                        Last run {timeAgo(lastRun.created_at)} · {lastRun.sms_read_count} read · {runAdded} added
-                        {lastRun.unrecognized_count > 0 ? ` · ${lastRun.unrecognized_count} unread` : ""}
-                        <Text className="text-label" style={{ color: theme.primary }}>  See run</Text>
+                    {getStartDate() && (
+                      <Text className="text-label text-muted-foreground mt-2">
+                        Messages before {formatDisplayDate(getStartDate()!)} are skipped. Change your start date in Settings.
                       </Text>
+                    )}
+                    {customOpen && (
+                      <View className="mt-3">
+                        <View className="flex-row">
+                          <View className="flex-1 mr-2"><DateInput label="From" value={customFrom} onChange={setCustomFrom} maximumDate={null} /></View>
+                          <View className="flex-1"><DateInput label="To" value={customTo} onChange={setCustomTo} maximumDate={null} /></View>
+                        </View>
+                        {customError && <Text className="text-label text-danger mt-1">{customError}</Text>}
+                        <Pressable onPress={applyCustom} className="py-2 rounded-control items-center mt-2" style={{ backgroundColor: theme.alpha("primary", 0.12) }}>
+                          <Text className="text-body font-medium" style={{ color: theme.primary }}>Use these dates</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                    <Pressable
+                      onPress={() => void scan()}
+                      disabled={scanning}
+                      className="flex-row items-center justify-center py-3 mt-3 rounded-control"
+                      style={{ backgroundColor: theme.primary }}
+                      accessibilityRole="button"
+                    >
+                      {scanning ? (
+                        <ActivityIndicator size="small" color={theme.primaryForeground} />
+                      ) : (
+                        <>
+                          <Ionicons name="scan-outline" size={17} color={theme.primaryForeground} />
+                          <Text className="text-body font-medium text-primary-foreground ml-2">Scan now</Text>
+                        </>
+                      )}
                     </Pressable>
-                  ) : null}
-                </Card>
+                    {scanResult ? (
+                      <View className="mt-2">
+                        <Text className="text-label text-muted-foreground text-center">{scanResult}</Text>
+                        {scanCreated > 0 && (
+                          <Pressable onPress={() => router.push("/expense/review-queue")} className="flex-row items-center justify-center mt-2 py-2 rounded-control" style={{ backgroundColor: theme.alpha("success", 0.1) }}>
+                            <Ionicons name="checkmark-circle-outline" size={16} color={theme.success} />
+                            <Text className="text-body font-medium ml-1.5" style={{ color: theme.success }}>Review {scanCreated}</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    ) : lastRun ? (
+                      <Pressable onPress={() => router.push("/settings/sms-scan-runs")} className="mt-2" accessibilityRole="button">
+                        <Text className="text-label text-muted-foreground">
+                          Last run {timeAgo(lastRun.created_at)} · {lastRun.sms_read_count} read · {runAdded} added
+                          {lastRun.unrecognized_count > 0 ? ` · ${lastRun.unrecognized_count} unread` : ""}
+                          <Text className="text-label" style={{ color: theme.primary }}>  See run</Text>
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </Card>
+                </FocusTarget>
               </>
             )}
           </>
@@ -348,7 +366,7 @@ export default function TransactionMessagesScreen() {
               {unread > 0 && (
                 <Row
                   title={`${unread} message${unread === 1 ? "" : "s"} Arth couldn't read`}
-                  subtitle="Teach it the format once and it reads them from then on"
+                  subtitle="Teach Arth the format once"
                   badge={String(unread)}
                   onPress={() => router.push("/settings/sms-templates/unrecognised")}
                   first
@@ -371,92 +389,89 @@ export default function TransactionMessagesScreen() {
         <Card>
           <Row
             title="Message templates"
-            subtitle="Teach Arth a message format it doesn't know yet"
+            subtitle="Formats you taught Arth"
             onPress={() => router.push("/settings/sms-templates")}
             first
           />
           <Row
             title="Picture templates"
-            subtitle="Payment picture layouts you taught Arth"
+            subtitle="Payment picture layouts"
             onPress={() => router.push("/settings/image-templates")}
           />
           {isAndroid && (
-            <View className="py-3" style={{ borderTopWidth: 1, borderTopColor: theme.border }}>
-              <Text className="text-body font-medium text-foreground">Your name in messages</Text>
-              <Text className="text-label text-muted-foreground mt-0.5">
-                Spots money moved between your own accounts, so it isn't counted as spending
-              </Text>
-              <View className="flex-row flex-wrap mt-2" style={{ gap: 6 }}>
-                {names.map((n) => (
-                  <Pressable
-                    key={n}
-                    onPress={() => removeName(n)}
-                    className="flex-row items-center rounded-control px-2 py-1"
-                    style={{ backgroundColor: theme.alpha("primary", 0.1) }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove ${n}`}
-                  >
-                    <Text className="text-label font-medium" style={{ color: theme.primary }}>{n}</Text>
-                    <Ionicons name="close" size={12} color={theme.primary} style={{ marginLeft: 4 }} />
-                  </Pressable>
-                ))}
-                {addingName ? (
-                  <TextInput
-                    value={newName}
-                    onChangeText={setNewName}
-                    autoFocus
-                    autoCapitalize="characters"
-                    placeholder="NAME AS IN MESSAGES"
-                    placeholderTextColor={theme.mutedForeground}
-                    onSubmitEditing={saveName}
-                    onBlur={saveName}
-                    returnKeyType="done"
-                    className="text-label text-foreground rounded-control px-2 py-1 border"
-                    style={{ borderColor: theme.primary, minWidth: 150 }}
-                    accessibilityLabel="Your name as it appears in messages"
-                  />
-                ) : (
-                  <Pressable
-                    onPress={() => setAddingName(true)}
-                    className="rounded-control px-2 py-1 border border-dashed"
-                    style={{ borderColor: theme.border }}
-                    accessibilityRole="button"
-                  >
-                    <Text className="text-label text-muted-foreground">+ Add a name</Text>
-                  </Pressable>
-                )}
+            <FocusTarget id="my-name">
+              <View className="py-3" style={{ borderTopWidth: 1, borderTopColor: theme.border }}>
+                <Text className="text-body font-medium text-foreground">Your name in messages</Text>
+                <Text className="text-label text-muted-foreground mt-0.5">
+                  Spots money moved between your own accounts, so it isn&apos;t spending
+                </Text>
+                <View className="flex-row flex-wrap mt-2" style={{ gap: 6 }}>
+                  {names.map((n) => (
+                    <Pressable
+                      key={n}
+                      onPress={() => removeName(n)}
+                      className="flex-row items-center rounded-control px-2 py-1"
+                      style={{ backgroundColor: theme.alpha("primary", 0.1) }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${n}`}
+                    >
+                      <Text className="text-label font-medium" style={{ color: theme.primary }}>{n}</Text>
+                      <Ionicons name="close" size={12} color={theme.primary} style={{ marginLeft: 4 }} />
+                    </Pressable>
+                  ))}
+                  {addingName ? (
+                    <TextInput
+                      value={newName}
+                      onChangeText={setNewName}
+                      autoFocus
+                      autoCapitalize="characters"
+                      placeholder="NAME AS IN MESSAGES"
+                      placeholderTextColor={theme.mutedForeground}
+                      onSubmitEditing={saveName}
+                      onBlur={saveName}
+                      returnKeyType="done"
+                      className="text-label text-foreground rounded-control px-2 py-1 border"
+                      style={{ borderColor: theme.primary, minWidth: 150 }}
+                      accessibilityLabel="Your name as it appears in messages"
+                    />
+                  ) : (
+                    <Pressable
+                      onPress={() => setAddingName(true)}
+                      className="rounded-control px-2 py-1 border border-dashed"
+                      style={{ borderColor: theme.border }}
+                      accessibilityRole="button"
+                    >
+                      <Text className="text-label text-muted-foreground">+ Add a name</Text>
+                    </Pressable>
+                  )}
+                </View>
               </View>
-            </View>
+            </FocusTarget>
           )}
-          <View className="py-3" style={{ borderTopWidth: 1, borderTopColor: theme.border }}>
-            <Text className="text-body font-medium text-foreground">Duplicates</Text>
-            <Text className="text-label text-muted-foreground mt-0.5">
-              Arth checks for duplicates after every scan: same amount, account, merchant and day.
-            </Text>
-            <Pressable onPress={() => void checkDuplicates(false)} disabled={dupChecking} className="mt-2 self-start" accessibilityRole="button">
-              {dupChecking ? (
-                <ActivityIndicator size="small" color={theme.primary} />
-              ) : (
-                <Text className="text-body font-medium" style={{ color: theme.primary }}>Check for duplicates now</Text>
-              )}
-            </Pressable>
-            {dupResult && <Text className="text-label text-muted-foreground mt-1">{dupResult}</Text>}
-          </View>
+          <FocusTarget id="duplicates">
+            <View className="py-3" style={{ borderTopWidth: 1, borderTopColor: theme.border }}>
+              <Text className="text-body font-medium text-foreground">Duplicates</Text>
+              <Text className="text-label text-muted-foreground mt-0.5">
+                Arth checks for duplicates after every scan: same amount, account, merchant and day.
+              </Text>
+              <Pressable onPress={() => void checkDuplicates(false)} disabled={dupChecking} className="mt-2 self-start" accessibilityRole="button">
+                {dupChecking ? (
+                  <ActivityIndicator size="small" color={theme.primary} />
+                ) : (
+                  <Text className="text-body font-medium" style={{ color: theme.primary }}>Check for duplicates now</Text>
+                )}
+              </Pressable>
+              {dupResult && <Text className="text-label text-muted-foreground mt-1">{dupResult}</Text>}
+            </View>
+          </FocusTarget>
         </Card>
 
         <SectionLabel>History</SectionLabel>
         <Card>
-          {emailReadingAvailable() && (
-            <Row
-              title="Bank emails"
-              subtitle={getConnectedAddress() ?? "Check Arth against your bank's emails and statements"}
-              onPress={() => router.push("/settings/email")}
-              first
-            />
-          )}
-          <Row title="Scan history" subtitle="Every scan, message by message, and what happened to each" onPress={() => router.push("/settings/sms-scan-runs")} first={!emailReadingAvailable()} />
+          <Row title="Scan history" subtitle="Every scan, message by message" onPress={() => router.push("/settings/sms-scan-runs")} first />
         </Card>
       </ScrollView>
+      </FocusScope>
 
       <SelectSheet
         visible={rangeSheet}

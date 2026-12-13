@@ -1,6 +1,6 @@
 import { isPartOn } from "@/services/customise";
 import { useCustomisation } from "@/hooks/use-customisation";
-import { ContextualHeader, ScreenContainer, Segmented, Text, useToast } from "@/components/ui";
+import { ContextualHeader, ScreenContainer, Text, useToast } from "@/components/ui";
 import { GroupLabel, LinkRow } from "@/components/ui/LinkRow";
 import { aiReadingBuilt } from "@/services/ai/ai-reading";
 import { getNanoStatus } from "@/services/ai/nano";
@@ -20,12 +20,13 @@ import { emailReadingAvailable } from "@/services/email/settings";
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
 import { PRIVACY_POLICY_URL, TERMS_URL } from "@/components/sms/SmsDisclosure";
 import { isDemoBuild, seedDemoData } from "@/services/demo-data";
 import { useTheme } from "@/hooks/use-theme";
 import { AppUpdateRow } from "@/components/settings/AppUpdateRow";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 const THEME_OPTIONS: { value: "system" | "light" | "dark"; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { value: "system", label: "System", icon: "phone-portrait-outline" },
@@ -39,6 +40,8 @@ interface SettingsItem {
   subtitle?: string;
   /** Extra words the search should find this row by. */
   keywords?: string;
+  /** A button on the row itself (Backup and data's Back up). */
+  right?: ReactNode;
   onPress: () => void;
 }
 interface SettingsGroup {
@@ -56,6 +59,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colorScheme, setColorScheme } = useColorScheme();
   const uiTheme = useTheme();
+  const scrollRef = useRef<ScrollView>(null);
   const [theme, setTheme] = useState(getThemePreference);
   // Status lines for the combined screens.
   const [messagesLine, setMessagesLine] = useState("Scan, templates, your name, duplicates");
@@ -124,83 +128,83 @@ export default function SettingsScreen() {
     theme === "system" ? `System (${colorScheme === "dark" ? "Dark" : "Light"})` : theme === "dark" ? "Dark" : "Light";
 
   const go = (path: string) => () => router.push(path as never);
+  // Straight to the password step: from "Not backed up", the row's Back up button and search.
+  const backUpNow = () => router.push({ pathname: "/settings/backup-data", params: { start: "backup" } });
   const groups: SettingsGroup[] = [
     {
-      title: "Your data",
+      title: "Your money",
       color: uiTheme.primary,
       items: [
-        { key: "categories", icon: "grid-outline", label: "Categories", subtitle: "Main categories, sub-categories, reorder", onPress: go("/settings/categories") },
-        { key: "modes", icon: "card-outline", label: "Payment modes", subtitle: "Credit cards, UPI, wallets", onPress: go("/settings/payment-modes") },
-        { key: "accounts", icon: "business-outline", label: "Accounts", subtitle: "Add and manage account details", keywords: "bank card wallet loan demat", onPress: go("/settings/account-master") },
-        { key: "tags", icon: "pricetags-outline", label: "Tags", subtitle: "Label and organise transactions", onPress: go("/settings/tags") },
-        { key: "budget", icon: "calculator-outline", label: "Budget configuration", subtitle: "Monthly budgets per category", onPress: go("/settings/budget-config") },
+        { key: "accounts", icon: "business-outline", label: "Accounts", subtitle: "Banks, cards, wallets, loans", keywords: "bank card wallet loan demat", onPress: go("/settings/account-master") },
+        { key: "categories", icon: "grid-outline", label: "Categories", subtitle: "Main and sub-categories", onPress: go("/settings/categories") },
+        { key: "modes", icon: "card-outline", label: "Payment modes", subtitle: "UPI, cards, wallets", onPress: go("/settings/payment-modes") },
+        { key: "tags", icon: "pricetags-outline", label: "Tags", onPress: go("/settings/tags") },
+        { key: "budget", icon: "calculator-outline", label: "Budgets", subtitle: "A monthly budget for each category", onPress: go("/settings/budget-config") },
       ],
     },
     {
-      title: "Transactions",
+      title: "How data comes in",
       color: uiTheme.data.series[3],
       items: [
         { key: "messages", icon: "chatbubbles-outline", label: "Transaction messages", subtitle: messagesLine, keywords: "sms scan templates duplicates", onPress: go("/settings/transaction-messages") },
-        { key: "merchants", icon: "storefront-outline", label: "Merchants", subtitle: "Names, merged names and the category each one goes to", onPress: go("/settings/merchants") },
+        // Every outside account Arth reads from: brokers and the bank inbox.
+        ...(isPartOn("investments") || emailReadingAvailable()
+          ? [{ key: "connections", icon: "git-network-outline" as const, label: "Connections", subtitle: connectionsLine, keywords: "broker zerodha kite angel upstox dhan zebpay crypto bank emails integrations", onPress: go("/settings/connections") }]
+          : []),
+        { key: "merchants", icon: "storefront-outline", label: "Merchants", subtitle: "Names and the category each goes to", onPress: go("/settings/merchants") },
+        { key: "rules", icon: "flash-outline", label: "Smart rules", subtitle: "Categorise automatically", onPress: go("/settings/smart-rules") },
+        { key: "reminders", icon: "repeat-outline", label: "Reminders", subtitle: "Bills, rent and subscriptions", keywords: "recurring", onPress: go("/settings/recurring-rules") },
       ],
     },
     {
-      title: "Automation",
+      title: "Helpers and checks",
       color: uiTheme.data.transfer,
       items: [
-        { key: "fix", icon: "medkit-outline", label: "Data health", subtitle: "What looks wrong, and the way to fix each one", keywords: "fix my data duplicates transfers balance", onPress: go("/settings/fix-my-data") },
         {
           key: "ai",
           icon: "sparkles-outline",
           label: "AI",
-          subtitle: onDeviceAi ? "On this phone, and with your AI assistant" : "With your AI assistant: ChatGPT, Gemini or Claude",
+          subtitle: onDeviceAi ? "On this phone and with your assistant" : "ChatGPT, Gemini or Claude",
           keywords: "on-device ai gemini nano ai-assisted setup chatgpt claude suggestions unrecognised",
           onPress: go("/settings/ai"),
         },
-        { key: "rules", icon: "flash-outline", label: "Smart rules", subtitle: "Auto-categorise by merchant, amount, account", onPress: go("/settings/smart-rules") },
-        { key: "reminders", icon: "repeat-outline", label: "Reminders", subtitle: "Rent, subscriptions, anything that repeats", keywords: "recurring", onPress: go("/settings/recurring-rules") },
-        { key: "voice", icon: "mic-outline", label: "Voice input", subtitle: "Voice sound, speak-back questions on or off", onPress: go("/settings/voice-input") },
-        { key: "audit", icon: "list-outline", label: "Audit log", subtitle: "Every action taken on detected and manual records", onPress: go("/settings/audit-log") },
-      ],
-    },
-    ...(getFlag("household") && isPartOn("together")
-      ? [{ title: "Together", color: uiTheme.data.series[4], items: [{ key: "household", icon: "people-outline" as const, label: "Household", subtitle: "Share household spending with your partner or family", onPress: go("/settings/household") }] }]
-      : []),
-    // One row for every outside account Arth reads from: brokers and the bank inbox.
-    ...(isPartOn("investments") || emailReadingAvailable()
-      ? [
-          {
-            title: "Connections",
-            color: uiTheme.data.series[4],
-            items: [
-              {
-                key: "connections",
-                icon: "git-network-outline" as const,
-                label: "Connections",
-                subtitle: connectionsLine,
-                keywords: "broker zerodha kite angel upstox dhan zebpay crypto bank emails integrations",
-                onPress: go("/settings/connections"),
-              },
-            ],
-          },
-        ]
-      : []),
-    {
-      title: "Backup and data",
-      color: uiTheme.mutedForeground,
-      items: [
-        { key: "backup", icon: "cloud-upload-outline", label: "Backup and data", subtitle: backupLine, keywords: "restore recycle bin import excel clean up", onPress: go("/settings/backup-data") },
+        { key: "fix", icon: "medkit-outline", label: "Data health", subtitle: "What looks wrong, and how to fix it", keywords: "fix my data duplicates transfers balance", onPress: go("/settings/fix-my-data") },
+        { key: "voice", icon: "mic-outline", label: "Voice input", onPress: go("/settings/voice-input") },
+        ...(getFlag("household") && isPartOn("together")
+          ? [{ key: "household", icon: "people-outline" as const, label: "Household", subtitle: "Share spending with family", onPress: go("/settings/household") }]
+          : []),
+        { key: "audit", icon: "list-outline", label: "Audit log", subtitle: "Every change, detected or manual", onPress: go("/settings/audit-log") },
       ],
     },
     {
-      title: "Preferences and security",
+      title: "App",
       color: uiTheme.mutedForeground,
       items: [
-        { key: "region", icon: "globe-outline", label: "Region", subtitle: "Currency, date format, number format, financial year", keywords: "timezone", onPress: go("/settings/region") },
-        { key: "notif", icon: "notifications-outline", label: "Notifications", subtitle: "Message scan alerts, due reminders", onPress: go("/settings/notifications") },
-        { key: "calendar", icon: "calendar-outline", label: "Calendar sync", subtitle: "Bills, EMIs and reminders in your calendar", onPress: go("/settings/calendar-sync") },
-        { key: "customise", icon: "options-outline", label: "Customise Arth", subtitle: "Switch off what you don't use, and order your Home cards", keywords: "tabs features", onPress: go("/settings/customise") },
-        { key: "security", icon: "lock-closed-outline", label: "Security", subtitle: "App lock with biometric authentication", keywords: "fingerprint passcode", onPress: go("/settings/security") },
+        {
+          key: "backup",
+          icon: "cloud-upload-outline",
+          label: "Backup and data",
+          subtitle: backupLine,
+          keywords: "restore recycle bin import excel clean up",
+          onPress: go("/settings/backup-data"),
+          right: (
+            <Pressable
+              onPress={backUpNow}
+              hitSlop={6}
+              className="rounded-pill px-3 py-1.5"
+              style={{ backgroundColor: uiTheme.alpha("primary", 0.1) }}
+              accessibilityRole="button"
+              accessibilityLabel="Back up now"
+            >
+              <Text className="text-meta font-semibold" style={{ color: uiTheme.primary }}>Back up</Text>
+            </Pressable>
+          ),
+        },
+        { key: "region", icon: "globe-outline", label: "Region", subtitle: "Currency, dates, financial year", keywords: "timezone", onPress: go("/settings/region") },
+        { key: "notif", icon: "notifications-outline", label: "Notifications", subtitle: "Alerts and daily reminders", onPress: go("/settings/notifications") },
+        { key: "calendar", icon: "calendar-outline", label: "Calendar sync", subtitle: "Bills and EMIs in your calendar", onPress: go("/settings/calendar-sync") },
+        { key: "customise", icon: "options-outline", label: "Customise Arth", subtitle: "Switch off what you don't use", keywords: "tabs features home cards", onPress: go("/settings/customise") },
+        { key: "security", icon: "lock-closed-outline", label: "Security", subtitle: "App lock", keywords: "fingerprint passcode", onPress: go("/settings/security") },
       ],
     },
     ...(isDemoBuild()
@@ -234,16 +238,12 @@ export default function SettingsScreen() {
         ]
       : []),
     {
-      title: "About and help",
+      title: "Help and about",
       color: uiTheme.mutedForeground,
-      items: [
-        ...(getFlag("v15_help_center")
-          ? [{ key: "help", icon: "help-circle-outline" as const, label: "Help center", subtitle: "Ask anything in plain English", onPress: go("/settings/help") }]
-          : []),
-        { key: "privacy", icon: "shield-checkmark-outline", label: "Privacy policy", subtitle: "What Arth reads, stores and never sends", onPress: () => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {}) },
-        { key: "terms", icon: "reader-outline", label: "Terms of use", onPress: () => Linking.openURL(TERMS_URL).catch(() => {}) },
-        { key: "licences", icon: "document-text-outline", label: "Open-source licences", subtitle: "Libraries and models Arth is built with", onPress: go("/settings/licenses") },
-      ],
+      // Privacy, Terms and Licences are the links under the version: one tap each, no rows.
+      items: getFlag("v15_help_center")
+        ? [{ key: "help", icon: "help-circle-outline", label: "Help center", subtitle: "Ask anything in plain English", onPress: go("/settings/help") }]
+        : [],
     },
   ];
 
@@ -256,12 +256,12 @@ export default function SettingsScreen() {
       icon: "cloud-upload-outline",
       label: needs.backupDays === -1 ? "Not backed up yet" : `Last backup ${needs.backupDays} days ago`,
       subtitle: "Back up now",
-      onPress: go("/settings/backup-data"),
+      onPress: backUpNow,
     });
   if (needs.dupes > 0 && !isNeedIgnored("n-dupes", needs.dupes))
-    needItems.push({ key: "n-dupes", icon: "copy-outline", label: `${needs.dupes} possible duplicate${needs.dupes === 1 ? "" : "s"}`, subtitle: "Check them in Data health", onPress: go("/settings/fix-my-data") });
+    needItems.push({ key: "n-dupes", icon: "copy-outline", label: `${needs.dupes} possible duplicate${needs.dupes === 1 ? "" : "s"}`, subtitle: "Same amount, account, merchant and day", onPress: () => router.push({ pathname: "/expense/review-queue", params: { filter: "duplicates" } }) });
   if (needs.unread > 0 && !isNeedIgnored("n-unread", needs.unread))
-    needItems.push({ key: "n-unread", icon: "chatbubbles-outline", label: `${needs.unread} unread bank message${needs.unread === 1 ? "" : "s"}`, subtitle: "Teach Arth to read them", onPress: go("/settings/transaction-messages") });
+    needItems.push({ key: "n-unread", icon: "chatbubbles-outline", label: `${needs.unread} unread bank message${needs.unread === 1 ? "" : "s"}`, subtitle: "Teach Arth to read them", onPress: go("/settings/sms-templates/unrecognised") });
 
   needValues["n-backup"] = 0;
   needValues["n-dupes"] = needs.dupes;
@@ -272,31 +272,65 @@ export default function SettingsScreen() {
     toast("Hidden until there's something new");
   };
 
-  const card = (items: (SettingsItem & { group?: string; color?: string })[], color?: string) => (
+  const card = (items: SettingsItem[], color?: string, extra?: ReactNode) => (
     <View className="rounded-card bg-card border border-border overflow-hidden">
       {items.map((i, idx) => (
-        <LinkRow key={i.key} divider={idx > 0} icon={i.icon} color={i.color ?? color} title={i.label} sub={i.group ? `${i.group} · ${i.subtitle ?? ""}` : i.subtitle} onPress={i.onPress} />
+        <LinkRow key={i.key} divider={idx > 0} icon={i.icon} color={color} title={i.label} sub={i.subtitle} right={i.right} onPress={i.onPress} />
       ))}
+      {extra}
     </View>
   );
 
-  const themePicker = (
-    <View className="rounded-card bg-card border border-border p-4">
-      <Text className="text-body font-semibold text-foreground">Theme</Text>
-      <Text className="text-meta text-muted-foreground mb-3">Now: {activeThemeLabel}</Text>
-      <Segmented<"system" | "light" | "dark">
-        options={THEME_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: o.icon }))}
-        value={theme}
-        onChange={handleThemeChange}
-      />
-    </View>
+  // One row, the choice on the right: Theme without a card of its own.
+  const themeRow = (
+    <FocusTarget id="theme">
+      <View className="flex-row items-center px-3.5 py-2.5 border-t border-border" style={{ minHeight: 56, gap: 12 }}>
+        <View className="w-8 h-8 rounded-control items-center justify-center" style={{ backgroundColor: uiTheme.alpha("foreground", 0.06) }}>
+          <Ionicons name="contrast-outline" size={17} color={uiTheme.mutedForeground} />
+        </View>
+        <View className="flex-1" style={{ minWidth: 0 }}>
+          <Text className="text-body font-semibold text-foreground" numberOfLines={1}>Theme</Text>
+          <Text className="text-meta text-muted-foreground mt-0.5" numberOfLines={1}>{activeThemeLabel}</Text>
+        </View>
+        <View className="flex-row rounded-control p-0.5" style={{ backgroundColor: uiTheme.alpha("foreground", 0.06), gap: 2 }} accessibilityRole="radiogroup">
+          {THEME_OPTIONS.map((o) => {
+            const on = theme === o.value;
+            return (
+              <Pressable
+                key={o.value}
+                onPress={() => handleThemeChange(o.value)}
+                className="items-center justify-center rounded-control"
+                style={{ width: 40, height: 34, backgroundColor: on ? uiTheme.card : "transparent", elevation: on ? 1 : 0 }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${o.label} theme`}
+              >
+                <Ionicons name={o.icon} size={17} color={on ? uiTheme.primary : uiTheme.mutedForeground} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </FocusTarget>
   );
+
+  const version = (() => {
+    const v = require("expo-constants").default.expoConfig?.version ?? "-";
+    const sha = require("@/constants/build-info").COMMIT_SHA;
+    return sha ? `${v} - ${sha}` : v;
+  })();
+  const aboutLinks: { label: string; onPress: () => void }[] = [
+    { label: "Privacy policy", onPress: () => Linking.openURL(PRIVACY_POLICY_URL).catch(() => {}) },
+    { label: "Terms of use", onPress: () => Linking.openURL(TERMS_URL).catch(() => {}) },
+    { label: "Licences", onPress: go("/settings/licenses") },
+  ];
 
   return (
     <ScreenContainer>
       {/* Settings are found with the header's search icon (owner, Nov 2026): no second search box. */}
-      <ContextualHeader title="Settings" />
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+      <ContextualHeader title="Settings" searchFrom="settings" />
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
         <View className="px-4 pt-2" style={{ gap: 16 }}>
               {needItems.length > 0 && (
                 <View>
@@ -316,10 +350,10 @@ export default function SettingsScreen() {
               {groups.map((g) => (
                 <View key={g.title}>
                   <GroupLabel>{g.title}</GroupLabel>
-                  {card(g.items, g.color)}
-                  {g.title === "Preferences and security" && <View className="mt-3">{themePicker}</View>}
-                  {g.title === "About and help" && (
-                    <View className="rounded-card bg-card border border-border px-4 mt-3">
+                  {g.title === "App" && card(g.items, g.color, themeRow)}
+                  {g.title !== "App" && g.items.length > 0 && card(g.items, g.color)}
+                  {g.title === "Help and about" && (
+                    <View className={`rounded-card bg-card border border-border px-4 ${g.items.length > 0 ? "mt-3" : ""}`}>
                       <View className="flex-row items-center justify-between py-3 border-b border-border">
                         <Text className="text-meta text-muted-foreground">App name</Text>
                         {/* अर्थ in the phone's own font: Inter has no Devanagari, and at semi-bold the
@@ -329,15 +363,16 @@ export default function SettingsScreen() {
                         </Text>
                       </View>
                       <AppUpdateRow />
-                      <View className="flex-row items-center justify-between py-3">
+                      <View className="flex-row items-center justify-between py-3 border-b border-border">
                         <Text className="text-meta text-muted-foreground">Version</Text>
-                        <Text className="text-body font-semibold text-foreground">
-                          {(() => {
-                            const v = require("expo-constants").default.expoConfig?.version ?? "-";
-                            const sha = require("@/constants/build-info").COMMIT_SHA;
-                            return sha ? `${v} - ${sha}` : v;
-                          })()}
-                        </Text>
+                        <Text className="text-body font-semibold text-foreground">{version}</Text>
+                      </View>
+                      <View className="flex-row flex-wrap items-center py-3" style={{ columnGap: 16, rowGap: 8 }}>
+                        {aboutLinks.map((l) => (
+                          <Pressable key={l.label} onPress={l.onPress} hitSlop={8} accessibilityRole="link">
+                            <Text className="text-meta font-semibold" style={{ color: uiTheme.primary }}>{l.label}</Text>
+                          </Pressable>
+                        ))}
                       </View>
                     </View>
                   )}
@@ -345,6 +380,7 @@ export default function SettingsScreen() {
               ))}
         </View>
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

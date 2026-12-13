@@ -80,12 +80,12 @@ All imported rows are saved **as approved transactions** - they do **not** go th
 
 There's no one-click undo for a bulk import. Your options:
 
-- If the import is wildly wrong, use **Settings tab → Backup and Data → Permanently delete data → pick a date range** to bulk-delete everything you just imported.
+- If the import is wildly wrong, use **Settings tab → Backup and data → Permanently delete data → pick a date range** to bulk-delete everything you just imported.
 - For individual rows, standard delete works - they go to the recycle bin.
 
 ## Common situations
 
-**My sheet says "Food" but my category is "Food & Groceries".** Close names are matched for you: a name contained in an existing category's name (or differing only by a final "s") uses that category. Anything else is created as a new category, which you can merge later via Settings tab → Data Management → Categories.
+**My sheet says "Food" but my category is "Food & Groceries".** Close names are matched for you: a name contained in an existing category's name (or differing only by a final "s") uses that category. Anything else is created as a new category, which you can merge later via Settings tab → Categories.
 
 **I imported from Axio / Walnut / Money Manager.** Export as CSV from the source app, then map columns to Arth's template. A few minutes of spreadsheet work.
 

@@ -15,7 +15,8 @@ export function HeaderGlobalActions({
   color,
   leading,
   trailing,
-}: { color?: string; leading?: ReactNode; trailing?: ReactNode } = {}) {
+  searchFrom,
+}: { color?: string; leading?: ReactNode; trailing?: ReactNode; /** Search suggests what fits where it was opened ("settings"). */ searchFrom?: string } = {}) {
   const router = useRouter();
   const { colors } = useColorScheme();
   const tint = color ?? colors.tint;
@@ -28,7 +29,7 @@ export function HeaderGlobalActions({
     <View style={{ flexDirection: "row", alignItems: "center", marginRight: 4, gap: 6 }}>
       {leading}
       <Pressable
-        onPress={() => router.push("/search")}
+        onPress={() => router.push(searchFrom ? { pathname: "/search", params: { from: searchFrom } } : "/search")}
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Search or do something"

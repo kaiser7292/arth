@@ -4,7 +4,7 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type * as CalendarTypes from "expo-calendar";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Switch, View } from "react-native";
 import { Button, Card, ScreenContainer, Text, useToast } from "@/components/ui";
 import { DEFAULT_USER_ID } from "@/constants/app";
@@ -25,6 +25,7 @@ import {
   setCalendarPrefs,
   syncCalendar,
 } from "@/services/calendar-sync";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 const ARTH_OPTION = "__arth_local__";
 
@@ -104,6 +105,7 @@ function Row({
 }
 
 export default function CalendarSyncScreen() {
+  const scrollRef = useRef<ScrollView>(null);
   const theme = useTheme();
   const toast = useToast();
   const alert = useAlert();
@@ -212,7 +214,8 @@ export default function CalendarSyncScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1" contentContainerStyle={{ paddingBottom: 40 }}>
         <View className="px-4 pt-5 pb-3">
           <Text className="text-heading font-bold text-foreground">Calendar sync</Text>
           <Text className="text-label text-muted-foreground mt-1">
@@ -220,12 +223,14 @@ export default function CalendarSyncScreen() {
           </Text>
         </View>
 
-        <Card className="mx-4 mb-3">
-          <Row title="Sync to calendar" value={prefs.enabled} onChange={(v) => void toggleEnabled(v)} />
-          {prefs.enabled && (
-            <Text className="text-label text-muted-foreground pt-3">{describeResult(last)}</Text>
-          )}
-        </Card>
+        <FocusTarget id="sync" also={prefs.enabled ? undefined : ["amounts"]}>
+          <Card className="mx-4 mb-3">
+            <Row title="Sync to calendar" value={prefs.enabled} onChange={(v) => void toggleEnabled(v)} />
+            {prefs.enabled && (
+              <Text className="text-label text-muted-foreground pt-3">{describeResult(last)}</Text>
+            )}
+          </Card>
+        </FocusTarget>
 
         {prefs.enabled && (
           <>
@@ -274,12 +279,14 @@ export default function CalendarSyncScreen() {
                   onChange={(v) => void update({ kinds: { ...prefs.kinds, [r.kind]: v } })}
                 />
               ))}
-              <Row
-                title="Show amounts"
-                subtitle="Off shows only the name, e.g. “HDFC card bill”"
-                value={prefs.showAmounts}
-                onChange={(v) => void update({ showAmounts: v })}
-              />
+              <FocusTarget id="amounts">
+                <Row
+                  title="Show amounts"
+                  subtitle="Off shows only the name, e.g. “HDFC card bill”"
+                  value={prefs.showAmounts}
+                  onChange={(v) => void update({ showAmounts: v })}
+                />
+              </FocusTarget>
             </Card>
 
             <View className="mx-4 mt-2">
@@ -292,6 +299,7 @@ export default function CalendarSyncScreen() {
           </>
         )}
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

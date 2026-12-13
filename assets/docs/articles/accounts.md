@@ -40,13 +40,13 @@ Accounts represent where your money actually lives - savings, credit cards, wall
 
 ## Where to find them
 
-- **Settings tab → Data Management → Accounts** - the master list of all accounts, by type. Each row shows its balance, or what you owe on it in red. A type with two or more balances shows their total. Tap a heading to fold that type away.
+- **Settings tab → Accounts** - the master list of all accounts, by type. Each row shows its balance, or what you owe on it in red. A type with two or more balances shows their total. Tap a heading to fold that type away.
 - **Home tab** - summary cards show live balances for Credit cards, Bank balances, Wallets, **Investments** (demat, pension and fixed deposits together) and Loans. Tap any card to drill into account-specific details.
 - **Investments screen** (tap the Investments card) - every demat, pension and FD account. See [Investments and fixed deposits](investments).
 
 ## Adding an account
 
-1. **Settings tab → Data Management → Accounts → tap +** (top-right).
+1. **Settings tab → Accounts → tap +** (top-right).
 2. Pick a type: **Savings**, **Credit Card**, **Wallet**, **Loan**, **Demat**, **Pension** or **Fixed deposit**. Each shows its form below. For a pension account, enter its **account name** (e.g. EPFO, NPS). A fixed deposit can also be added from the Investments screen, or with **Mark as fixed deposit** on the debit that funded it.
 3. Fill in:
    - **Name** (e.g. "HDFC Savings")
@@ -60,7 +60,7 @@ Arth uses the last-4 to auto-route incoming SMS. If two cards share the same las
 
 ## Reading the balance
 
-Bank and wallet balances count forward from the last balance **you confirmed**. When you tell Arth what's in an account (Settings tab → Data Management → Accounts → **Update balances**), it takes that as true from that moment. Transactions after it move the balance. Transactions from before it, even ones found or edited later, don't.
+Bank and wallet balances count forward from the last balance **you confirmed**. When you tell Arth what's in an account (Settings tab → Accounts → **Update balances**), it takes that as true from that moment. Transactions after it move the balance. Transactions from before it, even ones found or edited later, don't.
 
 - **Unexplained difference** - if your figure didn't match what Arth had, the ledger shows the gap on that day. It shrinks by itself when you add the transaction that was missing. It counts as money in or out, never against your budget.
 - **Estimated** - you haven't confirmed a balance yet, so Arth uses the one in your bank's latest message.
@@ -97,19 +97,19 @@ Tap the **Investments** card on Home, then tap a demat account. The top shows wh
 **"My credit card balance is wrong after a payment."**
 Check two things:
 1. The payment should be a **transfer** from savings → credit card, not a credit "expense" on the card.
-2. Open the card's **Ledger** (Settings tab → Data Management → Accounts → Credit Cards → tap the card) and scroll to the transfer date. If it's missing, add it manually.
+2. Open the card's **Ledger** (Settings tab → Accounts → Credit Cards → tap the card) and scroll to the transfer date. If it's missing, add it manually.
 
 **"Bank says I have ₹X, Arth shows ₹Y."**
 Open the account's ledger and scroll to the first date where the running balance doesn't match the bank. Usually a missing expense or a duplicate. See the reconciliation article.
 
 **"Why do I have two entries for the same card?"**
-If you added the card manually AND an SMS came in that didn't match the last-4, Arth may have auto-created a second. Delete the extra from Settings tab → Data Management → Accounts.
+If you added the card manually AND an SMS came in that didn't match the last-4, Arth may have auto-created a second. Delete the extra from Settings tab → Accounts.
 
 **"Close an account."**
-Settings tab → Data Management → Accounts → tap the account → **Close account**. Closing removes it from active balance tracking, hides it from home cards, charts, and Net Worth, but keeps the full history browsable. You can reopen it at any time from the same screen. Prefer Close over Delete — Delete removes the account permanently and unlinks its expenses.
+Settings tab → Accounts → tap the account → **Close account**. Closing removes it from active balance tracking, hides it from home cards, charts, and Net Worth, but keeps the full history browsable. You can reopen it at any time from the same screen. Prefer Close over Delete — Delete removes the account permanently and unlinks its expenses.
 
 **"Delete an account."**
-Settings tab → Data Management → Accounts → tap the account → **Delete** at the bottom. If it has expenses linked, those expenses will lose their account (they won't be deleted). Prefer **Close** instead - it hides the account from active views but keeps history intact.
+Settings tab → Accounts → tap the account → **Delete** at the bottom. If it has expenses linked, those expenses will lose their account (they won't be deleted). Prefer **Close** instead - it hides the account from active views but keeps history intact.
 
 **"Change last-known balance without adding a fake expense."**
 Open the account's ledger → **+** → **Correct balance**, or use **Update balances** on the Accounts screen. On a bank account or wallet, Arth counts on from the figure you give and posts no transaction. On a credit card it adds a correction for the difference. Neither affects your budget.

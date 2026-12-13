@@ -35,7 +35,7 @@ Arth ships with a set of standard types:
 
 ## Managing payment modes
 
-Open **Settings → Data Management → Payment Modes** to see all your payment modes.
+Open **Settings → Payment modes** to see all your payment modes.
 
 **To add a custom mode** — tap + and enter a name and type. For example, you might add "GPay UPI" and "PhonePe UPI" as separate modes under the UPI type if you want more granular tracking.
 
