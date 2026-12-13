@@ -1,6 +1,7 @@
 import { getDatabase } from "@/database";
 import { bumpDataVersion } from "@/services/settings";
 import { generateUUID } from "@/utils/uuid";
+import { paymentTo } from "./payments";
 import { deleteItem, enqueue, getActiveHousehold, getHouseholdCategories, getItems, getMembers, upsertItem } from "./store";
 import { requestSync } from "./sync";
 import type { Household, HouseholdItem, HouseholdMember, SharedItem } from "./types";
@@ -107,8 +108,9 @@ export async function getBudgetState(h: Household, month: string): Promise<Budge
 
   // Spent together this month per household category: every shared bill, whoever paid.
   const spent = new Map<string, number>();
+  const names = new Map((await getMembers(h.id, true)).map((m) => [m.id, m.name]));
   for (const i of items.filter((x) => x.kind === "tx" && x.month === month)) {
-    if (!extra<{ shared?: number }>(i).shared || !i.category_name) continue;
+    if (!extra<{ shared?: number }>(i).shared || !i.category_name || paymentTo(i, names)) continue;
     spent.set(i.category_name, (spent.get(i.category_name) ?? 0) + (i.paid ?? 0));
   }
   const cats = (await getHouseholdCategories(h.id)).map((c) => c.name);
@@ -134,8 +136,9 @@ export async function suggestBudget(h: Household, month: string): Promise<Record
   });
   const items = (await getItems(h.id)).filter((i) => i.kind === "tx" && months.includes(i.month ?? ""));
   const out: Record<string, number> = {};
+  const names = new Map((await getMembers(h.id, true)).map((m) => [m.id, m.name]));
   for (const c of await getHouseholdCategories(h.id)) {
-    const sum = items.filter((i) => i.category_name === c.name && extra<{ shared?: number }>(i).shared).reduce((s, i) => s + (i.paid ?? 0), 0);
+    const sum = items.filter((i) => i.category_name === c.name && extra<{ shared?: number }>(i).shared && !paymentTo(i, names)).reduce((s, i) => s + (i.paid ?? 0), 0);
     out[c.name] = sum > 0 ? Math.round(sum / 3 / 100) * 100 : 0;
   }
   return out;

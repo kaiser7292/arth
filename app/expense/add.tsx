@@ -1177,7 +1177,11 @@ export default function AddExpenseScreen() {
               <Input
                 label={txType === "transfer" ? "What it's for" : "Note"}
                 value={description}
-                onChangeText={setDescription}
+                onChangeText={(t) => {
+                  // A note filled in for you stays open when you clear it to type your own.
+                  setNoteOpen(true);
+                  setDescription(t);
+                }}
                 placeholder={txType === "spent" ? "What was it for?" : txType === "received" ? "What's this money for?" : "Moving savings, card bill…"}
                 maxLength={200}
                 containerClassName="mb-4"
@@ -1185,7 +1189,11 @@ export default function AddExpenseScreen() {
             )}
             {txType !== "transfer" && tagsShown && <View className="mb-4"><TagPicker
                     selectedTagIds={selectedTagIds}
-                    onSelectionChange={setSelectedTagIds}
+                    onSelectionChange={(ids) => {
+                      // Removing the last tag added for you shouldn't close the picker.
+                      setTagsOpen(true);
+                      setSelectedTagIds(ids);
+                    }}
                     onOpen={() => {
                       setTagPickerOpen(true);
                       const sub = Keyboard.addListener("keyboardDidShow", () => {

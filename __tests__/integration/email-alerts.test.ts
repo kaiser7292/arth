@@ -393,3 +393,58 @@ describe("statements waiting on you", () => {
     expect(status("m-bank").status).toBe("reconciled");
   });
 });
+
+describe("statements Arth couldn't read", () => {
+  it("stay in Needs you until tried again or skipped; an unreadable alert doesn't", async () => {
+    const { getEmailAttention, getEmailsNeedingYou } = require("../../services/email/store");
+    insert("email_messages", { id: "m-stmt", gm_msgid: "2000000000000000003", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: "Could not find any transactions in this PDF.", received_at: new Date().toISOString() });
+    // Months old: past being useful, so not in Needs you.
+    insert("email_messages", { id: "m-old", gm_msgid: "2000000000000000009", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: "Could not find any transactions in this PDF.", received_at: "2026-01-05T04:00:00.000Z" });
+    insert("email_messages", { id: "m-alert", gm_msgid: "2000000000000000004", sender: "alerts@hdfcbank.net", kind: "alert", status: "couldnt_read" });
+    expect((await getEmailsNeedingYou()).map((e: { id: string }) => e.id)).toEqual(["m-stmt"]);
+    expect((await getEmailAttention()).unreadStatements).toBe(1);
+    expect(await skipStatement("m-stmt")).toBe(true);
+    expect(await getEmailsNeedingYou()).toEqual([]);
+    expect(await skipStatement("m-alert")).toBe(false);
+  });
+
+  it("leaves out a file that crashed Arth or isn't a statement: trying again can't help", async () => {
+    const { getEmailsNeedingYou, READ_REFUSED } = require("../../services/email/store");
+    insert("email_messages", { id: "m-crash", gm_msgid: "2000000000000000005", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: READ_REFUSED.crashed });
+    insert("email_messages", { id: "m-fake", gm_msgid: "2000000000000000006", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: READ_REFUSED.notPdf });
+    insert("email_messages", { id: "m-none", gm_msgid: "2000000000000000007", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", received_at: new Date().toISOString() });
+    expect((await getEmailsNeedingYou()).map((e: { id: string }) => e.id)).toEqual(["m-none"]);
+  });
+});
+
+describe("which account a statement's page ticks", () => {
+  const { preselectedAccount } = require("../../services/email/passwords");
+  const choice = (id: string, ofSender: boolean) => ({ id, label: id, digits: null, type: "savings", ofSender });
+  it("ticks the linked account, or the sender's only one", () => {
+    expect(preselectedAccount([choice("a", true), choice("b", false)], null)).toBe("a");
+    expect(preselectedAccount([choice("a", true), choice("b", true)], "b")).toBe("b");
+  });
+  it("ticks none when the sender has two accounts (a savings account and a card)", () => {
+    expect(preselectedAccount([choice("sav", true), choice("card", true), choice("other", false)], null)).toBeNull();
+    expect(preselectedAccount([choice("sav", true), choice("card", true)], "gone")).toBeNull();
+  });
+});
+
+describe("the statement password hint", () => {
+  const { statementPasswordHint } = require("../../services/email/passwords");
+  it("gives the bank's usual rule for the kind of account", () => {
+    expect(statementPasswordHint("Axis Bank", "credit_card")).toMatch(/first 4 letters/);
+    expect(statementPasswordHint("SBI", "savings")).toMatch(/last 5 digits of your registered mobile/);
+    expect(statementPasswordHint("HDFC Bank", "savings")).toMatch(/Customer ID/);
+  });
+  it("gives nothing rather than a guess", () => {
+    expect(statementPasswordHint("SBI Card", "credit_card")).toBeNull();
+    expect(statementPasswordHint("SBI Card", "savings")).toBeNull();
+    expect(statementPasswordHint("Demo Bank", "savings")).toBeNull();
+    expect(statementPasswordHint(null, "savings")).toBeNull();
+    // No account chosen: HDFC savings and cards differ, so nothing; Axis uses one rule for both.
+    expect(statementPasswordHint("HDFC Bank", null)).toBeNull();
+    expect(statementPasswordHint("Axis Bank", null)).toMatch(/first 4 letters/);
+    expect(statementPasswordHint("HDFC Bank", "wallet")).toBeNull();
+  });
+});

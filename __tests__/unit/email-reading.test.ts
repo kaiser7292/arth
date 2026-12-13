@@ -8,6 +8,7 @@ import { parseInternalDate } from "../../services/email/email-check";
 import { uidSet } from "../../services/email/imap/client";
 import { asciiBytes, tokenize } from "../../services/email/imap/protocol";
 import {
+  addresseeOf,
   base64Decode,
   htmlToText,
   listParts,
@@ -281,5 +282,23 @@ describe("file checks", () => {
     expect(refuseFile(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), "xls")).toBeNull();
     expect(refuseFile(bytes("<table><tr><td>1</td></tr></table>"), "xls")).toBeNull();
     expect(refuseFile(bytes("plain words"), "xls")).toMatch(/isn't one/);
+  });
+});
+
+// A statement no saved password opens may be a family member's: the greeting says whose it is.
+describe("addresseeOf", () => {
+  it("reads the name the email greets", () => {
+    expect(addresseeOf("Dear Mr. RAVI KUMAR,\nYour account(s) details are available")).toBe("Mr. RAVI KUMAR");
+    expect(addresseeOf("To view your statement Click Here Hi ASHA RAO, Doesn't it feel great")).toBe("ASHA RAO");
+    expect(addresseeOf("DEAR Mrs ANITA SHAH:\nPlease find attached")).toBe("Mrs ANITA SHAH");
+  });
+  it("gives nothing for a greeting that names no one", () => {
+    expect(addresseeOf("Dear Customer, Please find enclosed your credit card statement")).toBeNull();
+    expect(addresseeOf("Dear Valued Customer,\nThank you")).toBeNull();
+    expect(addresseeOf("Dear Sir/Madam, your statement")).toBeNull();
+    expect(addresseeOf("Dear Valued Cardmember,\nYour statement")).toBeNull();
+    expect(addresseeOf("Dear Account Holder, please find")).toBeNull();
+    expect(addresseeOf("Hi there, your statement is ready")).toBeNull();
+    expect(addresseeOf("Please find your statement attached.")).toBeNull();
   });
 });

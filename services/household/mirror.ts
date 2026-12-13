@@ -1,7 +1,9 @@
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { permanentlyDeleteExpense } from "@/services/expense-crud";
+import { hisaabExcludeDeletedLinkSql } from "@/services/hisaab";
 import { generateUUID } from "@/utils/uuid";
+import { mayNameMember, paymentTo } from "./payments";
 import { autoFilePaidBills, followOwed, paidByMe, unlinkEntry } from "./paid-bills";
 import { getMemberLinks } from "./shares";
 import { bestCategoryMatch, categoryWords, getCategoryMap, getHouseholdCategories, getItems, getMembers } from "./store";
@@ -25,6 +27,18 @@ import type { Household, HouseholdItem } from "./types";
 
 const ref = (hh: string, itemId: string) => `${hh}:${itemId}`;
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** "Settlement from Aastha — rent" written on their phone → "Settle-up · rent" on mine. */
+function settleUpWording(description: string | null | undefined): string | null {
+  const m = description?.trim().match(/^Settlement (?:from|to) (.+?)(?: — (.+))?$/);
+  if (!m) return null;
+  const rest = m[2]?.trim();
+  return rest && rest !== m[1].trim() ? `Settle-up · ${rest}` : "Settle-up";
+}
+
+const DAY_MS = 86_400_000;
+/** How far apart two records of one payment can be dated. */
+const SAME_PAYMENT_DAYS = 3;
 
 interface Extra {
   owes?: Record<string, number>;
@@ -92,6 +106,8 @@ interface DesiredEntry {
   description: string;
   merchant: string | null;
   categoryName: string | null;
+  /** Money that changed hands between us (a settle-up), which either phone may have recorded too. */
+  payment?: boolean;
 }
 
 interface DesiredExpense {
@@ -113,6 +129,7 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
   const db = getDatabase();
   const links = await getMemberLinks(h.id);
   const names = new Map((await getMembers(h.id, true)).map((m) => [m.id, m.name]));
+  const myName = names.get(h.my_member_id) ?? null;
   const items = (await getItems(h.id)).filter((i) => i.member_id !== h.my_member_id);
 
   const entries: DesiredEntry[] = [];
@@ -134,11 +151,26 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
     } else if (i.kind === "tx") {
       const mine = round2(x.owes?.[h.my_member_id] ?? 0);
       if (mine <= 0) continue;
+      const note = typeof x.description === "string" && x.description.trim() ? x.description.trim() : null;
+      if (paymentTo(i, names) === h.my_member_id) {
+        // Money they sent me, put down as a bill on me in full: they paid me back. Not my spending.
+        entries.push({
+          ref: ref(h.id, i.id),
+          personId,
+          type: "settlement",
+          amount: mine,
+          date,
+          description: note ? `Settle-up · ${note}` : "Settle-up",
+          merchant: null,
+          categoryName: null,
+          payment: true,
+        });
+        continue;
+      }
       const what = i.merchant || i.category_name || "Shared";
       // The ledger is already theirs and shows the amount: the description is just what it was for.
       entries.push({ ref: ref(h.id, i.id), personId, type: "credit", amount: mine, date, description: what, merchant: i.merchant, categoryName: i.category_name });
       const bill = round2(i.paid ?? mine);
-      const note = typeof x.description === "string" && x.description.trim() ? x.description.trim() : null;
       expenses.push({
         ref: ref(h.id, i.id),
         amount: mine,
@@ -156,7 +188,11 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
       //   their credit (I gave / they owe me)       → my debit
       //   their settlement (I paid them back)       → my debit
       const type = x.type === "debit" ? "credit" : "debit";
-      const what = x.description?.trim() || x.merchant?.trim() || (x.type === "settlement" ? "Settle-up" : x.category?.trim() || "Entry");
+      const what =
+        (x.type === "settlement" ? settleUpWording(x.description) : null) ||
+        x.description?.trim() ||
+        x.merchant?.trim() ||
+        (x.type === "settlement" ? "Settle-up" : x.category?.trim() || "Entry");
       entries.push({
         ref: ref(h.id, i.id),
         personId,
@@ -166,18 +202,24 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
         description: what,
         merchant: x.merchant ?? null,
         categoryName: x.category ?? null,
+        // A settle-up, or money they gave me by hand (no bill behind it).
+        payment: x.type === "settlement" || (x.type === "debit" && (!x.merchant || mayNameMember(x.merchant, myName))),
       });
     } else if (i.kind === "settle" && (x.amount ?? 0) > 0) {
       const amount = round2(x.amount as number);
       if (x.payee === h.my_member_id && x.payer === i.member_id) {
         // They paid me back.
-        entries.push({ ref: ref(h.id, i.id), personId, type: "settlement", amount, date, description: "Settle-up", merchant: null, categoryName: null });
+        entries.push({ ref: ref(h.id, i.id), personId, type: "settlement", amount, date, description: "Settle-up", merchant: null, categoryName: null, payment: true });
       } else if (x.payer === h.my_member_id && x.payee === i.member_id) {
         // They recorded that I paid them.
-        entries.push({ ref: ref(h.id, i.id), personId, type: "debit", amount, date, description: "Settle-up", merchant: null, categoryName: null });
+        entries.push({ ref: ref(h.id, i.id), personId, type: "debit", amount, date, description: "Settle-up", merchant: null, categoryName: null, payment: true });
       }
     }
   }
+
+  // One payment, recorded on both phones (she put down the transfer, I put down the money coming
+  // in): count mine and leave theirs out, or the Hisaab moves twice.
+  const counted = await withoutPaymentsIRecorded(entries, links, names);
 
   let changed = false;
   const like = `${h.id}:%`;
@@ -199,7 +241,7 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
     like,
   );
   const entryByRef = new Map(haveEntries.map((e) => [e.household_ref, e]));
-  for (const d of entries) {
+  for (const d of counted) {
     const have = entryByRef.get(d.ref);
     if (!have) {
       await db.runAsync(
@@ -244,7 +286,7 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
       changed = true;
     }
   }
-  const wantEntry = new Set(entries.map((e) => e.ref));
+  const wantEntry = new Set(counted.map((e) => e.ref));
   for (const e of haveEntries) {
     if (!wantEntry.has(e.household_ref)) {
       await unlinkEntry(e.id);
@@ -339,4 +381,61 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
   // Bills they say I paid: file each against my own transaction when it can only be one.
   if ((await autoFilePaidBills(h, userId)) > 0) changed = true;
   return changed;
+}
+
+/**
+ * Leaves out a payment from their side that I recorded myself: my own entry with that person for
+ * the same amount, moving the balance the same way, within a few days, and itself a payment (a
+ * settle-up, an entry by hand, money coming in, or a transfer to them). Each of mine stands for one.
+ */
+async function withoutPaymentsIRecorded(
+  entries: DesiredEntry[],
+  links: Map<string, string>,
+  names: Map<string, string>,
+): Promise<DesiredEntry[]> {
+  const payments = entries.filter((e) => e.payment);
+  if (!payments.length) return entries;
+  const personIds = [...new Set(payments.map((e) => e.personId))];
+  const nameOf = new Map([...links].map(([memberId, personId]) => [personId, names.get(memberId) ?? null]));
+  const own = await getDatabase().getAllAsync<{
+    id: string;
+    hisaab_person_id: string;
+    type: string;
+    amount: number;
+    date: string;
+    linked_expense_id: string | null;
+    merchant_name: string | null;
+    nature: string | null;
+  }>(
+    `SELECT e.id, e.hisaab_person_id, e.type, e.amount, e.date, e.linked_expense_id, x.merchant_name, x.nature
+     FROM hisaab_entries e LEFT JOIN expenses x ON x.id = e.linked_expense_id
+     WHERE e.household_ref IS NULL AND e.hisaab_person_id IN (${personIds.map(() => "?").join(",")})
+       AND ${hisaabExcludeDeletedLinkSql("e")};`,
+    ...personIds,
+  );
+  const lowers = (t: string) => t === "settlement" || t === "credit"; // what they owe me goes down
+  // Not any entry by hand: a loan of the same amount that week is a different event.
+  const isPayment = (o: (typeof own)[number]) =>
+    o.type === "settlement" || o.nature === "credit" || mayNameMember(o.merchant_name, nameOf.get(o.hisaab_person_id));
+  const day = (d: string) => Date.parse(`${d.slice(0, 10)}T00:00:00Z`);
+  const used = new Set<string>();
+  const drop = new Set<DesiredEntry>();
+  for (const p of payments) {
+    const match = own
+      .filter(
+        (o) =>
+          !used.has(o.id) &&
+          o.hisaab_person_id === p.personId &&
+          Math.abs(o.amount - p.amount) < 0.005 &&
+          lowers(o.type) === lowers(p.type) &&
+          Math.abs(day(o.date) - day(p.date)) <= SAME_PAYMENT_DAYS * DAY_MS &&
+          isPayment(o),
+      )
+      .sort((a, b) => Math.abs(day(a.date) - day(p.date)) - Math.abs(day(b.date) - day(p.date)))[0];
+    if (match) {
+      used.add(match.id);
+      drop.add(p);
+    }
+  }
+  return entries.filter((e) => !drop.has(e));
 }

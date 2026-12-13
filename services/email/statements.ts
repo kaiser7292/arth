@@ -8,6 +8,7 @@ import { parsePdfStatement, PdfPasswordError } from "@/services/reconciliation/p
 import { parseXlsFile, ParseError, XlsPasswordError, type ParsedStatement } from "@/services/reconciliation/xls-parser";
 import type { StatementFileKind } from "./mime";
 import type { SenderOrg } from "./senders";
+import { READ_REFUSED } from "./store";
 
 /**
  * A statement that arrived by email (docs/EMAIL_IMAP_PROPOSAL.md 10.1): unlock it with the saved
@@ -42,18 +43,18 @@ export function takeCrashMarker(): string | null {
 export function refuseFile(bytes: Uint8Array, kind: StatementFileKind): string | null {
   if (kind === "pdf") {
     const head = String.fromCharCode(...Array.from(bytes.subarray(0, 1024)));
-    return head.includes("%PDF-") ? null : "The attachment says PDF but isn't one.";
+    return head.includes("%PDF-") ? null : READ_REFUSED.notPdf;
   }
   if (kind === "xlsx") {
     const unpacked = zipUnpackedSize(bytes);
-    if (unpacked == null) return "The attachment says XLSX but isn't one.";
-    if (unpacked > MAX_XLSX_UNPACKED) return "The spreadsheet unpacks to far more than a statement should.";
+    if (unpacked == null) return READ_REFUSED.notXlsx;
+    if (unpacked > MAX_XLSX_UNPACKED) return READ_REFUSED.tooBig;
     return null;
   }
   // XLS (old binary format): an OLE file starts D0 CF 11 E0. Some banks send HTML or text named .xls.
   const ole = bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
   const textual = /<(html|table)|\t/i.test(String.fromCharCode(...Array.from(bytes.subarray(0, 512))));
-  return ole || textual ? null : "The attachment says XLS but isn't one.";
+  return ole || textual ? null : READ_REFUSED.notXls;
 }
 
 /** Sum of the uncompressed sizes in a ZIP's central directory; null when it isn't a ZIP. */
@@ -119,6 +120,19 @@ async function accountsOfOrg(org: SenderOrg): Promise<AccountLite[]> {
   return rows.filter((a) => keys.some((k) => squash(a.bank_name).includes(k)));
 }
 
+/** Every other open account, for its saved statement password. */
+async function otherAccounts(exclude: string[]): Promise<AccountLite[]> {
+  const rows = await getDatabase().getAllAsync<AccountLite>(
+    `SELECT id, bank_name, account_identifier, account_type FROM financial_accounts
+      WHERE user_id = ? AND is_active = 1 AND closed_at IS NULL;`,
+    DEFAULT_USER_ID,
+  );
+  return rows.filter((r) => !exclude.includes(r.id));
+}
+
+/** Opening a PDF with a wrong password is quick, but don't try for ever. */
+const MAX_PASSWORD_TRIES = 12;
+
 async function accountById(id: string): Promise<AccountLite | null> {
   return getDatabase().getFirstAsync<AccountLite>(`SELECT id, bank_name, account_identifier, account_type FROM financial_accounts WHERE id = ?;`, id);
 }
@@ -167,6 +181,15 @@ export async function readEmailedStatement(params: {
       const pwd = await getStatementPasswordForAccount(a.id);
       if (pwd && !tries.some((t) => t.password === pwd)) tries.push({ accountId: a.id, password: pwd });
     }
+    // Then the other accounts' passwords: an account whose bank name doesn't match the sender
+    // ("Flipkart card"), or a password saved against another account, still opens it. These only
+    // unlock: which account it is still comes from the sender's accounts and the file's digits.
+    const others = await otherAccounts(candidates.map((c) => c.id));
+    for (const a of others) {
+      if (tries.length >= MAX_PASSWORD_TRIES) break;
+      const pwd = await getStatementPasswordForAccount(a.id);
+      if (pwd && !tries.some((t) => t.password === pwd)) tries.push({ accountId: a.id, password: pwd });
+    }
 
     let parsed: ParsedStatement | null = null;
     let unlockedBy: string | null = null;
@@ -201,8 +224,18 @@ export async function readEmailedStatement(params: {
     if (suffix && !accountId) {
       accountId = getSavedSuffixMap()[suffix] ?? null;
       if (!accountId) {
-        const byDigits = candidates.filter((c) => c.account_identifier && (c.account_identifier.endsWith(suffix) || suffix.endsWith(c.account_identifier)));
+        const fits = (c: AccountLite) => !!c.account_identifier && (c.account_identifier.endsWith(suffix) || suffix.endsWith(c.account_identifier));
+        const byDigits = candidates.filter(fits);
         if (byDigits.length === 1) accountId = byDigits[0].id;
+        // None at the sender's bank by name: an account named otherwise ("Flipkart card") with these digits.
+        // Only when that account's own password opened the file, or the file names its bank: digits
+        // alone could put the statement of an account not in Arth on another bank's card.
+        if (byDigits.length === 0) {
+          const elsewhere = others.filter((c) => ["savings", "bank", "credit_card", "wallet"].includes(c.account_type) && fits(c));
+          const bankKey = squash(parsed?.detectedBank?.trim().split(/\s+/)[0]);
+          const named = (c: AccountLite) => bankKey.length >= 3 && squash(c.bank_name).includes(bankKey);
+          if (elsewhere.length === 1 && (elsewhere[0].id === unlockedBy || named(elsewhere[0]))) accountId = elsewhere[0].id;
+        }
       }
     }
     if (!accountId && unlockedBy && candidates.filter((c) => c.id === unlockedBy).length === 1 && !suffix) accountId = unlockedBy;

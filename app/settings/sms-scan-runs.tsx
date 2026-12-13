@@ -27,7 +27,7 @@ import {
   type ScanDetailCategory,
 } from "@/services/sms";
 import { listRules } from "@/services/smart-rules";
-import { getEmailMessagesByIds, type EmailMessageRow } from "@/services/email/store";
+import { getEmailMessagesByIds, isRefusedForGood, type EmailMessageRow } from "@/services/email/store";
 import { formatAmount } from "@/utils/format";
 import { formatDate } from "@/utils/date";
 import { isoDate } from "@/utils/local-date";
@@ -958,7 +958,7 @@ export default function SmsScanRunsScreen() {
                 <Text className="text-label font-medium" style={{ color: theme.primary }}>Details from email</Text>
               </Pressable>
             )}
-            {(e?.status === "needs_password" || e?.status === "needs_look") && (
+            {(e?.status === "needs_password" || e?.status === "needs_look" || (e?.kind === "statement" && e?.status === "couldnt_read" && !isRefusedForGood(e?.reason))) && (
               <Pressable onPress={() => router.push("/settings/email")} className="py-1.5" accessibilityRole="button">
                 <Text className="text-label font-medium" style={{ color: theme.primary }}>Open Bank emails</Text>
               </Pressable>

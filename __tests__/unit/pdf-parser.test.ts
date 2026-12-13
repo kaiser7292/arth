@@ -5,7 +5,7 @@
 
 jest.mock("expo-pdf-text-extract", () => ({ extractRows: jest.fn(), extractText: jest.fn() }));
 
-import { detectBank, detectSuffix, looksLikeCas, parsePdfStatement, parseStructuredRows, readQuietStatement, statementPeriod } from "@/services/reconciliation/pdf-parser";
+import { detectBank, detectSuffix, looksLikeCas, parsePdfStatement, parseStructuredRows, readQuietStatement, splitGluedCells, statementPeriod } from "@/services/reconciliation/pdf-parser";
 
 // A savings statement: withdrawal | deposit | balance, narrations wrapping, the header repeated per page.
 const SAVINGS: string[][] = [
@@ -190,5 +190,105 @@ describe("a statement with no transactions: summary columns", () => {
     const rows = [...base, ["Opening Balance  Closing Balance"], ["5,000.00", "5,000.00"]];
     const out = readQuietStatement(rows, text(rows));
     expect(out === null || Number.isFinite(out.closing)).toBe(true);
+  });
+});
+
+// Statements whose columns sit so close that the date sticks to the narration, and (Axis) the
+// amount to the balance. Made-up rows in the shape SBI and Axis savings PDFs come out in.
+describe("cells stuck together", () => {
+  it("splits a date from its narration, and two amounts", () => {
+    expect(splitGluedCells(["11-11-26UPI/DR/123456789012/ASHA STORES", "-", "0", "250.00", "9,750.00"])).toEqual([
+      "11-11-26", "UPI/DR/123456789012/ASHA STORES", "-", "0", "250.00", "9,750.00",
+    ]);
+    expect(splitGluedCells(["05-11-2026NEFT TRANSFER FROM RAVI", "12,000.0021,500.00"])).toEqual([
+      "05-11-2026", "NEFT TRANSFER FROM RAVI", "12,000.00", "21,500.00",
+    ]);
+    expect(splitGluedCells(["9,99,999.991,00,000.00"])).toEqual(["9,99,999.99", "1,00,000.00"]);
+    // Left alone: a plain date, a plain amount, a date then a space.
+    expect(splitGluedCells(["05-11-2026", "1,234.56", "05-11-2026 NEFT"])).toEqual(["05-11-2026", "1,234.56", "05-11-2026 NEFT"]);
+  });
+
+  it("reads an SBI-style statement: Credit before Debit, date stuck to the narration", () => {
+    const rows = [
+      ["Date", "Transaction Details", "Ref.No./Chq.No.", "Credit", "Debit", "Balance"],
+      ["Your Opening Balance on 01-11-26:", "10000.00", "", "", "", ""],
+      ["01-11-26UPI/DR/123456789012/ASHA STORES/YESB/asha@ok", "-", "0", "250.00", "9750.00"],
+      ["02-11-26UPI/CR/123456789013/RAVI KUMAR/SBIN/ravi@ok", "-", "1000.00", "0", "10750.00"],
+      ["03-11-26DEP TFR", "-", "500.00", "0", "11250.00"],
+    ];
+    const { rows: out, closing } = parseStructuredRows(rows);
+    expect(out.map((r) => [r.date, r.amount, r.direction])).toEqual([
+      ["2026-11-01", 250, "debit"],
+      ["2026-11-02", 1000, "credit"],
+      ["2026-11-03", 500, "credit"],
+    ]);
+    expect(out[0].narration).toContain("ASHA STORES");
+    expect(closing).toBe(11250);
+  });
+
+  it("reads an Axis-savings-style statement: amount and balance stuck together", () => {
+    const rows = [
+      ["Date", "Transaction Details", "Chq", "Withdrawal", "Deposits", "Balance"],
+      ["Opening Balance", "1,000.00"],
+      ["01-11-2026NEFT TRANSFER FROM RAVI KUMAR(SOME BANK)", "12,000.0013,000.00"],
+      ["(ABCD00000000001)"],
+      ["03-11-2026LOAN_EMI_03-11-2026", "2,500.00", "10,500.00"],
+      ["Closing Balance", "10,500.00"],
+      ["Total14,500.0012,000.00"],
+    ];
+    const { rows: out, closing } = parseStructuredRows(rows);
+    expect(out.map((r) => [r.date, r.amount, r.direction])).toEqual([
+      ["2026-11-01", 12000, "credit"],
+      ["2026-11-03", 2500, "debit"],
+    ]);
+    expect(closing).toBe(10500);
+  });
+});
+
+describe("card statements that mark the amount itself", () => {
+  // Axis card: AMOUNT (Rs.) "1,234.56 Dr" | CASHBACK EARNED "12.34 Cr".
+  const rows = [
+    ["DATE", "TRANSACTION DETAILS", "MERCHANT CATEGORY", "AMOUNT (Rs.)", "CASHBACK EARNED"],
+    ["01/11/2026", "SOME SHOP,BENGALURU", "DEPT STORES", "1,234.56 Dr", "12.34 Cr"],
+    ["05/11/2026", "CASHBACK CREDIT OCT26", "", "300.00 Cr", "0.00 Dr"],
+    ["07/11/2026", "MB PAYMENT #ABC123", "", "2,000.00 Cr", "0.00 Dr"],
+  ];
+  it("takes the direction from the amount, not the cashback", () => {
+    const { rows: out } = parseStructuredRows(rows);
+    expect(out.map((r) => [r.amount, r.direction])).toEqual([
+      [1234.56, "debit"],
+      [300, "credit"],
+      [2000, "credit"],
+    ]);
+  });
+  it("doesn't take the cashback for a closing balance", () => {
+    expect(parseStructuredRows(rows).closing).toBeNull();
+  });
+});
+
+describe("which bank a statement is from", () => {
+  it("isn't swayed by another bank named in a transaction", () => {
+    const text = [
+      "Statement of Axis Bank Account No : XXXXXXXX1234",
+      "05-11-2026 NEFT TRANSFER FROM RAVI KUMAR(HDFC BANK) 12,000.00 13,000.00",
+      "Please note: charges on Axis Bank Savings Accounts",
+    ].join("\n");
+    expect(detectBank(text)).toBe("Axis");
+  });
+  it("still uses a transaction line when nothing else names a bank", () => {
+    expect(detectBank("05-11-2026 NEFT FROM HDFC BANK 100.00")).toBe("HDFC");
+  });
+});
+
+describe("marked amounts with a real balance column", () => {
+  it("keeps the balance when there's no cashback or points column", () => {
+    const rows = [
+      ["Date", "Particulars", "Amount", "Balance"],
+      ["01/11/2026", "SOME SHOP", "500.00 Dr", "9,500.00 Cr"],
+      ["02/11/2026", "REFUND SOME SHOP", "200.00 Cr", "9,700.00 Cr"],
+    ];
+    const { rows: out, closing } = parseStructuredRows(rows);
+    expect(out.map((r) => [r.amount, r.direction])).toEqual([[500, "debit"], [200, "credit"]]);
+    expect(closing).toBe(9700);
   });
 });

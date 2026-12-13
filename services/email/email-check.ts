@@ -16,13 +16,13 @@ import { ImapError } from "./imap/protocol";
 import { decodeMimeWords, parseHeaders } from "./sender-check";
 import { judgeSender, type Genuine, type SenderOrg, orgForDomain } from "./senders";
 import { classifyEmail, type EmailKind } from "./classify";
-import { decodeTransfer, listParts, partText, statementFileKind, textPart } from "./mime";
+import { addresseeOf, decodeTransfer, listParts, partText, statementFileKind, textPart } from "./mime";
 import { readAlert, type AlertReading } from "./alerts/read-alert";
 import { matchAlert } from "./alert-match";
 import { suggestFromAlert } from "./suggestions";
 import { readEmailedStatement, takeCrashMarker } from "./statements";
 import { IMAP_HOST, IMAP_PORT, getAppPassword, getConnectedAddress, getEmailKinds, getLastCheckAt, getReadFrom, isAuthBroken, setAuthBroken, setLastCheckAt } from "./settings";
-import { setAsideUnreadStatements } from "./store";
+import { READ_REFUSED, setAsideUnreadStatements } from "./store";
 
 /**
  * One email check (docs/EMAIL_IMAP_PROPOSAL.md 3.2), like runSmsScan for SMS:
@@ -396,6 +396,7 @@ async function handleEmail(session: ImapSession, box: OpenedMailbox, h: FetchedH
         kind: fileKind,
         filename: file.filename ?? `statement.${fileKind}`,
       });
+      if (r.status === "needs_password") r.reason = await withAddressee(session, h.uid, parts, r.reason);
       return applyStatementOutcome(id, r, out);
     }
 
@@ -434,6 +435,22 @@ async function handleEmail(session: ImapSession, box: OpenedMailbox, h: FetchedH
   } catch (e) {
     logger.warn("[email] one email failed", e);
     return finish("error", e instanceof Error ? e.message.slice(0, 200) : "Unexpected error.");
+  }
+}
+
+/**
+ * A statement no saved password opens may well be someone else's: a family member's statement
+ * forwarded to the same inbox opens only with their password. Say whose name the email greets.
+ */
+async function withAddressee(session: ImapSession, uid: number, parts: ReturnType<typeof listParts>, reason: string): Promise<string> {
+  try {
+    const tp = textPart(parts);
+    if (!tp || tp.size > MAX_TEXT_BYTES) return reason;
+    const bytes = await session.fetchPart(uid, tp.part);
+    const name = bytes ? addresseeOf(partText(bytes, tp)) : null;
+    return name ? `${reason} The email is addressed to ${name}: if that's someone else, it opens only with their password.` : reason;
+  } catch {
+    return reason;
   }
 }
 
@@ -535,6 +552,7 @@ async function rereadStatement(
   if (!raw || !kind) return null;
   const out: Handled = { emailId: r.id, status: "needs_password", kind: "statement", sender: r.sender, amount: null, merchant: null, direction: null, reason: null, receivedMs: null, createdExpenseId: null, suggestions: 0 };
   const res = await readEmailedStatement({ emailMessageId: r.id, gmMsgId: r.gm_msgid, org: verdict.org, bytes: decodeTransfer(raw, part.encoding), kind, filename: r.attachment_name ?? `statement.${kind}`, accountId });
+  if (res.status === "needs_password") res.reason = await withAddressee(session, uid, listParts(h.structure), res.reason);
   return applyStatementOutcome(r.id, res, out);
 }
 
@@ -577,7 +595,7 @@ async function doCheck(opts: EmailCheckOptions): Promise<EmailCheckOutcome> {
   // A file that crashed Arth last time is set aside, not read again (10.4).
   const crashed = takeCrashMarker();
   if (crashed) {
-    await db.runAsync(`UPDATE email_messages SET status = 'couldnt_read', reason = 'Arth stopped while reading this file, so it was set aside.' WHERE gm_msgid = ?;`, crashed);
+    await db.runAsync(`UPDATE email_messages SET status = 'couldnt_read', reason = ? WHERE gm_msgid = ?;`, READ_REFUSED.crashed, crashed);
   }
 
   const connect = opts.connect ?? openMailConnection;

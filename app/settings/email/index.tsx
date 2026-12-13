@@ -12,7 +12,7 @@ import { forgetAllEmail } from "@/services/email/forget";
 import { removeAppPasswordFromVault } from "@/services/email/vault-link";
 import { syncEmailCheckTask } from "@/services/email/background";
 import { getPendingSuggestionCount } from "@/services/email/suggestions";
-import { getEmailAttention, getEmailsNeedingYou, type EmailMessageRow } from "@/services/email/store";
+import { getEmailAttention, getEmailsNeedingYou, skipStatement, type EmailMessageRow } from "@/services/email/store";
 import {
   clearConnection,
   emailReadingAvailable,
@@ -64,7 +64,7 @@ export default function BankEmailsScreen() {
   const [lastCheck, setLastCheck] = useState<number | null>(getLastCheckAt());
   const [checking, setChecking] = useState(false);
   const [details, setDetails] = useState(0);
-  const [attention, setAttention] = useState({ waiting: 0, needsLook: 0, needsPassword: 0, statementsToFinish: 0 });
+  const [attention, setAttention] = useState({ waiting: 0, needsLook: 0, needsPassword: 0, unreadStatements: 0, statementsToFinish: 0 });
   const [needing, setNeeding] = useState<EmailMessageRow[]>([]);
 
   useDataRefresh(
@@ -179,7 +179,22 @@ export default function BankEmailsScreen() {
   };
 
   const broken = isAuthBroken();
-  const needsYouCount = attention.needsLook + attention.needsPassword;
+  const needsYouCount = attention.needsLook + attention.needsPassword + attention.unreadStatements;
+
+  // An alert Arth left alone (no such account, or several transactions fit): say why, and let you dismiss it.
+  const showAlertEmail = (e: EmailMessageRow) => {
+    alert(e.subject ?? "An email", e.reason ?? "Arth left this email alone.", [
+      {
+        text: "Dismiss",
+        onPress: async () => {
+          await skipStatement(e.id).catch(() => false);
+          setAttention(await getEmailAttention().catch(() => attention));
+          setNeeding(await getEmailsNeedingYou().catch(() => needing));
+        },
+      },
+      { text: "Keep", style: "cancel" },
+    ]);
+  };
 
   return (
     <ScreenContainer padTop={false}>
@@ -211,16 +226,28 @@ export default function BankEmailsScreen() {
             {attention.statementsToFinish > 0 && (
               <Row title="Statements to finish" subtitle={`${attention.statementsToFinish} reconciliation${attention.statementsToFinish === 1 ? "" : "s"} from email`} onPress={() => router.push("/settings/reconciliation")} first={details === 0} />
             )}
-            {needing.map((e, i) => (
-              <Row
-                key={e.id}
-                title={e.status === "needs_password" ? `Statement password: ${e.bank ?? e.sender ?? "bank"}` : (e.subject ?? "An email")}
-                subtitle={e.reason ?? undefined}
-                onPress={() => (e.status === "needs_password" || e.kind === "statement" ? router.push({ pathname: "/settings/email/password", params: { emailId: e.id } }) : undefined)}
-                first={i === 0 && details === 0 && attention.statementsToFinish === 0}
-                action={e.status === "needs_password" || e.kind === "statement" ? "Enter" : undefined}
-              />
-            ))}
+            {needing.map((e, i) => {
+              const statement = e.status === "needs_password" || e.kind === "statement";
+              const from = e.bank ?? e.sender ?? "bank";
+              return (
+                <Row
+                  key={e.id}
+                  title={
+                    e.status === "needs_password"
+                      ? `Statement password: ${from}`
+                      : e.status === "couldnt_read"
+                        ? `Statement not read: ${from}`
+                        : statement
+                          ? `Which account: ${from}`
+                          : (e.subject ?? "An email")
+                  }
+                  subtitle={e.reason ?? undefined}
+                  onPress={() => (statement ? router.push({ pathname: "/settings/email/password", params: { emailId: e.id } }) : showAlertEmail(e))}
+                  first={i === 0 && details === 0 && attention.statementsToFinish === 0}
+                  action={e.status === "needs_password" ? "Enter" : e.status === "couldnt_read" ? "Try again" : statement ? "Choose" : "Look"}
+                />
+              );
+            })}
           </Card>
         )}
 
@@ -232,8 +259,10 @@ export default function BankEmailsScreen() {
         </Card>
 
         <Card>
-          <Row title="Details from email" subtitle={details ? `${details} waiting` : "Nothing waiting"} onPress={() => router.push("/settings/email/details")} first />
-          <Row title="Scan history" subtitle="Every email check, email by email" onPress={() => router.push("/settings/sms-scan-runs")} />
+          <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">More</Text>
+          {/* With details waiting, the row is under Needs you already. */}
+          {details === 0 && <Row title="Details from email" subtitle="Nothing waiting" onPress={() => router.push("/settings/email/details")} first />}
+          <Row title="Scan history" subtitle="Every email check, email by email" onPress={() => router.push("/settings/sms-scan-runs")} first={details > 0} />
           <Row title="Gmail filters" subtitle="Forwarding for your main Gmail: one file to import, or copy them one at a time" onPress={() => router.push({ pathname: "/settings/email/connect", params: { step: "filters" } })} />
         </Card>
 
