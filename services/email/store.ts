@@ -80,7 +80,9 @@ const sqlText = (s: string) => `'${s.replace(/'/g, "''")}'`;
  * A statement Arth couldn't read: kept in Needs you, to try again (after a fix, say) or skip. Not
  * one refused for good: trying a file that crashed Arth would crash it again. Those stay in Scan history.
  */
-const UNREAD_STATEMENT = `(kind = 'statement' AND status = 'couldnt_read' AND COALESCE(reason, '') NOT IN (${Object.values(READ_REFUSED).map(sqlText).join(", ")}))`;
+// The last 60 days only: older ones are past being useful, and would bury the new ones.
+const UNREAD_STATEMENT = `(kind = 'statement' AND status = 'couldnt_read' AND COALESCE(reason, '') NOT IN (${Object.values(READ_REFUSED).map(sqlText).join(", ")})
+  AND COALESCE(received_at, '') >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-60 days'))`;
 const NEEDS_YOU = `(status IN ('needs_look', 'needs_password') OR ${UNREAD_STATEMENT})`;
 
 /** Emails needing you, newest first: a password, a choice, a check, or a statement to try again. */

@@ -397,7 +397,9 @@ describe("statements waiting on you", () => {
 describe("statements Arth couldn't read", () => {
   it("stay in Needs you until tried again or skipped; an unreadable alert doesn't", async () => {
     const { getEmailAttention, getEmailsNeedingYou } = require("../../services/email/store");
-    insert("email_messages", { id: "m-stmt", gm_msgid: "2000000000000000003", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: "Could not find any transactions in this PDF." });
+    insert("email_messages", { id: "m-stmt", gm_msgid: "2000000000000000003", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: "Could not find any transactions in this PDF.", received_at: new Date().toISOString() });
+    // Months old: past being useful, so not in Needs you.
+    insert("email_messages", { id: "m-old", gm_msgid: "2000000000000000009", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: "Could not find any transactions in this PDF.", received_at: "2026-01-05T04:00:00.000Z" });
     insert("email_messages", { id: "m-alert", gm_msgid: "2000000000000000004", sender: "alerts@hdfcbank.net", kind: "alert", status: "couldnt_read" });
     expect((await getEmailsNeedingYou()).map((e: { id: string }) => e.id)).toEqual(["m-stmt"]);
     expect((await getEmailAttention()).unreadStatements).toBe(1);
@@ -410,7 +412,7 @@ describe("statements Arth couldn't read", () => {
     const { getEmailsNeedingYou, READ_REFUSED } = require("../../services/email/store");
     insert("email_messages", { id: "m-crash", gm_msgid: "2000000000000000005", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: READ_REFUSED.crashed });
     insert("email_messages", { id: "m-fake", gm_msgid: "2000000000000000006", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: READ_REFUSED.notPdf });
-    insert("email_messages", { id: "m-none", gm_msgid: "2000000000000000007", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read" });
+    insert("email_messages", { id: "m-none", gm_msgid: "2000000000000000007", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", received_at: new Date().toISOString() });
     expect((await getEmailsNeedingYou()).map((e: { id: string }) => e.id)).toEqual(["m-none"]);
   });
 });

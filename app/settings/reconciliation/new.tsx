@@ -16,8 +16,8 @@ import { findExistingSession } from "@/services/reconciliation/reconciliation-cr
 import { reconcileStatement } from "@/services/reconciliation/auto-reconcile";
 import { parseXlsFile, type ParsedStatement, ParseError, XlsPasswordError } from "@/services/reconciliation/xls-parser";
 import { parsePdfStatement, PdfPasswordError } from "@/services/reconciliation/pdf-parser";
+import { saveStatementPassword } from "@/services/email/passwords";
 import {
-  createVaultEntry,
   getStatementPasswordForAccount,
   type VaultEntry,
 } from "@/services/vault";
@@ -233,13 +233,8 @@ export default function NewReconciliationScreen() {
         text: "Save to vault",
         onPress: async () => {
           try {
-            await createVaultEntry({
-              title: `${name} Statement Password`,
-              category: "statement_pwd",
-              login_method: "password",
-              password: pwd,
-              linked_account_id: selectedAccountId,
-            });
+            // Replaces the one already saved for this account, wherever it's kept.
+            await saveStatementPassword(selectedAccountId, pwd, name);
           } catch {
             // Best-effort — silent failure is fine
           }
