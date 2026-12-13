@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, Input, ScreenContainer, Text, useToast } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
-import { accountChoicesForSender, saveStatementPassword, type AccountChoice } from "@/services/email/passwords";
+import { accountChoicesForSender, preselectedAccount, saveStatementPassword, type AccountChoice } from "@/services/email/passwords";
 import { retryStatement } from "@/services/email/email-check";
 import { getEmailMessagesByIds, skipStatement, type EmailMessageRow } from "@/services/email/store";
 import { logger } from "@/utils/logger";
@@ -34,7 +34,7 @@ export default function StatementPasswordScreen() {
         setEmail(e);
         const choices = await accountChoicesForSender(e?.sender ?? null);
         setAccounts(choices);
-        setAccountId(e?.account_id ?? choices[0]?.id ?? null);
+        setAccountId(preselectedAccount(choices, e?.account_id ?? null));
       } catch (e) {
         logger.warn("[email] statement page load failed", e);
         setMessage("Couldn't load this statement. Go back and try again.");
@@ -43,6 +43,15 @@ export default function StatementPasswordScreen() {
   }, [emailId]);
 
   const needsPassword = email?.status === "needs_password";
+  const unread = email?.status === "couldnt_read";
+
+  // Why the last try failed, as Arth saved it, so you don't have to dig in Scan history.
+  const latestReason = async (fallback: string) => {
+    if (!email) return fallback;
+    const row = (await getEmailMessagesByIds([email.id]).catch(() => new Map<string, EmailMessageRow>())).get(email.id);
+    if (row) setEmail(row);
+    return row?.reason ? `${fallback} ${row.reason}` : fallback;
+  };
 
   const save = async () => {
     if (!email || !accountId) return;
@@ -57,13 +66,13 @@ export default function StatementPasswordScreen() {
         toast("Statement read");
         router.back();
       } else if (status === "needs_password") {
-        setMessage("That password didn't open it. Banks usually explain the password rule in the email.");
+        setMessage(await latestReason("That password didn't open it. Banks explain their password rule in the email."));
       } else if (status === "needs_look") {
-        setMessage("Arth still can't tell which account it is. Choose the account it belongs to.");
+        setMessage(await latestReason("Arth still can't tell which account it is."));
       } else if (status === null) {
         setMessage("Arth couldn’t fetch the statement from your inbox. Check the connection on the Bank emails page, then try again. The password is saved.");
       } else {
-        setMessage("Arth couldn't read it. See Scan history for the reason.");
+        setMessage(await latestReason("Arth couldn't read it."));
       }
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Couldn't fetch the statement again. Check the internet connection.");
@@ -93,6 +102,7 @@ export default function StatementPasswordScreen() {
         </Card>
         <Card>
           <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Which account</Text>
+          {!accountId ? <Text className="text-label text-muted-foreground mb-1 leading-5">Choose the account this statement belongs to. Its password is saved for that account.</Text> : null}
           {accounts.map((a, i) => (
             <Pressable
               key={a.id}
@@ -125,7 +135,7 @@ export default function StatementPasswordScreen() {
           </View>
         </Card>
         {message ? <Text className="text-meta text-danger leading-5">{message}</Text> : null}
-        <Button title={busy ? "Reading…" : "Save and read the statement"} onPress={save} loading={busy} disabled={busy || !accountId || (needsPassword && !password.trim())} />
+        <Button title={busy ? "Reading…" : unread && !password.trim() ? "Try again" : "Save and read the statement"} onPress={save} loading={busy} disabled={busy || !accountId || (needsPassword && !password.trim())} />
         <Button title="Skip this statement" variant="ghost" onPress={() => void skip()} disabled={busy || !email} />
         <Text className="text-label text-muted-foreground text-center leading-5">Not an account statement, or not one you want read? It stays in Scan history.</Text>
       </ScrollView>

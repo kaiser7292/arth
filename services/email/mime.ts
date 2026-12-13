@@ -354,3 +354,16 @@ export function partText(bytes: Uint8Array, part: MimePart): string {
   const decoded = decodeCharset(decodeTransfer(bytes, part.encoding), part.charset);
   return part.type === "text/html" ? htmlToText(decoded) : tidyText(decoded);
 }
+
+// ─── Whose email ─────────────────────────────────────────────────────────────
+
+const GENERIC_ADDRESSEE = /^(valued\s+)?(customer|sir|madam|card ?member|card ?holder|account ?holder|investor|client|patron|user|member|team|there|all)$/i;
+
+/** "Dear Mr. RAVI KUMAR," → "Mr. RAVI KUMAR": whose statement it is. Null for "Dear Customer". */
+export function addresseeOf(text: string): string | null {
+  const m = text.match(/\b(?:Dear|DEAR|Hi|Hello)\s+((?:Mr|Mrs|Ms|Miss|Dr|Shri|Smt)\.?\s+)?([A-Za-z][A-Za-z.' ]{1,40}?)\s*[,:\n]/);
+  if (!m) return null;
+  const name = m[2].trim().replace(/\s{2,}/g, " ");
+  if (GENERIC_ADDRESSEE.test(name)) return null;
+  return `${m[1] ?? ""}${name}`.trim();
+}

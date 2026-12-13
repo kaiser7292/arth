@@ -393,3 +393,37 @@ describe("statements waiting on you", () => {
     expect(status("m-bank").status).toBe("reconciled");
   });
 });
+
+describe("statements Arth couldn't read", () => {
+  it("stay in Needs you until tried again or skipped; an unreadable alert doesn't", async () => {
+    const { getEmailAttention, getEmailsNeedingYou } = require("../../services/email/store");
+    insert("email_messages", { id: "m-stmt", gm_msgid: "2000000000000000003", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: "Could not find any transactions in this PDF." });
+    insert("email_messages", { id: "m-alert", gm_msgid: "2000000000000000004", sender: "alerts@hdfcbank.net", kind: "alert", status: "couldnt_read" });
+    expect((await getEmailsNeedingYou()).map((e: { id: string }) => e.id)).toEqual(["m-stmt"]);
+    expect((await getEmailAttention()).unreadStatements).toBe(1);
+    expect(await skipStatement("m-stmt")).toBe(true);
+    expect(await getEmailsNeedingYou()).toEqual([]);
+    expect(await skipStatement("m-alert")).toBe(false);
+  });
+
+  it("leaves out a file that crashed Arth or isn't a statement: trying again can't help", async () => {
+    const { getEmailsNeedingYou, READ_REFUSED } = require("../../services/email/store");
+    insert("email_messages", { id: "m-crash", gm_msgid: "2000000000000000005", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: READ_REFUSED.crashed });
+    insert("email_messages", { id: "m-fake", gm_msgid: "2000000000000000006", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read", reason: READ_REFUSED.notPdf });
+    insert("email_messages", { id: "m-none", gm_msgid: "2000000000000000007", sender: "estatement@hdfcbank.net", kind: "statement", status: "couldnt_read" });
+    expect((await getEmailsNeedingYou()).map((e: { id: string }) => e.id)).toEqual(["m-none"]);
+  });
+});
+
+describe("which account a statement's page ticks", () => {
+  const { preselectedAccount } = require("../../services/email/passwords");
+  const choice = (id: string, ofSender: boolean) => ({ id, label: id, digits: null, type: "savings", ofSender });
+  it("ticks the linked account, or the sender's only one", () => {
+    expect(preselectedAccount([choice("a", true), choice("b", false)], null)).toBe("a");
+    expect(preselectedAccount([choice("a", true), choice("b", true)], "b")).toBe("b");
+  });
+  it("ticks none when the sender has two accounts (a savings account and a card)", () => {
+    expect(preselectedAccount([choice("sav", true), choice("card", true), choice("other", false)], null)).toBeNull();
+    expect(preselectedAccount([choice("sav", true), choice("card", true)], "gone")).toBeNull();
+  });
+});
