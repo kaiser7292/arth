@@ -208,6 +208,8 @@ export function parseStructuredRows(
   let closing: number | null = null;
   /** Lines a narration may still wrap onto (the last row's, until a dated row or something else). */
   let wrapLeft = 0;
+  /** The table has a cashback or points column (Axis cards): the amount after the spend isn't a balance. */
+  let rewardColumn = false;
 
   const isTime = (s: string) => /^\d{2}:\d{2}$/.test(s.trim());
   const isSign = (s: string) => /^[+\-]$/.test(s.trim());
@@ -220,6 +222,7 @@ export function parseStructuredRows(
 
     // A page footer, a page's header or a summary ends the narration above it.
     const flatTrim = rowFlat.trim();
+    if (/\bamount\b/i.test(rowFlat) && /\b(cashback|reward|points)\b/i.test(rowFlat)) rewardColumn = true;
     if (/^page\s*(no\.?\s*)?\d+/i.test(flatTrim) || /\bpage\s*\d+\s*(of|\/)\s*\d+/i.test(flatTrim) || /^\**\s*(summary|end of statement)/i.test(flatTrim)) {
       wrapLeft = 0;
       continue;
@@ -320,9 +323,9 @@ export function parseStructuredRows(
     const kwDirection = directionFromText(rowText);
 
     // Card statements that mark the amount itself ("1,234.56 Dr" | cashback "12.34 Cr"): that
-    // mark is the direction, and the amount after it is cashback or points, not a balance.
+    // mark is the direction. Under a cashback or points column the amount after it isn't a balance.
     const ownMark = allAmts.length <= 2 ? cols[decimalAmts[0].idx].trim().match(/\d\s*(Dr|Cr)\.?$/i) : null;
-    if (ownMark) balance = null;
+    if (ownMark && rewardColumn) balance = null;
 
     let direction: "debit" | "credit";
     if (ownMark) {

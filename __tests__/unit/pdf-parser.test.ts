@@ -279,3 +279,16 @@ describe("which bank a statement is from", () => {
     expect(detectBank("05-11-2026 NEFT FROM HDFC BANK 100.00")).toBe("HDFC");
   });
 });
+
+describe("marked amounts with a real balance column", () => {
+  it("keeps the balance when there's no cashback or points column", () => {
+    const rows = [
+      ["Date", "Particulars", "Amount", "Balance"],
+      ["01/11/2026", "SOME SHOP", "500.00 Dr", "9,500.00 Cr"],
+      ["02/11/2026", "REFUND SOME SHOP", "200.00 Cr", "9,700.00 Cr"],
+    ];
+    const { rows: out, closing } = parseStructuredRows(rows);
+    expect(out.map((r) => [r.amount, r.direction])).toEqual([[500, "debit"], [200, "credit"]]);
+    expect(closing).toBe(9700);
+  });
+});
