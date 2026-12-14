@@ -448,6 +448,117 @@ test("money Aastha sends Sourav is a settle-up, counted once when both put it do
   expect((await getBalances((await getActiveHousehold())!))[0].amount).toBe(0);
 });
 
+test("a settle-up from her phone can be put in his account: tied to his bank's credit, or recorded in one he picks", async () => {
+  const { getBalances, recordSettleUp } = require("../../services/household/settle");
+  const { findAccountMatches, putInMyAccount, isMirroredPayment } = require("../../services/household/settle-to-account");
+  const { getBalanceAsOfDate } = require("../../services/hisaab");
+  on(aastha);
+  const ah = (await getActiveHousehold())!;
+  const souravMember = (await getMembers(ah.id)).find((m) => m.name === "Sourav")!;
+  // She sends him 4,000 and 2,500, and records that he sent her 1,200.
+  await recordSettleUp({ memberId: souravMember.id, amount: 4000, date: today(), paidBy: "me" });
+  await recordSettleUp({ memberId: souravMember.id, amount: 2500, date: today(), paidBy: "me" });
+  await recordSettleUp({ memberId: souravMember.id, amount: 1200, date: today(), paidBy: "them" });
+  await sync(aastha);
+  await sync(sourav);
+
+  on(sourav);
+  const copies = () =>
+    sourav.db.prepare("SELECT * FROM hisaab_entries WHERE household_ref IS NOT NULL AND amount IN (4000, 2500, 1200) ORDER BY amount").all() as never[];
+  expect(copies().map((e: { type: string; amount: number }) => [e.type, e.amount])).toEqual([
+    ["debit", 1200],
+    ["settlement", 2500],
+    ["settlement", 4000],
+  ]);
+  expect(copies().every((e) => isMirroredPayment(e))).toBe(true);
+  const aasthaPerson = (copies()[0] as { hisaab_person_id: string }).hisaab_person_id;
+  const before = await getBalanceAsOfDate(aasthaPerson, "2099-12-31");
+  const sh = (await getActiveHousehold())!;
+  const balanceBefore = (await getBalances(sh))[0].amount;
+
+  // His bank shows the 4,000 coming in and the 1,200 going out, plus an unrelated 4,000 credit two weeks back.
+  sourav.db.prepare("INSERT INTO financial_accounts (id, user_id, account_identifier, bank_name, account_type) VALUES ('acc-sbi', 'default-user', '0101', 'SBI', 'savings')").run();
+  const ins = sourav.db.prepare(
+    `INSERT INTO expenses (id, user_id, account_id, amount, date, status, nature, source, merchant_name, created_at, updated_at)
+     VALUES (?, 'default-user', 'acc-sbi', ?, ?, 'approved', ?, 'sms_auto', ?, datetime('now'), datetime('now'))`,
+  );
+  const twoWeeksAgo = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+  ins.run("bank-in", 4000, today(), "credit", "AASTHA");
+  ins.run("bank-old", 4000, twoWeeksAgo, "credit", "SALARY");
+  // The bank names the money out by a made-up UPI id, not by her name.
+  ins.run("bank-out", 1200, today(), "realized", "9000000001@okbank");
+
+  const byAmount = (a: number) => copies().find((e: { amount: number }) => e.amount === a)! as never;
+  const inMatches = await findAccountMatches(byAmount(4000));
+  expect(inMatches.map((m: { expenseId: string }) => m.expenseId)).toEqual(["bank-in"]);
+  expect(inMatches[0].accountLabel).toBe("SBI ••••0101");
+  expect((await findAccountMatches(byAmount(1200))).map((m: { expenseId: string }) => m.expenseId)).toEqual(["bank-out"]);
+  expect(await findAccountMatches(byAmount(2500))).toEqual([]);
+
+  // 4,000: tied to the bank's credit. 1,200: tied to the bank's debit. 2,500: recorded in the account he picks.
+  await putInMyAccount(byAmount(4000), { expenseId: "bank-in" });
+  await putInMyAccount(byAmount(1200), { expenseId: "bank-out" });
+  await putInMyAccount(byAmount(2500), { accountId: "acc-sbi" });
+
+  // Her copies step aside at once; his own entries take their place, each in his account.
+  expect(copies()).toEqual([]);
+  const mine = sourav.db
+    .prepare(
+      `SELECT h.type, h.amount, h.settlement_source, x.account_id, x.nature FROM hisaab_entries h JOIN expenses x ON x.id = h.linked_expense_id
+       WHERE h.household_ref IS NULL AND h.hisaab_person_id = ? AND h.amount IN (4000, 2500, 1200) ORDER BY h.amount`,
+    )
+    .all(aasthaPerson);
+  expect(mine).toEqual([
+    { type: "debit", amount: 1200, settlement_source: "linked", account_id: "acc-sbi", nature: "realized" },
+    { type: "settlement", amount: 2500, settlement_source: "created", account_id: "acc-sbi", nature: "credit" },
+    { type: "settlement", amount: 4000, settlement_source: "linked", account_id: "acc-sbi", nature: "credit" },
+  ]);
+  // Money he sent her to settle up is a transfer, not spending, as on Together's Settle up.
+  expect(sourav.db.prepare("SELECT reclassified_as_transfer AS r FROM expenses WHERE id = 'bank-out'").get()).toEqual({ r: 1 });
+  // The bank's credit isn't counted twice, and the old one stays untouched.
+  expect(sourav.db.prepare("SELECT COUNT(*) AS n FROM expenses WHERE nature = 'credit' AND amount = 4000 AND deleted_at IS NULL").get()).toEqual({ n: 2 });
+  // Same balance with her as before: one payment, counted once.
+  expect(await getBalanceAsOfDate(aasthaPerson, "2099-12-31")).toBe(before);
+  for (let i = 0; i < 2; i++) {
+    await sync(sourav);
+    await sync(aastha);
+  }
+  on(sourav);
+  expect(copies()).toEqual([]);
+  expect((await getBalances((await getActiveHousehold())!))[0].amount).toBe(balanceBefore);
+  on(aastha);
+  expect((await getBalances((await getActiveHousehold())!))[0].amount).toBe(-balanceBefore);
+  // On her phone each payment is still there once: his tied entries don't come back as extra ones.
+  expect(aastha.db.prepare("SELECT COUNT(*) AS n FROM hisaab_entries WHERE household_ref IS NOT NULL AND amount IN (4000, 2500, 1200)").get()).toEqual({ n: 0 });
+
+  // Deleting his tied entries only unlinks: the bank's own transactions stay.
+  on(sourav);
+  const { deleteEntry } = require("../../services/hisaab");
+  for (const row of sourav.db
+    .prepare("SELECT id FROM hisaab_entries WHERE household_ref IS NULL AND hisaab_person_id = ? AND amount IN (4000, 2500, 1200)")
+    .all(aasthaPerson) as { id: string }[])
+    await deleteEntry(row.id);
+  expect(sourav.db.prepare("SELECT id FROM expenses WHERE id IN ('bank-in', 'bank-out') AND deleted_at IS NULL ORDER BY id").all()).toEqual([
+    { id: "bank-in" },
+    { id: "bank-out" },
+  ]);
+  expect(sourav.db.prepare("SELECT reclassified_as_transfer AS r FROM expenses WHERE id = 'bank-out'").get()).toEqual({ r: 0 });
+  // Her copies come back, ready to be put in an account again.
+  await sync(sourav);
+  expect(copies()).toHaveLength(3);
+
+  // Back to square: he pays the 5,300 back (she records it), and his bank rows go.
+  sourav.db.prepare("UPDATE expenses SET deleted_at = datetime('now') WHERE account_id = 'acc-sbi'").run();
+  on(aastha);
+  await recordSettleUp({ memberId: souravMember.id, amount: 5300, date: today(), paidBy: "them" });
+  for (let i = 0; i < 2; i++) {
+    await sync(aastha);
+    await sync(sourav);
+  }
+  on(sourav);
+  expect((await getBalances((await getActiveHousehold())!))[0].amount).toBe(0);
+});
+
 test("a bill put on Sourav's card is filed against his card transaction, and both Hisaabs agree", async () => {
   const { getMemberLinks, sharedInfoFor } = require("../../services/household/shares");
   const { splitExistingExpense, removeSplit } = require("../../services/expense-splits");

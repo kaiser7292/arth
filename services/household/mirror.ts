@@ -203,7 +203,10 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
         merchant: x.merchant ?? null,
         categoryName: x.category ?? null,
         // A settle-up, or money they gave me by hand (no bill behind it).
-        payment: x.type === "settlement" || (x.type === "debit" && (!x.merchant || mayNameMember(x.merchant, myName))),
+        // "Settle-up…": one they put in their account from my copy; the bank's merchant may be a UPI id.
+        payment:
+          x.type === "settlement" ||
+          (x.type === "debit" && (!x.merchant || mayNameMember(x.merchant, myName) || (x.description ?? "").startsWith("Settle-up"))),
       });
     } else if (i.kind === "settle" && (x.amount ?? 0) > 0) {
       const amount = round2(x.amount as number);
@@ -403,11 +406,12 @@ async function withoutPaymentsIRecorded(
     type: string;
     amount: number;
     date: string;
+    description: string | null;
     linked_expense_id: string | null;
     merchant_name: string | null;
     nature: string | null;
   }>(
-    `SELECT e.id, e.hisaab_person_id, e.type, e.amount, e.date, e.linked_expense_id, x.merchant_name, x.nature
+    `SELECT e.id, e.hisaab_person_id, e.type, e.amount, e.date, e.description, e.linked_expense_id, x.merchant_name, x.nature
      FROM hisaab_entries e LEFT JOIN expenses x ON x.id = e.linked_expense_id
      WHERE e.household_ref IS NULL AND e.hisaab_person_id IN (${personIds.map(() => "?").join(",")})
        AND ${hisaabExcludeDeletedLinkSql("e")};`,
@@ -415,8 +419,12 @@ async function withoutPaymentsIRecorded(
   );
   const lowers = (t: string) => t === "settlement" || t === "credit"; // what they owe me goes down
   // Not any entry by hand: a loan of the same amount that week is a different event.
+  // "Settle-up…": one I put in my account from their copy (services/household/settle-to-account.ts).
   const isPayment = (o: (typeof own)[number]) =>
-    o.type === "settlement" || o.nature === "credit" || mayNameMember(o.merchant_name, nameOf.get(o.hisaab_person_id));
+    o.type === "settlement" ||
+    o.nature === "credit" ||
+    (o.description ?? "").startsWith("Settle-up") ||
+    mayNameMember(o.merchant_name, nameOf.get(o.hisaab_person_id));
   const day = (d: string) => Date.parse(`${d.slice(0, 10)}T00:00:00Z`);
   const used = new Set<string>();
   const drop = new Set<DesiredEntry>();

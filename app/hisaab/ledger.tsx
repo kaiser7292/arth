@@ -14,7 +14,8 @@ import { useBackOverride } from "@/hooks/use-back-override";
 import { View, ScrollView, Pressable, KeyboardAvoidingView } from "react-native";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ActionRow, Button, Card, Chip, DateInput, GroupHeading, Input, ListToolbar, LoadFailed, LoadingState, ScreenContainer, Segmented, Sheet, Text, type ActionRowItem } from "@/components/ui";
+import { ActionRow, Button, Card, Chip, DateInput, GroupHeading, Input, ListToolbar, LoadFailed, LoadingState, ScreenContainer, Segmented, Sheet, Text, useToast, type ActionRowItem } from "@/components/ui";
+import { findAccountMatches, isMirroredPayment, moneyDirection, putInMyAccount, type AccountMatch } from "@/services/household/settle-to-account";
 import { Statement } from "@/components/ui/LinkRow";
 import { DrawerCell } from "@/components/ui/GroupBy";
 import { FormFooter, FormGroup } from "@/components/ui/FormParts";
@@ -133,6 +134,12 @@ export default function LedgerScreen() {
   // Category + account name lookup for display
   const [categoryMap, setCategoryMap] = useState<Map<string, string>>(new Map());
   const [accountMap, setAccountMap] = useState<Map<string, string>>(new Map());
+  // "Put it in my account" for a settle-up copied from their phone.
+  const [putEntry, setPutEntry] = useState<HisaabEntry | null>(null);
+  const [putMatches, setPutMatches] = useState<AccountMatch[] | null>(null);
+  const [putPicker, setPutPicker] = useState<HisaabEntry | null>(null);
+  const [putBusy, setPutBusy] = useState(false);
+  const toast = useToast();
   const [accountIdMap, setAccountIdMap] = useState<Map<string, string>>(new Map());
 
   // Entry form state
@@ -332,7 +339,39 @@ export default function LedgerScreen() {
     ]);
   };
 
+  const putRequest = useRef(0);
+  const openPutInAccount = (entry: HisaabEntry) => {
+    const ask = ++putRequest.current;
+    setPutEntry(entry);
+    setPutMatches(null);
+    // Only the latest tap's answer: an older one would offer another entry's bank rows.
+    findAccountMatches(entry)
+      .then((m) => ask === putRequest.current && setPutMatches(m))
+      .catch(() => ask === putRequest.current && setPutMatches([]));
+  };
+
+  const putIn = async (entry: HisaabEntry, choice: { expenseId: string } | { accountId: string }, where: string) => {
+    if (putBusy) return;
+    setPutBusy(true);
+    try {
+      await putInMyAccount(entry, choice);
+      setPutEntry(null);
+      setPutPicker(null);
+      toast(`In ${where} now`);
+      await loadData();
+    } catch (e) {
+      alert("Couldn't add it", e instanceof Error ? e.message : String(e));
+    } finally {
+      setPutBusy(false);
+    }
+  };
+
   const handleEditEntry = (entry: HisaabEntry) => {
+    // Their copy of a payment can't be changed here, but it can be put in my account (my own record).
+    if (isMirroredPayment(entry)) {
+      openPutInAccount(entry);
+      return;
+    }
     if (entry.household_ref) {
       alert(
         `From ${person?.name ?? "their"}'s phone`,
@@ -822,6 +861,84 @@ export default function LedgerScreen() {
       />
       {accountPicker}
 
+      <Sheet visible={!!putEntry} onClose={() => setPutEntry(null)}>
+        {putEntry ? (
+          <View className="px-4 pb-6" style={{ gap: 10 }}>
+            <View className="px-1 pb-1">
+              <Text className="text-title font-bold text-foreground">Put it in your account</Text>
+              <Text className="text-meta text-muted-foreground">
+                {moneyDirection(putEntry) === "in"
+                  ? `${firstName} sent you ${formatAmount(putEntry.amount)} on ${formatDateForDisplay(putEntry.date)}.`
+                  : `You sent ${firstName} ${formatAmount(putEntry.amount)} on ${formatDateForDisplay(putEntry.date)}.`}{" "}
+                This copy is from {firstName}&apos;s phone. Put it in your account and it&apos;s counted once, in your balance.
+              </Text>
+            </View>
+            {putMatches === null ? (
+              <LoadingState message="Looking in your accounts…" rows={1} />
+            ) : (
+              putMatches.map((m) => (
+                <Pressable
+                  key={m.expenseId}
+                  onPress={() => void putIn(putEntry, { expenseId: m.expenseId }, m.accountLabel)}
+                  disabled={putBusy}
+                  className="flex-row items-center rounded-card border p-3.5"
+                  style={{ gap: 12, borderColor: theme.primary, backgroundColor: theme.alpha("primary", 0.06) }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use ${m.title}, ${formatAmount(putEntry.amount)}, ${m.accountLabel}, ${formatDateForDisplay(m.date)}`}
+                >
+                  <Ionicons name="checkmark-circle-outline" size={20} color={theme.primary} />
+                  <View className="flex-1" style={{ gap: 2 }}>
+                    <Text className="text-body font-semibold text-foreground" numberOfLines={1}>Use {m.title}</Text>
+                    <Text className="text-meta text-muted-foreground" numberOfLines={1}>
+                      {moneyDirection(putEntry) === "in" ? "Received in" : "Paid from"} {m.accountLabel} · {formatDateForDisplay(m.date)}
+                    </Text>
+                  </View>
+                  <Text className="text-body font-semibold text-foreground">{formatAmount(putEntry.amount)}</Text>
+                </Pressable>
+              ))
+            )}
+            <Pressable
+              onPress={() => {
+                const e = putEntry;
+                setPutEntry(null);
+                setPutPicker(e);
+              }}
+              disabled={putBusy}
+              className="flex-row items-center rounded-card border border-border bg-background p-3.5"
+              style={{ gap: 12 }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="wallet-outline" size={20} color={theme.mutedForeground} />
+              <View className="flex-1" style={{ gap: 2 }}>
+                <Text className="text-body font-semibold text-foreground">Choose an account</Text>
+                <Text className="text-meta text-muted-foreground">
+                  {putMatches && putMatches.length > 0
+                    ? "Not one of these? Pick the account and Arth records it there."
+                    : moneyDirection(putEntry) === "in"
+                      ? "Not in your accounts yet. Pick where it came in and Arth records it there."
+                      : "Not in your accounts yet. Pick where it went from and Arth records it there."}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.mutedForeground} />
+            </Pressable>
+          </View>
+        ) : null}
+      </Sheet>
+      <AccountPickerSheet
+        visible={!!putPicker}
+        onSelect={(id) => {
+          const e = putPicker;
+          if (!e) return;
+          (async () => {
+            const acct = (await getActiveAccounts(DEFAULT_USER_ID).catch(() => [])).find((a) => a.id === id);
+            await putIn(e, { accountId: id }, acct ? acct.account_label || `${acct.bank_name} ****${acct.account_identifier}` : "your account");
+          })();
+        }}
+        onClose={() => setPutPicker(null)}
+        title={putPicker && moneyDirection(putPicker) === "out" ? "Paid from which account?" : "Received in which account?"}
+        filterTypes={putPicker && moneyDirection(putPicker) === "out" ? ["savings", "credit_card", "wallet"] : ["savings", "wallet"]}
+      />
+
       <Sheet visible={showSettleChoice} onClose={() => setShowSettleChoice(false)}>
         <View className="px-4 pb-6" style={{ gap: 10 }}>
           <View className="px-1 pb-1">
@@ -953,7 +1070,10 @@ function EntryRow({
       amountColor={color}
       meta={meta || null}
       status={
-        entry.linked_expense_id && onViewExpense
+        // Their copy of a payment: not in any of my accounts until I put it there.
+        isMirroredPayment(entry)
+          ? { label: "Not in your account", tone: "warning", icon: "wallet-outline" }
+          : entry.linked_expense_id && onViewExpense
           ? { label: linkedType ?? "Transaction", tone: "primary", icon: "receipt-outline", onPress: () => onViewExpense(entry.linked_expense_id!) }
           : isSettlement
             ? { label: "Settlement" }
