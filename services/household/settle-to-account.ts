@@ -80,6 +80,7 @@ export async function findAccountMatches(
        AND NOT EXISTS (SELECT 1 FROM hisaab_entries h WHERE h.linked_expense_id = x.id)
        AND NOT EXISTS (SELECT 1 FROM expense_investment_links l WHERE l.expense_id = x.id)
        AND NOT EXISTS (SELECT 1 FROM expense_loan_links ll WHERE ll.expense_id = x.id)
+       AND COALESCE(x.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer', 'investment_withdrawal')
        AND COALESCE(fa.is_active, 1) = 1;`,
     userId,
     nature,
@@ -117,19 +118,17 @@ export async function putInMyAccount(
     else await recordSettlement(personId, entry.amount, entry.date, note ?? undefined, choice.accountId);
   } else {
     const description = note ? `Settle-up · ${note}` : "Settle-up";
-    let expenseId: string;
-    if ("expenseId" in choice) {
-      await linkDebitAsPayment(choice.expenseId, personId, description);
-      expenseId = choice.expenseId;
-    } else {
-      expenseId = (await recordPaidBack(personId, entry.amount, entry.date, description, choice.accountId)).expenseId;
-    }
     // Settling up with a household member isn't spending, as on Together's Settle up
     // (services/household/settle.ts). It also keeps the payment from going out to them again as a bill.
-    await getDatabase().runAsync(
-      "UPDATE expenses SET reclassified_as_transfer = 1, money_event = NULL, updated_at = datetime('now') WHERE id = ?;",
-      expenseId,
-    );
+    if ("expenseId" in choice) {
+      await linkDebitAsPayment(choice.expenseId, personId, description, true);
+    } else {
+      const { expenseId } = await recordPaidBack(personId, entry.amount, entry.date, description, choice.accountId);
+      await getDatabase().runAsync(
+        "UPDATE expenses SET reclassified_as_transfer = 1, money_event = NULL, updated_at = datetime('now') WHERE id = ?;",
+        expenseId,
+      );
+    }
   }
   // Their copy steps aside now rather than at the next sync.
   try {

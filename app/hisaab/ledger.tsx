@@ -321,7 +321,10 @@ export default function LedgerScreen() {
       return;
     }
     const payback = await getPaybackSpend(entry.id).catch(() => null);
-    const also = !payback
+    const tiedPayment = entry.settlement_source === "linked" && entry.type === "debit" && (entry.description ?? "").startsWith("Settle-up");
+    const also = tiedPayment
+      ? ` The bank payment stays and counts as spending again, and ${person?.name ?? "their"}'s copy of it comes back.`
+      : !payback
       ? ""
       : payback.bankConfirmed
         ? " The transaction stays in your spending, because your bank's record shows the money left."
@@ -901,7 +904,8 @@ export default function LedgerScreen() {
               onPress={() => {
                 const e = putEntry;
                 setPutEntry(null);
-                setPutPicker(e);
+                // After this sheet has gone: one opened while another closes may not show.
+                setTimeout(() => setPutPicker(e), 350);
               }}
               disabled={putBusy}
               className="flex-row items-center rounded-card border border-border bg-background p-3.5"

@@ -12,6 +12,7 @@ import { START_DATE_HIDDEN } from "@/utils/start-date-marker";
 import { getDatabase } from "@/database";
 import { reconcileSettlementKinds } from "@/database/credit-kind-backfill";
 import { bumpDataVersion } from "@/services/settings";
+import { logger } from "@/utils/logger";
 import { generateUUID } from "@/utils/uuid";
 
 // ═══════════════════════════════════════════════
@@ -551,8 +552,23 @@ export async function deleteEntry(id: string): Promise<void> {
     );
   }
 
+  const fromSettleUp = await db.getFirstAsync<{ n: number }>(
+    `SELECT 1 AS n FROM hisaab_entries WHERE id = ? AND household_ref IS NULL AND (type = 'settlement' OR description LIKE 'Settle-up%');`,
+    id,
+  );
   await db.runAsync(`DELETE FROM hisaab_entries WHERE id = ?;`, id);
   await reconcileSettlementKinds(db);
+  if (fromSettleUp) {
+    // A household member's copy of this payment stood aside for it: bring it back now, not at the next sync.
+    try {
+      const { getHousehold } = await import("@/services/household/store");
+      const { reconcileMirrors } = await import("@/services/household/mirror");
+      const h = await getHousehold();
+      if (h) await reconcileMirrors(h);
+    } catch (e) {
+      logger.warn("Hisaab: refreshing household copies after a delete failed (non-fatal):", e);
+    }
+  }
 
   bumpDataVersion();
 }
@@ -922,7 +938,13 @@ export async function linkCreditAsSettlement(
  * entry tied to it, settlement_source='linked', so deleting the entry only unlinks and the bank's
  * own transaction stays where it is.
  */
-export async function linkDebitAsPayment(expenseId: string, personId: string, description: string): Promise<string> {
+export async function linkDebitAsPayment(
+  expenseId: string,
+  personId: string,
+  description: string,
+  /** Mark the money out as a transfer in the same write (a household settle-up isn't spending). */
+  asTransfer = false,
+): Promise<string> {
   const db = getDatabase();
   const taken = await db.getFirstAsync<{ id: string }>(`SELECT id FROM hisaab_entries WHERE linked_expense_id = ?;`, expenseId);
   if (taken) throw new Error("This transaction is already in Hisaab.");
@@ -934,17 +956,26 @@ export async function linkDebitAsPayment(expenseId: string, personId: string, de
   if (debit.nature !== "realized") throw new Error("Only money out can be marked as paying someone");
 
   const id = generateUUID();
-  await db.runAsync(
-    `INSERT INTO hisaab_entries (id, hisaab_person_id, amount, description, date, type, linked_expense_id, settlement_source, created_at)
-     VALUES (?, ?, ?, ?, ?, 'debit', ?, 'linked', ?);`,
-    id,
-    personId,
-    debit.amount,
-    description,
-    debit.date.slice(0, 10),
-    expenseId,
-    new Date().toISOString(),
-  );
+  // Both or neither: tied but still spending would go out to them as a bill, and can't be retried.
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO hisaab_entries (id, hisaab_person_id, amount, description, date, type, linked_expense_id, settlement_source, created_at)
+       VALUES (?, ?, ?, ?, ?, 'debit', ?, 'linked', ?);`,
+      id,
+      personId,
+      debit.amount,
+      description,
+      debit.date.slice(0, 10),
+      expenseId,
+      new Date().toISOString(),
+    );
+    if (asTransfer) {
+      await db.runAsync(
+        "UPDATE expenses SET reclassified_as_transfer = 1, money_event = NULL, updated_at = datetime('now') WHERE id = ?;",
+        expenseId,
+      );
+    }
+  });
   if (debit.status === "pending_review") {
     const { approveExpense } = await import("@/services/expense-crud");
     await approveExpense(expenseId);

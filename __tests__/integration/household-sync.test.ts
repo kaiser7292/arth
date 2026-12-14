@@ -543,7 +543,8 @@ test("a settle-up from her phone can be put in his account: tied to his bank's c
     { id: "bank-out" },
   ]);
   expect(sourav.db.prepare("SELECT reclassified_as_transfer AS r FROM expenses WHERE id = 'bank-out'").get()).toEqual({ r: 0 });
-  // Her copies come back, ready to be put in an account again.
+  // Her copies come back at once, ready to be put in an account again.
+  expect(copies()).toHaveLength(3);
   await sync(sourav);
   expect(copies()).toHaveLength(3);
 
