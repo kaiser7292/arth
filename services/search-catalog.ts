@@ -289,7 +289,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("yearly", "Yearly plan", "list-outline", "/goals/yearly-plan", "annual"),
   go("buckets", "Investment buckets", "file-tray-stacked-outline", "/goals/investment-buckets", "goals"),
   go("milestones", "Milestones", "flag-outline", "/goals/milestones", "life goals"),
-  go("calculator", "Income Calculator", "calculator-outline", "/goals/salary-calculator", "tax ctc in hand salary"),
+  go("calculator", "Income setup", "calculator-outline", "/goals/salary-calculator", "tax ctc in hand take home salary income calculator"),
   go("health", "Financial Health", "fitness-outline", "/goals/financial-health", "grade score report"),
   go("risk", "Risk coverage", "shield-outline", "/goals/risk-coverage", "insurance"),
   go("simulator", "Simulator", "git-branch-outline", "/simulator", "cash flow what if"),

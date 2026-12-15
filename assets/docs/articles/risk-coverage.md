@@ -41,7 +41,7 @@ Tap a policy to edit it, or delete it from the edit screen. When a policy ends, 
 
 The summary card at the top shows your total annual premium and a quick check for each kind of cover:
 
-- **Term** - your total term cover should be at least **10× your annual income**. Arth uses the in-hand income from your [Income Calculator](salary-calculator) for the current financial year, so set that up first.
+- **Term** - your total term cover should be at least **10× your annual income**. Arth uses the in-hand income from your [Income setup](salary-calculator) for the current financial year, so set that up first.
 - **Health** - at least **₹10 lakh per family member** covered.
 - **Car** - any active car policy counts as covered.
 
@@ -55,6 +55,6 @@ The **Retirement readiness** report (Insights → Reports) uses your real polici
 
 ## Related
 
-- [Income Calculator](salary-calculator)
+- [Income setup](salary-calculator)
 - [Reports](reports)
 - [Net Worth](balance-sheet)

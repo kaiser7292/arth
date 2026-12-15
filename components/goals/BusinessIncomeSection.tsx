@@ -84,7 +84,7 @@ export function BusinessInputs({
   return (
     <View>
       <Toggle
-        label="How Is Profit Taxed?"
+        label="How is profit taxed?"
         options={[
           { label: "Professional", value: "presumptive_profession" },
           { label: "Business", value: "presumptive_business" },
@@ -96,7 +96,7 @@ export function BusinessInputs({
       <InlineNote>{SCHEME_HELP[scheme]}</InlineNote>
 
       <Input
-        label="Expected Annual Receipts (excluding GST)"
+        label="What you expect to bill this year (without GST)"
         value={receipts}
         onChangeText={onReceiptsChange}
         keyboardType="numeric"
@@ -116,7 +116,7 @@ export function BusinessInputs({
       <View className="flex-row">
         <View className="flex-1 mr-2">
           <Input
-            label="Digital Receipts %"
+            label="Paid digitally, %"
             value={digitalPct}
             onChangeText={onDigitalPctChange}
             keyboardType="numeric"
@@ -125,7 +125,7 @@ export function BusinessInputs({
         </View>
         <View className="flex-1 mr-2">
           <Input
-            label="TDS by Clients %"
+            label="TDS cut by clients, %"
             value={tdsPct}
             onChangeText={onTdsPctChange}
             keyboardType="numeric"
@@ -134,7 +134,7 @@ export function BusinessInputs({
         </View>
         <View className="flex-1">
           <Input
-            label="GST Charged %"
+            label="GST charged, %"
             value={gstPct}
             onChangeText={onGstPctChange}
             keyboardType="numeric"
@@ -207,23 +207,23 @@ export function BusinessResults({
         </View>
       </Card>
 
-      <Card title="Business Income" className="mb-4">
+      <Card title="Business income" className="mb-4">
         <BusinessWarnings business={business} />
         <BreakdownRow label="Receipts" annual={receipts} monthly={receipts / 12} />
-        <BreakdownRow label="Business Expenses" annual={-expenses} />
+        <BreakdownRow label="Business expenses" annual={-expenses} />
         {business.professionalTaxAnnual > 0 && (
-          <BreakdownRow label="Professional Tax" annual={-business.professionalTaxAnnual} />
+          <BreakdownRow label="Professional tax" annual={-business.professionalTaxAnnual} />
         )}
-        <BreakdownRow label="Income Tax" annual={-tax} />
+        <BreakdownRow label="Income tax" annual={-tax} />
         <View className="border-t border-border my-1" />
-        <BreakdownRow label="In-Hand" annual={business.annualInHand} monthly={business.monthlyInHand} highlight />
+        <BreakdownRow label="Take-home" annual={business.annualInHand} monthly={business.monthlyInHand} highlight />
         <View className="border-t border-border my-1" />
         <BreakdownRow
           label={business.appliedScheme === "regular" ? "Taxable Profit" : "Presumptive Profit"}
           annual={business.taxableProfit}
         />
         {business.tdsCredit > 0 && (
-          <BreakdownRow label="TDS Withheld by Clients" annual={business.tdsCredit} />
+          <BreakdownRow label="TDS cut by clients" annual={business.tdsCredit} />
         )}
       </Card>
     </>
@@ -247,10 +247,10 @@ export function AdvanceTaxCard({
 
   return (
     <Card title={title} className="mb-4">
-      <BreakdownRow label="Income Tax for the Year" annual={plan.totalTax} />
-      {plan.tdsCredit > 0 && <BreakdownRow label="Less: TDS by Clients" annual={-plan.tdsCredit} />}
+      <BreakdownRow label="Income tax for the year" annual={plan.totalTax} />
+      {plan.tdsCredit > 0 && <BreakdownRow label="Less TDS cut by clients" annual={-plan.tdsCredit} />}
       <View className="border-t border-border my-1" />
-      <BreakdownRow label="You Pay Yourself" annual={plan.netPayable} highlight />
+      <BreakdownRow label="Left for you to pay" annual={plan.netPayable} highlight />
 
       {plan.refundExpected > 0 && (
         <InlineNote tone="success" icon="arrow-undo-outline" className="mt-2">
@@ -348,7 +348,7 @@ export function ReceiptsTracker({
   const ahead = gap >= 0;
 
   return (
-    <Card title="Actual Receipts This Year" className="mb-4">
+    <Card title="Billed so far this year" className="mb-4">
       <Text className="text-label text-muted-foreground mb-2">
         Pick the accounts your clients pay into. Arth adds up credits there (not refunds, transfers
         between your own accounts, or family settlements) and compares them with your estimate.
@@ -372,7 +372,7 @@ export function ReceiptsTracker({
       {selectedIds.length > 0 && bankCredits !== null && (
         <>
           <BreakdownRow label={`Bank Credits (${creditCount})`} annual={bankCredits} />
-          <BreakdownRow label="Receipts So Far (excl. GST, before TDS)" annual={receiptsSoFar} highlight />
+          <BreakdownRow label="Billed so far (without GST, before TDS)" annual={receiptsSoFar} highlight />
           <BreakdownRow label={`Expected by Now (${Math.round(fyFraction * 100)}% of year)`} annual={expectedSoFar} />
           <View
             className="flex-row items-center px-3 py-2 rounded-control mt-2"
@@ -390,10 +390,10 @@ export function ReceiptsTracker({
 
           {projectedAnnual !== null ? (
             <View className="mt-3">
-              <BreakdownRow label="Full Year at This Pace" annual={projectedAnnual} highlight />
-              {projectedTax !== null && <BreakdownRow label="Tax at This Pace" annual={projectedTax} />}
+              <BreakdownRow label="Full year at this pace" annual={projectedAnnual} highlight />
+              {projectedTax !== null && <BreakdownRow label="Tax at this pace" annual={projectedTax} />}
               {projectedDueByNow !== null && projectedDueByNow > 0 && (
-                <BreakdownRow label="Advance Tax Due by Now" annual={projectedDueByNow} />
+                <BreakdownRow label="Advance tax due by now" annual={projectedDueByNow} />
               )}
               <View className="mt-2">
                 <Button title="Use this as my estimate" variant="outline" onPress={onUseProjected} />

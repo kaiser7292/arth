@@ -29,7 +29,7 @@ The screen respects your fiscal year setting (default: April–March). Use the p
 
 This card shows the high-level income versus outflow picture for the full FY.
 
-- **Gross Income** — annual salary or income as set in the Income Calculator
+- **Gross Income** — annual salary or income as set in the Income setup
 - **Taxes** — estimated tax liability based on your income and savings profile
 - **In-Hand** — Gross minus Taxes; what you actually receive each year
 - **Expenses** — planned annual spending across all budget categories
@@ -78,15 +78,15 @@ When viewing a completed fiscal year, the card title changes to "Year-End Review
 
 Below the Reality Check card, a dedicated section lists every active loan with the bank name, loan type, current EMI, annual EMI total, annual prepayment total, and combined annual outflow. Loans tracked in foreign currencies are shown separately and excluded from the INR totals.
 
-## Income Calculator
+## Income setup
 
-The income figure driving the Yearly Plan comes from the Income Calculator (Goals tab → Income Calculator). Set your CTC or take-home there; Arth calculates monthly in-hand, taxes, and PF/NPS deductions.
+The income figure driving the Yearly Plan comes from the Income setup (Goals tab → Income setup). Set your CTC or take-home there; Arth calculates monthly in-hand, taxes, and PF/NPS deductions.
 
 Without an income profile, the Yearly Plan and Financial Health grade cannot compute savings rates or surpluses — set it up first.
 
 ## Common situations
 
-**"My projected surplus looks wrong."** Check that your income is set correctly in the Income Calculator. Also verify that your Investment Bucket targets reflect actual annual commitments — over-targeting buckets will inflate the projected outflow.
+**"My projected surplus looks wrong."** Check that your income is set correctly in the Income setup. Also verify that your Investment Bucket targets reflect actual annual commitments — over-targeting buckets will inflate the projected outflow.
 
 **"Reality Check says I'm behind on investments but my SIPs are running."** If your SIPs arrived via SMS and are in the review queue, they count as pending, not approved. Approve them; the Investments actual will update immediately.
 
@@ -96,7 +96,7 @@ Without an income profile, the Yearly Plan and Financial Health grade cannot com
 
 ## Related
 
-- Set your income and savings target: [Income Calculator](salary-calculator)
+- Set your income and savings target: [Income setup](salary-calculator)
 - Financial Health grade and monthly headroom: [Financial Health grade explained](financial-health-grade)
 - Track investment contributions: [Goals, milestones, and investment buckets](goals-milestones)
 - Track and record loan prepayments: [Loans and EMI tracking](loans)

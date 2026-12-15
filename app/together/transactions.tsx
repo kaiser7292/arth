@@ -2,9 +2,9 @@ import { listLayout } from "@/components/motion/motion";
 import Animated from "react-native-reanimated";
 import { useGroupDrawers, type DrawerFlags } from "@/hooks/use-group-drawers";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { DrawerCell, GroupHeading, ListToolbar, Money, PeriodNavigator, ScreenContainer, Text, useToast } from "@/components/ui";
+import { DrawerCell, GroupHeading, ListToolbar, PeriodNavigator, ScreenContainer, Text, useToast } from "@/components/ui";
 import { FilterSummaryCard } from "@/components/expense/FilterSummaryCard";
 import { FullScreenFilter, applySortGroup, sortGroupSections } from "@/components/expense/FullScreenFilter";
 import { StatementRowDetail, StatementRowItem } from "@/components/household/StatementList";
@@ -189,29 +189,33 @@ export default function TogetherTransactionsScreen() {
     })),
   ];
 
-  // Days and groups are drawers, as on the Transactions tab.
-  const drawerList = useGroupDrawers(list, {
-    isHeading: (r) => r.type === "day" || r.type === "group",
-    keyOf: (r) => (r.type === "day" ? r.date : r.type === "group" ? r.key : ""),
+  // As on the Transactions tab: by date it's one plain list under day headings, every row showing.
+  // Any other grouping folds into flat drawers, as on the ledgers (no cards).
+  const byDate = listBy === "date";
+  const drawerList = useGroupDrawers(byDate ? [] : list, {
+    isHeading: (r) => r.type === "group",
+    keyOf: (r) => (r.type === "group" ? r.key : ""),
     resetKey: listBy,
+    search: query,
   });
+  const shownList: (StatementListRow & DrawerFlags)[] = byDate ? list : drawerList;
 
   const renderItem = useCallback(
     ({ item }: { item: StatementListRow & DrawerFlags }) => {
       if (item.type === "day") {
-        return <GroupHeading label={transactionDayLabel(item.date)} total={-item.total} open={item.open} onToggle={item.onToggle} />;
+        return <GroupHeading label={transactionDayLabel(item.date)} total={-item.total} />;
       }
       if (item.type === "group") {
-        return <GroupHeading label={item.label} count={item.count} total={-item.total} open={item.open} onToggle={item.onToggle} noun={{ one: "transaction", many: "transactions" }} />;
+        return <GroupHeading label={item.label} count={item.count} total={-item.total} open={item.open} onToggle={item.onToggle} noun={{ one: "transaction", many: "transactions" }} flat />;
       }
       const category = categoryLook(item.row.look, item.row.category, myCategories);
       return (
-        <DrawerCell row={item}>
-          <StatementRowItem row={item.row} myMemberId={me} category={category} needsAccount={unfiled.has(item.row.id)} onView={setViewing} />
+        <DrawerCell row={item} flat>
+          <StatementRowItem row={item.row} myMemberId={me} category={category} needsAccount={unfiled.has(item.row.id)} hideDate={byDate} onView={setViewing} />
         </DrawerCell>
       );
     },
-    [myCategories, me, unfiled],
+    [myCategories, me, unfiled, byDate],
   );
 
   // Sort and group live in the filter sheet, as on every list.
@@ -235,7 +239,7 @@ export default function TogetherTransactionsScreen() {
 
       <Animated.FlatList
         itemLayoutAnimation={listLayout()}
-        data={drawerList}
+        data={shownList}
         keyExtractor={(item) => (item.type === "day" ? `day-${item.date}` : item.type === "group" ? `group-${item.key}` : item.row.id)}
         renderItem={renderItem}
         initialNumToRender={15}

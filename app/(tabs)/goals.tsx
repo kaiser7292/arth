@@ -532,8 +532,8 @@ export default function GoalsScreen() {
               />
               <LinkRow
                 icon="calculator-outline"
-                title="Income calculator"
-                sub={takeHome > 0 ? `Take-home ${formatAmount(takeHome)} a month` : "Salary, tax and in-hand pay"}
+                title="Income setup"
+                sub={takeHome > 0 ? `Take-home ${formatAmount(takeHome)} a month` : "Salary, extra income and tax"}
                 onPress={() => router.push("/goals/salary-calculator")}
               />
             </View>

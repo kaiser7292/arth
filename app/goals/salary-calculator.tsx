@@ -9,7 +9,7 @@ import { View, ScrollView, Pressable, KeyboardAvoidingView, Keyboard } from "rea
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useAlert } from "@/hooks/use-alert";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Button, Card, Input, LoadingState, ScreenContainer, SectionTitle, Segmented, SwipePager, Text } from "@/components/ui";
+import { Button, Card, Input, LoadingState, PeriodNavigator, ScreenContainer, SectionTitle, Segmented, SwipePager, Text } from "@/components/ui";
 import { Statement } from "@/components/ui/LinkRow";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { formatError } from "@/utils/error-message";
@@ -42,7 +42,7 @@ import { formatAmount } from "@/utils/expense-validation";
 import { formatDate } from "@/utils/date";
 import { StatePicker } from "@/components/goals";
 import { SalaryInputForm, type MonthlyOverrides } from "@/components/goals/SalaryInputForm";
-import { OldRegimeDeductions, AnnualDeductions, AdditionalIncome } from "@/components/goals/DeductionsSection";
+import { OldRegimeDeductions, AnnualDeductions, BonusCard, InvestmentGains } from "@/components/goals/DeductionsSection";
 import { TaxBreakdown } from "@/components/goals/TaxBreakdown";
 import { MonthlyInHandHero, SalarySummary, SalaryFooter } from "@/components/goals/SalarySummary";
 import {
@@ -725,7 +725,7 @@ export default function SalaryCalculatorScreen() {
   if (!loaded) {
     return (
       <ScreenContainer padTop={false}>
-        <LoadingState icon="calculator-outline" message="Loading calculator…" />
+        <LoadingState icon="calculator-outline" message="Loading income…" />
       </ScreenContainer>
     );
   }
@@ -737,7 +737,7 @@ export default function SalaryCalculatorScreen() {
   const payDayCard = hasSalaryData ? (
     <Card className="mb-4">
       <Input
-        label={kind === "business" ? "Usual payment day of the month" : "Salary credit day of the month"}
+        label={kind === "business" ? "Usual payment day" : "Payday"}
         value={salaryCreditDay}
         onChangeText={setSalaryCreditDay}
         placeholder="25"
@@ -745,11 +745,11 @@ export default function SalaryCalculatorScreen() {
         maxLength={2}
       />
       <Text className="text-meta text-muted-foreground mt-2">
-        Used for on-track checks. Until this date, the current month isn&apos;t counted as &quot;elapsed&quot; for investment and
-        milestone warnings, so there are no false alarms when you&apos;re paid later in the month.
+        The day of the month your money usually arrives. Until then, this month&apos;s investment and milestone checks wait, so
+        there are no false alarms before you&apos;re paid.
       </Text>
       <View className="mt-4">
-        <Text className="text-label font-semibold text-muted-foreground mb-1.5">An income credit counts towards</Text>
+        <Text className="text-label font-semibold text-muted-foreground mb-1.5">A payment counts for</Text>
         <Segmented<string>
           options={[
             { value: "0", label: "Same month" },
@@ -826,8 +826,8 @@ export default function SalaryCalculatorScreen() {
   // The calculator's parts are pages you swipe between, as on Budget and Home (owner, Nov 2026).
   const calcPages = [
     { key: "income", label: incomeTabLabel },
+    { key: "extra", label: "Extra income" },
     { key: "deductions", label: "Deductions" },
-    { key: "other", label: "Other" },
     { key: "tax", label: "Tax" },
   ];
   const pageScroll = (i: number, children: ReactNode) => (
@@ -850,33 +850,9 @@ export default function SalaryCalculatorScreen() {
   return (
     <ScreenContainer padTop={false}>
       <KeyboardAvoidingView behavior="padding" className="flex-1">
-          <View className="px-4 pt-3" style={{ opacity: loadingFY ? 0.5 : 1 }} pointerEvents={loadingFY ? "none" : "auto"}>
-            {/* ─── Financial year ─────────────────────── */}
-            <View className="flex-row items-center justify-between mb-3">
-              <Pressable
-                onPress={() => setSelectedFY(String(selectedFYNum - 1))}
-                disabled={loadingFY}
-                className="w-11 h-11 rounded-control border border-border bg-card items-center justify-center"
-                accessibilityRole="button"
-                accessibilityLabel="Previous financial year"
-              >
-                <Ionicons name="chevron-back" size={18} color={theme.mutedForeground} />
-              </Pressable>
-              <View className="px-4 h-9 rounded-pill justify-center" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
-                <Text className="text-body font-bold" style={{ color: theme.primary }}>
-                  {fyLabel}
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => setSelectedFY(String(selectedFYNum + 1))}
-                disabled={loadingFY}
-                className="w-11 h-11 rounded-control border border-border bg-card items-center justify-center"
-                accessibilityRole="button"
-                accessibilityLabel="Next financial year"
-              >
-                <Ionicons name="chevron-forward" size={18} color={theme.mutedForeground} />
-              </Pressable>
-            </View>
+          {/* Financial year: the same navigator as every other screen */}
+          <View style={{ opacity: loadingFY ? 0.5 : 1 }} pointerEvents={loadingFY ? "none" : "auto"}>
+            <PeriodNavigator mode="fy" value={selectedFYNum} onChange={(v) => setSelectedFY(String(v))} />
           </View>
           <SwipePager pages={calcPages} activeIndex={page} onIndexChange={setPage}>
             {pageScroll(0, <>
@@ -1006,15 +982,15 @@ export default function SalaryCalculatorScreen() {
                 <Segmented<"ctc" | "direct">
                   className="mb-3"
                   options={[
-                    { value: "ctc", label: "CTC → in-hand" },
-                    { value: "direct", label: "I know my in-hand" },
+                    { value: "ctc", label: "From my CTC" },
+                    { value: "direct", label: "I know my take-home" },
                   ]}
                   value={inputMode}
                   onChange={setInputMode}
                 />
                 {kind === "direct" && (
                   <>
-                    <InlineNote>All amounts here are considered post-tax. No tax rates will be applied.</InlineNote>
+                    <InlineNote>Enter what reaches your bank after tax. No tax is worked out on it.</InlineNote>
                     <SalaryInputForm
                       inputMode="direct"
                       {...salaryFormProps}
@@ -1046,7 +1022,7 @@ export default function SalaryCalculatorScreen() {
                       const rs = (n: number) => formatAmount(Math.round(n));
                       return (
                         <Card className="mb-4">
-                          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">From CTC to in-hand · a year</Text>
+                          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">From CTC to take-home · a year</Text>
                           <Statement
                             lines={[
                               { label: "Annual CTC", amount: rs(b.annualCTC) },
@@ -1058,7 +1034,7 @@ export default function SalaryCalculatorScreen() {
                               ...(pt > 0 ? [{ label: "Professional tax", sign: "−" as const, amount: rs(pt) }] : []),
                               ...(Math.abs(rest) >= 1 ? [{ label: "Other", sign: (rest > 0 ? "−" : "+") as "−" | "+", amount: rs(Math.abs(rest)) }] : []),
                             ]}
-                            total={{ label: `In-hand a year · ${rs(calculation.monthlyInHand)} a month`, amount: rs(calculation.annualInHand), color: theme.success }}
+                            total={{ label: `Take-home a year · ${rs(calculation.monthlyInHand)} a month`, amount: rs(calculation.annualInHand), color: theme.success }}
                           />
                         </Card>
                       );
@@ -1066,6 +1042,9 @@ export default function SalaryCalculatorScreen() {
                     {/* CTC → in-hand breakdown + EPF contributions (empty state when no CTC yet) */}
                     <SalarySummary calculation={calculation ?? null} />
                   </>
+                )}
+                {hasSalaryData && (
+                  <BonusCard expectedBonus={expectedBonus} onExpectedBonusChange={setExpectedBonus} bonusTaxResult={income.bonus} />
                 )}
                 {payDayCard}
               </>
@@ -1088,12 +1067,6 @@ export default function SalaryCalculatorScreen() {
                 {business && hasSalaryData ? (
                   <>
                     <BusinessResults business={business} receipts={num(businessReceipts)} expenses={num(businessExpenses)} />
-                    {income.advanceTax && (
-                      <AdvanceTaxCard
-                        plan={income.advanceTax}
-                        footnote="Includes tax on rent and other income. Tax on capital gains is paid in the instalment after the gain happens."
-                      />
-                    )}
                     {receiptsTracker}
                   </>
                 ) : (
@@ -1105,7 +1078,7 @@ export default function SalaryCalculatorScreen() {
                       <Text className="text-body font-semibold text-foreground mb-1">Enter your receipts</Text>
                       <Text className="text-meta text-muted-foreground text-center px-4">
                         Enter what you expect to bill this year to see your tax under both regimes, your advance tax dates and your
-                        monthly in-hand.
+                        monthly take-home.
                       </Text>
                     </View>
                   </Card>
@@ -1116,10 +1089,59 @@ export default function SalaryCalculatorScreen() {
 
             </>)}
             {pageScroll(1, <>
+            {/* ════════ EXTRA INCOME PAGE ════════ */}
+            {(
+              <>
+                {showOtherIncome && (
+                  <OtherIncomeSection
+                    allowSideBusiness={kind === "ctc"}
+                    sideBusinessEnabled={sideBusinessEnabled}
+                    onSideBusinessEnabledChange={setSideBusinessEnabled}
+                    sideBusiness={businessInputProps}
+                    rentalRent={rentalRent}
+                    onRentalRentChange={setRentalRent}
+                    rentalMunicipalTax={rentalMunicipalTax}
+                    onRentalMunicipalTaxChange={setRentalMunicipalTax}
+                    rentalLoanInterest={rentalLoanInterest}
+                    onRentalLoanInterestChange={setRentalLoanInterest}
+                    result={income.other}
+                    primaryRegime={income.primaryRegime}
+                  />
+                )}
+                {kind === "ctc" && receiptsTracker}
+                {hasSalaryData ? (
+                  <InvestmentGains
+                    cgEquityLtcg={cgEquityLtcg}
+                    onCgEquityLtcgChange={setCgEquityLtcg}
+                    cgEquityStcg={cgEquityStcg}
+                    onCgEquityStcgChange={setCgEquityStcg}
+                    cgDebt={cgDebt}
+                    onCgDebtChange={setCgDebt}
+                    cgFd={cgFd}
+                    onCgFdChange={setCgFd}
+                    cgGold={cgGold}
+                    onCgGoldChange={setCgGold}
+                    cgRealEstate={cgRealEstate}
+                    onCgRealEstateChange={setCgRealEstate}
+                    cgCrypto={cgCrypto}
+                    onCgCryptoChange={setCgCrypto}
+                    capitalGainsTaxResult={income.capitalGains}
+                  />
+                ) : (
+                  <Text className="text-meta text-muted-foreground text-center py-6">
+                    Fill in your {incomeTabLabel.toLowerCase()} first: rent, side work and investment gains are taxed on top of it.
+                  </Text>
+                )}
+                {hasSalaryData && yearGains && yearGains.lines.length > 0 && <BrokerGainsCard gains={yearGains} />}
+              </>
+            )}
+
+            </>)}
+            {pageScroll(2, <>
             {/* ════════ DEDUCTIONS PAGE ════════ */}
             {kind === "direct" && (
               <Text className="text-meta text-muted-foreground text-center py-6">
-                You entered your in-hand pay directly, so deductions don&apos;t change it. Switch to CTC → in-hand to use them.
+                You entered your take-home pay, so deductions don&apos;t change it. Switch to From my CTC to use them.
               </Text>
             )}
             {kind !== "direct" && (
@@ -1142,67 +1164,6 @@ export default function SalaryCalculatorScreen() {
             )}
 
             </>)}
-            {pageScroll(2, <>
-            {/* ════════ OTHER PAGE ════════ */}
-            {(
-              <>
-                {showOtherIncome && (
-                  <OtherIncomeSection
-                    allowSideBusiness={kind === "ctc"}
-                    sideBusinessEnabled={sideBusinessEnabled}
-                    onSideBusinessEnabledChange={setSideBusinessEnabled}
-                    sideBusiness={businessInputProps}
-                    rentalRent={rentalRent}
-                    onRentalRentChange={setRentalRent}
-                    rentalMunicipalTax={rentalMunicipalTax}
-                    onRentalMunicipalTaxChange={setRentalMunicipalTax}
-                    rentalLoanInterest={rentalLoanInterest}
-                    onRentalLoanInterestChange={setRentalLoanInterest}
-                    result={income.other}
-                    primaryRegime={income.primaryRegime}
-                  />
-                )}
-                {otherIncomeAdvanceTax && (
-                  <AdvanceTaxCard
-                    plan={otherIncomeAdvanceTax}
-                    title="Advance tax on other income"
-                    footnote="Your employer deducts tax on your salary. Tax on other income is yours to pay during the year."
-                  />
-                )}
-                {kind === "ctc" && receiptsTracker}
-                {hasSalaryData ? (
-                  <AdditionalIncome
-                    expectedBonus={expectedBonus}
-                    onExpectedBonusChange={setExpectedBonus}
-                    bonusTaxResult={income.bonus}
-                    cgEquityLtcg={cgEquityLtcg}
-                    onCgEquityLtcgChange={setCgEquityLtcg}
-                    cgEquityStcg={cgEquityStcg}
-                    onCgEquityStcgChange={setCgEquityStcg}
-                    cgDebt={cgDebt}
-                    onCgDebtChange={setCgDebt}
-                    cgFd={cgFd}
-                    onCgFdChange={setCgFd}
-                    cgGold={cgGold}
-                    onCgGoldChange={setCgGold}
-                    cgRealEstate={cgRealEstate}
-                    onCgRealEstateChange={setCgRealEstate}
-                    cgCrypto={cgCrypto}
-                    onCgCryptoChange={setCgCrypto}
-                    capitalGainsTaxResult={income.capitalGains}
-                    additionalIncomeNet={(income.bonus?.netBonus ?? 0) + (income.capitalGains?.totalNet ?? 0)}
-                    showBonus={kind !== "business"}
-                  />
-                ) : (
-                  <Text className="text-meta text-muted-foreground text-center py-6">
-                    Fill in your {incomeTabLabel.toLowerCase()} first: bonus, capital gains, rent and side income build on it.
-                  </Text>
-                )}
-                {hasSalaryData && yearGains && yearGains.lines.length > 0 && <BrokerGainsCard gains={yearGains} />}
-              </>
-            )}
-
-            </>)}
             {pageScroll(3, <>
             {/* ════════ TAX PAGE ════════ */}
             {(kind === "ctc" && calculation ? (
@@ -1212,10 +1173,24 @@ export default function SalaryCalculatorScreen() {
               ) : (
                 <Text className="text-meta text-muted-foreground text-center py-6">
                   {kind === "direct"
-                    ? "You entered your in-hand pay directly, so no tax is worked out. Switch to CTC → in-hand to compare regimes."
+                    ? "You entered your take-home pay, so no tax is worked out. Switch to From my CTC to compare regimes."
                     : `Fill in your ${incomeTabLabel.toLowerCase()} to compare the new and old regimes.`}
                 </Text>
               ))}
+            {/* Advance tax: what's yours to pay during the year, on the same page as the rest of the tax */}
+            {otherIncomeAdvanceTax && (
+              <AdvanceTaxCard
+                plan={otherIncomeAdvanceTax}
+                title="Advance tax on extra income"
+                footnote="Your employer deducts tax on your salary. Tax on rent, side work and gains is yours to pay during the year."
+              />
+            )}
+            {kind === "business" && business && hasSalaryData && income.advanceTax && (
+              <AdvanceTaxCard
+                plan={income.advanceTax}
+                footnote="Includes tax on rent and side work. Tax on investment gains is paid in the instalment after the gain happens."
+              />
+            )}
 
             </>)}
           </SwipePager>

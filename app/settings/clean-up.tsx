@@ -207,7 +207,7 @@ export default function CleanUpScreen() {
                     { type: "merchant_aliases" as CleanupObjectType, label: "Merchant names", icon: "swap-horizontal-outline" as keyof typeof Ionicons.glyphMap },
                     { type: "hisaab" as CleanupObjectType, label: "Hisaab entries", icon: "people-outline" as keyof typeof Ionicons.glyphMap },
                     { type: "tags" as CleanupObjectType, label: "Tags", icon: "pricetags-outline" as keyof typeof Ionicons.glyphMap },
-                    { type: "salary_profiles" as CleanupObjectType, label: "Income calculator", icon: "calculator-outline" as keyof typeof Ionicons.glyphMap },
+                    { type: "salary_profiles" as CleanupObjectType, label: "Income setup", icon: "calculator-outline" as keyof typeof Ionicons.glyphMap },
                     { type: "accounts" as CleanupObjectType, label: "Accounts and ledgers", icon: "wallet-outline" as keyof typeof Ionicons.glyphMap },
                     { type: "audit_log" as CleanupObjectType, label: "Audit log", icon: "document-text-outline" as keyof typeof Ionicons.glyphMap },
                   ]).map((item) => {

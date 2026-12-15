@@ -42,7 +42,7 @@ export default function GoalsLayout() {
       />
       <Stack.Screen
         name="salary-calculator"
-        options={{ title: "Income calculator" }}
+        options={{ title: "Income setup" }}
       />
       <Stack.Screen
         name="capital-gains-reference"

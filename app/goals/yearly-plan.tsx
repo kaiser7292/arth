@@ -374,7 +374,7 @@ export default function YearlyPlanScreen() {
             <FieldRow label="Expected bonus" value={formatAmount(derived?.expected_bonus ?? 0)} />
             <FieldRow label="Capital gains" value={formatAmount(derived?.expected_capital_gains ?? 0)} />
             <FieldRow
-              label="Change in the income calculator"
+              label="Change in Income setup"
               onPress={() => router.push({ pathname: "/goals/salary-calculator", params: { fy: targetFY } })}
             />
           </Card>

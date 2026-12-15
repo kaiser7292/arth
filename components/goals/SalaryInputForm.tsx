@@ -139,16 +139,16 @@ export function SalaryInputForm({
             </View>
             <View>
               <Text className="text-body font-bold text-foreground">
-                Direct Salary Input
+                Monthly take-home
               </Text>
               <Text className="text-label text-muted-foreground">
-                Enter your take-home salary directly
+                What reaches your bank each month
               </Text>
             </View>
           </View>
 
           <Input
-            label="Default Monthly In-Hand"
+            label="Usual take-home"
             value={directMonthly}
             onChangeText={onDirectMonthlyChange}
             keyboardType="numeric"
@@ -171,7 +171,7 @@ export function SalaryInputForm({
                 className="text-label font-medium ml-1"
                 style={{ color: theme.primary }}
               >
-                Customize by Month
+                Different in some months
               </Text>
               {hasAnyOverride && !showMonthWise && (
                 <View
@@ -270,17 +270,17 @@ export function SalaryInputForm({
           <Card className="mb-4">
             <View className="items-center py-2">
               <Text className="text-label font-semibold tracking-wider uppercase text-muted-foreground mb-1">
-                Annual In-Hand
+                Take-home this year
               </Text>
               <Text className="text-display font-bold text-success">
                 {formatAmount(directAnnual)}
               </Text>
               <Text className="text-meta text-muted-foreground mt-0.5">
-                {formatAmount(directAnnual / 12)} / month avg
+                {formatAmount(directAnnual / 12)} a month on average
               </Text>
               {hasAnyOverride && (
                 <Text className="text-label text-faint-foreground mt-1">
-                  {overrideCount} month{overrideCount > 1 ? "s" : ""} customized
+                  {overrideCount} month{overrideCount > 1 ? "s" : ""} set differently
                 </Text>
               )}
             </View>
@@ -346,7 +346,7 @@ export function SalaryInputForm({
         />
 
         <Toggle
-          label="Breakdown Mode"
+          label="How to split it"
           options={[
             { label: "By Percentage", value: "percentage" },
             { label: "Manual Amounts", value: "manual" },
@@ -368,7 +368,7 @@ export function SalaryInputForm({
             </View>
             <View className="flex-1">
               <Input
-                label="HRA % of Basic"
+                label="HRA, % of basic"
                 value={hraPct}
                 onChangeText={onHraPctChange}
                 keyboardType="numeric"
@@ -400,7 +400,7 @@ export function SalaryInputForm({
               containerClassName="mb-2"
             />
             <Input
-              label="Special Allowance (optional)"
+              label="Special allowance (optional)"
               value={manualSpecial}
               onChangeText={onManualSpecialChange}
               keyboardType="numeric"
@@ -445,9 +445,9 @@ export function SalaryInputForm({
       )}
 
       {/* EPF & Settings */}
-      <Card title="EPF & Settings" className="mb-4">
+      <Card title="EPF and settings" className="mb-4">
         <Toggle
-          label="EPF Mode"
+          label="EPF on"
           options={[
             { label: `Minimum (${Math.round(epfCeilingMonthly / 1000)}K)`, value: "restricted" },
             { label: "12% of Basic Pay", value: "full_basic" },
@@ -457,7 +457,7 @@ export function SalaryInputForm({
         />
 
         <Toggle
-          label="Employer EPF in CTC?"
+          label="Employer EPF part of CTC?"
           options={[
             { label: "Yes", value: "yes" },
             { label: "No", value: "no" },
@@ -467,7 +467,7 @@ export function SalaryInputForm({
         />
 
         <Toggle
-          label="Gratuity in CTC?"
+          label="Gratuity part of CTC?"
           options={[
             { label: "Yes", value: "yes" },
             { label: "No", value: "no" },
@@ -477,7 +477,7 @@ export function SalaryInputForm({
         />
 
         <Toggle
-          label="Metro City?"
+          label="Live in a metro?"
           options={[
             { label: "Yes", value: "yes" },
             { label: "No", value: "no" },
@@ -487,7 +487,7 @@ export function SalaryInputForm({
         />
 
         <Input
-          label="Voluntary PF (Monthly)"
+          label="Voluntary PF, a month"
           value={vpfMonthly}
           onChangeText={onVpfMonthlyChange}
           keyboardType="numeric"

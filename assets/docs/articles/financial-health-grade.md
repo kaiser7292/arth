@@ -56,13 +56,13 @@ The grade detail screen shows the two weakest factors and a specific action for 
 
 **Low Goals score** — you have milestones or buckets that have received little or no contribution this FY. Even a small consistent catch-up each month improves this score.
 
-**Low Surplus score** — your fixed commitments (EMIs, bucket targets, milestone contributions) are consuming most of your income. Review whether any target can shift or whether income is understated in the Income Calculator.
+**Low Surplus score** — your fixed commitments (EMIs, bucket targets, milestone contributions) are consuming most of your income. Review whether any target can shift or whether income is understated in the Income setup.
 
 ## Monthly Headroom
 
 The **Monthly Headroom** number on the Financial Health card is different from your savings rate. It is the theoretical surplus each month after all planned commitments — target savings, investment buckets, milestone contributions, and loan EMIs — are subtracted from your monthly income.
 
-A positive number means you have breathing room for one-off expenses or extra savings. When it shows amber, your income is fully committed and any unexpected cost creates a shortfall. When it shows red, your planned commitments exceed your income — either income is understated in the Income Calculator, or the combined targets are too aggressive.
+A positive number means you have breathing room for one-off expenses or extra savings. When it shows amber, your income is fully committed and any unexpected cost creates a shortfall. When it shows red, your planned commitments exceed your income — either income is understated in the Income setup, or the combined targets are too aggressive.
 
 ## On-track signal
 
@@ -72,7 +72,7 @@ Below the savings progress bar, Arth shows one of two signals:
 
 **₹X/mo to reach Y% by [month year]** — you are running behind. This is the extra monthly saving you need to close the gap by year-end.
 
-This signal only appears when you have set a savings rate target. You set that in the Income Calculator under Goals.
+This signal only appears when you have set a savings rate target. You set that in Income setup under Goals.
 
 ## Where to find the grade
 
@@ -82,6 +82,6 @@ The grade refreshes each time the Goals tab loads — it is not a live counter, 
 
 ## Related
 
-- Set your income and savings target: [Income Calculator](salary-calculator)
+- Set your income and savings target: [Income setup](salary-calculator)
 - See the full yearly breakdown: [Yearly Plan and budget](yearly-plan)
 - Track investment contributions: [Goals, milestones, and investment buckets](goals-milestones)

@@ -107,7 +107,7 @@ export default function CustomiseScreen() {
                 <Text className="text-body font-semibold text-foreground">Broker historic records</Text>
                 <Text className="text-label text-muted-foreground mt-0.5">
                   {isPartOn("investments")
-                    ? "Upload past broker reports, and see gains in demat History and the Income Calculator, with reminders to save trades. What Arth saved and detected stays: a report overwrites it only for its period. Off: just money in and out from detected transfers."
+                    ? "Upload past broker reports, and see gains in demat History and Income setup, with reminders to save trades. What Arth saved and detected stays: a report overwrites it only for its period. Off: just money in and out from detected transfers."
                     : "Off with Investments"}
                 </Text>
               </View>
