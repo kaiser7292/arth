@@ -19,7 +19,8 @@ export interface DrawerFlags {
  *
  * `startOpen` opens every group from the start, for short lists you look things up in (Accounts,
  * Reminders). `allClosed` starts every group closed, the first too, for lists read by heading first
- * (Vault, Accounts, owner Dec 2026). While `search` has text every group starts open too, so a match is never
+ * (Vault, Accounts, owner Dec 2026). `openKey` names the one group that starts open instead of the first
+ * (a list by date opens its latest day, whichever way it's sorted). While `search` has text every group starts open too, so a match is never
  * hidden in a closed one; what was folded before the search is as it was when the search is cleared.
  */
 export function useGroupDrawers<R extends object>(
@@ -31,7 +32,8 @@ export function useGroupDrawers<R extends object>(
     startOpen = false,
     allClosed = false,
     search = "",
-  }: { isHeading: (r: R) => boolean; keyOf: (r: R) => string; resetKey: unknown; startOpen?: boolean; allClosed?: boolean; search?: string },
+    openKey,
+  }: { isHeading: (r: R) => boolean; keyOf: (r: R) => string; resetKey: unknown; startOpen?: boolean; allClosed?: boolean; search?: string; openKey?: string | null },
 ): (R & DrawerFlags)[] {
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
   useEffect(() => setFlipped(new Set()), [resetKey]);
@@ -40,7 +42,7 @@ export function useGroupDrawers<R extends object>(
   return useMemo(() => {
     const first = rows.find(isHeading);
     if (!first) return rows as (R & DrawerFlags)[];
-    const firstKey = keyOf(first);
+    const firstKey = openKey ?? keyOf(first);
     const out: (R & DrawerFlags)[] = [];
     let open = false;
     let currentKey = "";
@@ -79,5 +81,5 @@ export function useGroupDrawers<R extends object>(
     return out;
     // isHeading / keyOf are pure at each call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, flipped, allOpen, allClosed, query]);
+  }, [rows, flipped, allOpen, allClosed, query, openKey]);
 }
