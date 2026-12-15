@@ -959,64 +959,69 @@ export default function AccountLedgerScreen() {
               return <Statement lines={lines} total={{ label: `${isCreditCard ? "Utilized" : "Closing balance"} · ${endLabel}`, amount: formatExactAmount(closing) }} />;
             })()}
 
-            {/* Reconcile + Vault shortcuts */}
-            <View className="flex-row mt-3 pt-3 border-t border-border">
-              {(() => {
-                const st = reconState;
-                const color = st.kind === "open" ? theme.primary : st.kind === "done" ? theme.success : theme.mutedForeground;
-                const icon = st.kind === "open" ? "time-outline" : st.kind === "done" ? "checkmark-circle-outline" : "checkmark-done-outline";
-                const label = st.kind === "open"
-                  ? (st.session.left > 0 ? `Continue reconciling · ${st.session.left} left` : "Continue reconciling")
-                  : st.kind === "done"
-                    ? `Reconciled · ${formatStmtRange(st.session.stmt_start_date, st.session.stmt_end_date)}`
-                    : st.kind === "partly"
-                      ? `Reconciled to ${formatStmtDay(st.to)} · Reconcile`
-                      : "Reconcile";
-                return (
+            {/* Reconcile status + action, and the Vault shortcut. One row: the status says where this
+                period stands (never truncated), the pill says what a tap does, and Credentials is an
+                icon so the two halves no longer fight for width. */}
+            {(() => {
+              const st = reconState;
+              const color = st.kind === "open" ? theme.primary : st.kind === "done" ? theme.success : theme.mutedForeground;
+              const icon = st.kind === "open" ? "time-outline" : st.kind === "done" ? "checkmark-circle-outline" : st.kind === "partly" ? "checkmark-done-outline" : "ellipse-outline";
+              const status = st.kind === "open"
+                ? (st.session.left > 0 ? `Reconciling · ${st.session.left} left` : "Reconciling")
+                : st.kind === "done"
+                  ? `Reconciled · ${formatStmtRange(st.session.stmt_start_date, st.session.stmt_end_date)}`
+                  : st.kind === "partly"
+                    ? `Reconciled to ${formatStmtDay(st.to)}`
+                    : "Not reconciled";
+              const action = st.kind === "open" ? "Continue" : st.kind === "done" ? "View" : "Reconcile";
+              const openRecon = () => (st.kind === "open" || st.kind === "done")
+                ? router.push(`/settings/reconciliation/${st.session.id}`)
+                : router.push({ pathname: "/settings/reconciliation/new", params: { prefill_account_id: accountId } });
+              return (
+                <View className="flex-row items-center mt-3 pt-3 border-t border-border">
+                  <Ionicons name={icon} size={14} color={color} />
+                  <Text className="flex-1 text-label font-semibold ml-1.5" style={{ color }} numberOfLines={1}>
+                    {status}
+                  </Text>
                   <Pressable
-                    onPress={() => (st.kind === "open" || st.kind === "done")
-                      ? router.push(`/settings/reconciliation/${st.session.id}`)
-                      : router.push({ pathname: "/settings/reconciliation/new", params: { prefill_account_id: accountId } })}
-                    className="flex-1 flex-row items-center justify-center py-1.5 rounded-pill"
-                    style={st.kind === "open" ? { backgroundColor: tint(theme.primary, 0.1) } : undefined}
+                    onPress={openRecon}
+                    hitSlop={8}
+                    className="ml-2 px-3 py-1.5 rounded-pill"
+                    style={{ backgroundColor: tint(theme.primary, 0.1) }}
                     accessibilityRole="button"
+                    accessibilityLabel={`${action}. ${status}`}
                   >
-                    <Ionicons name={icon} size={14} color={color} />
-                    <Text className="text-label font-semibold ml-1.5" style={{ color }} numberOfLines={1}>
-                      {label}
+                    <Text className="text-label font-semibold" style={{ color: theme.primary }} numberOfLines={1}>
+                      {action}
                     </Text>
                   </Pressable>
-                );
-              })()}
-              {isPartOn("vault") && (
-              <>
-              <View className="w-px" style={{ backgroundColor: theme.border }} />
-              <Pressable
-                onPress={async () => {
-                  try {
-                    const entries = await getVaultEntriesForAccount(accountId);
-                    if (entries.length > 0) {
-                      router.push(`/vault/${entries[0].id}`);
-                    } else {
-                      const acct = allAccountsState.find((a) => a.id === accountId);
-                      const prefillTitle = encodeURIComponent(acct?.account_label || acct?.bank_name || "");
-                      const prefillCat = acct?.account_type === "credit_card" ? "card" : "banking";
-                      router.push(`/vault/add?linked_account_id=${accountId}&prefill_category=${prefillCat}&prefill_title=${prefillTitle}`);
-                    }
-                  } catch {
-                    router.push("/vault");
-                  }
-                }}
-                className="flex-1 flex-row items-center justify-center"
-              >
-                <Ionicons name="lock-closed-outline" size={14} color={theme.mutedForeground} />
-                <Text className="text-label font-semibold text-muted-foreground ml-1.5">
-                  Credentials
-                </Text>
-              </Pressable>
-              </>
-              )}
-            </View>
+                  {isPartOn("vault") && (
+                    <Pressable
+                      onPress={async () => {
+                        try {
+                          const entries = await getVaultEntriesForAccount(accountId);
+                          if (entries.length > 0) {
+                            router.push(`/vault/${entries[0].id}`);
+                          } else {
+                            const acct = allAccountsState.find((a) => a.id === accountId);
+                            const prefillTitle = encodeURIComponent(acct?.account_label || acct?.bank_name || "");
+                            const prefillCat = acct?.account_type === "credit_card" ? "card" : "banking";
+                            router.push(`/vault/add?linked_account_id=${accountId}&prefill_category=${prefillCat}&prefill_title=${prefillTitle}`);
+                          }
+                        } catch {
+                          router.push("/vault");
+                        }
+                      }}
+                      className="ml-1 w-11 h-11 -my-2 -mr-2 items-center justify-center"
+                      accessibilityRole="button"
+                      accessibilityLabel="Credentials"
+                    >
+                      <Ionicons name="lock-closed-outline" size={18} color={theme.mutedForeground} />
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })()}
           </Card>
 
           {/* Inline forms render above the transactions list so edit/add
