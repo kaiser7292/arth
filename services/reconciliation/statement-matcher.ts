@@ -224,3 +224,112 @@ export function matchStatementRows(
 
 // ─── Cashback pair detector ───────────────────────────────────────────────────
 
+
+// ─── Combinations (many-to-many suggestions) ─────────────────────────────────
+
+export interface ComboSide {
+  id: string;
+  date: string;
+  /** Signed: money in +, money out −. */
+  signed: number;
+  /** The Arth entry's name, or the line's narration. */
+  text?: string | null;
+  /** The payee the device AI (or the rules) read from a statement line, if any. */
+  payee?: string | null;
+}
+
+export interface ComboSuggestion {
+  lineIds: string[];
+  entryIds: string[];
+}
+
+const COMBO_MAX = 3;
+const COMBO_CANDIDATES = 20;
+const COMBO_DAYS = 7;
+
+function subsetsAdding(target: number, pool: ComboSide[], cap: number): ComboSide[][] {
+  const out: ComboSide[][] = [];
+  const n = pool.length;
+  for (let a = 0; a < n; a++) {
+    for (let b = a + 1; b < n; b++) {
+      const two = pool[a].signed + pool[b].signed;
+      if (Math.abs(two - target) <= AMOUNT_TOLERANCE) out.push([pool[a], pool[b]]);
+      if (cap < 3) continue;
+      for (let c = b + 1; c < n; c++) {
+        if (Math.abs(two + pool[c].signed - target) <= AMOUNT_TOLERANCE) out.push([pool[a], pool[b], pool[c]]);
+      }
+      if (out.length > 8) return out; // ambiguous: no need to look further
+    }
+  }
+  return out;
+}
+
+const mentions = (text: string | null | undefined, payee: string) => {
+  const t = (text ?? "").toLowerCase();
+  const p = payee.toLowerCase();
+  return t.length > 0 && (t.includes(p) || p.includes(t));
+};
+
+/**
+ * Lines and entries left over after one-to-one matching that add up as a group: one line to 2-3
+ * entries, or one entry to 2-3 lines, same direction, within a week, totals within ₹1. Suggested only
+ * when exactly one combination fits; where several do, the payee read from the line (device AI)
+ * picks the one whose entries all name it, if only one does. Never more than one suggestion per line
+ * or entry. `dismissed` holds keys from comboKey the owner said "Not it" to.
+ */
+export function suggestCombos(lines: ComboSide[], entries: ComboSide[], dismissed: Set<string> = new Set()): ComboSuggestion[] {
+  const usedLines = new Set<string>();
+  const usedEntries = new Set<string>();
+  const out: ComboSuggestion[] = [];
+
+  const near = (one: ComboSide, pool: ComboSide[], used: Set<string>) =>
+    pool
+      .filter((p) => !used.has(p.id) && Math.sign(p.signed) === Math.sign(one.signed) && daysBetween(p.date, one.date) <= COMBO_DAYS)
+      .sort((x, y) => daysBetween(x.date, one.date) - daysBetween(y.date, one.date))
+      .slice(0, COMBO_CANDIDATES);
+
+  const pick = (fits: ComboSide[][], payee: string | null | undefined): ComboSide[] | null => {
+    if (fits.length === 1) return fits[0];
+    if (!payee || fits.length === 0) return null;
+    const named = fits.filter((f) => f.every((s) => mentions(s.text, payee)));
+    return named.length === 1 ? named[0] : null;
+  };
+
+  // One line, several entries.
+  for (const line of [...lines].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (usedLines.has(line.id)) continue;
+    const chosen = pick(subsetsAdding(line.signed, near(line, entries, usedEntries), COMBO_MAX), line.payee);
+    if (!chosen) continue;
+    const s = { lineIds: [line.id], entryIds: chosen.map((c) => c.id) };
+    if (dismissed.has(comboKey(s))) continue;
+    usedLines.add(line.id);
+    chosen.forEach((c) => usedEntries.add(c.id));
+    out.push(s);
+  }
+
+  // One entry, several lines.
+  for (const entry of [...entries].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (usedEntries.has(entry.id)) continue;
+    const pool = near(entry, lines, usedLines);
+    const fits = subsetsAdding(entry.signed, pool, COMBO_MAX);
+    const payees = [...new Set(pool.map((l) => l.payee).filter(Boolean))] as string[];
+    let chosen = fits.length === 1 ? fits[0] : null;
+    if (!chosen && fits.length > 1 && entry.text) {
+      // The lines' payee (device AI) has to name this entry.
+      const named = fits.filter((f) => f.every((l) => l.payee && mentions(entry.text, l.payee)));
+      if (named.length === 1 && payees.length > 0) chosen = named[0];
+    }
+    if (!chosen) continue;
+    const s = { lineIds: chosen.map((c) => c.id), entryIds: [entry.id] };
+    if (dismissed.has(comboKey(s))) continue;
+    usedEntries.add(entry.id);
+    chosen.forEach((c) => usedLines.add(c.id));
+    out.push(s);
+  }
+  return out;
+}
+
+/** A suggestion's identity, for remembering "Not it". */
+export function comboKey(s: ComboSuggestion): string {
+  return `${[...s.lineIds].sort().join(",")}|${[...s.entryIds].sort().join(",")}`;
+}

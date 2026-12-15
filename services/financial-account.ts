@@ -901,6 +901,10 @@ export async function hardDeleteAccount(accountId: string): Promise<boolean> {
     await db.runAsync("DELETE FROM account_credits WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM account_month_balances WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM balance_checkpoints WHERE account_id = ?;", accountId);
+    // Its statement reconciliations: group entries and lines before their sessions (FK).
+    await db.runAsync("DELETE FROM reconciliation_group_entries WHERE session_id IN (SELECT id FROM reconciliation_sessions WHERE account_id = ?);", accountId);
+    await db.runAsync("DELETE FROM reconciliation_items WHERE session_id IN (SELECT id FROM reconciliation_sessions WHERE account_id = ?);", accountId);
+    await db.runAsync("DELETE FROM reconciliation_sessions WHERE account_id = ?;", accountId);
     await forgetAccountInEmail(db, accountId);
     await db.runAsync("DELETE FROM account_payment_modes WHERE account_id = ?;", accountId);
     await db.runAsync("DELETE FROM demat_portfolio_snapshots WHERE account_id = ?;", accountId);

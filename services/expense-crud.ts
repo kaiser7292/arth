@@ -15,6 +15,7 @@ import { logger } from "@/utils/logger";
 import { round2 } from "@/utils/math";
 import { generateUUID } from "@/utils/uuid";
 import { splitNewExpense } from "./expense-splits";
+import { breakGroupsForExpenses } from "./reconciliation/match-groups";
 import type { CreateExpenseInput, CreditKind, Expense, SplitConfig, UpdateExpenseInput } from "./expense-types";
 
 /**
@@ -663,6 +664,8 @@ export async function permanentlyDeleteExpense(id: string, opts: { keepPayback?:
     await db.runAsync("UPDATE account_transfers SET linked_expense_id = NULL WHERE linked_expense_id = ?;", id);
     // A statement line matched to it: without this one reconciled row can't be deleted.
     await db.runAsync("UPDATE reconciliation_items SET matched_expense_id = NULL WHERE matched_expense_id = ?;", id);
+    // A statement match group holding it no longer adds up: its lines go back to Missing.
+    await breakGroupsForExpenses("?", id);
     // Guardrail (v14.8.0): reminder_fulfillments.expense_id is a plain column
     // with a UNIQUE constraint but NO FK — nothing cascades when the expense
     // is hard-deleted. Clear the fulfillment row explicitly so audit history
@@ -856,6 +859,7 @@ async function purgeWhere(condition: string, params: (string | number)[]): Promi
     await db.runAsync(`UPDATE account_transfers SET linked_expense_id = NULL WHERE linked_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
     // A statement line matched to one: without this a single reconciled row fails the whole batch.
     await db.runAsync(`UPDATE reconciliation_items SET matched_expense_id = NULL WHERE matched_expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
+    await breakGroupsForExpenses(`SELECT id FROM expenses WHERE ${condition}`, ...params);
     await db.runAsync(`DELETE FROM reminder_fulfillments WHERE expense_id IN (SELECT id FROM expenses WHERE ${condition});`, ...params);
     // expense_edit_history.expense_id has no FK — clear explicitly, mirroring
     // the single-row permanentlyDeleteExpense path.

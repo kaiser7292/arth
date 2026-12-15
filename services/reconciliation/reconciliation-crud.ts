@@ -1,4 +1,5 @@
 import { getDatabase } from "@/database";
+import { matchLinesToEntries, refreshMatchedCount } from "./match-groups";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -46,6 +47,8 @@ export interface ReconciliationItem {
   status: ReconItemStatus;
   exclude_reason: ExcludeReason | null;
   sort_order: number | null;
+  /** Lines matched together with several entries share it (migration 105). */
+  match_group_id?: string | null;
   created_at: string;
   deleted_at: string | null;
 }
@@ -358,4 +361,244 @@ export async function findExistingSession(
      ORDER BY created_at DESC LIMIT 1`,
     [accountId, startDate, endDate],
   );
+}
+
+// ─── Under way ────────────────────────────────────────────────────────────────
+
+/** A reconciliation with how many statement lines are still missing. */
+export interface SessionWithLeft extends ReconciliationSession {
+  left: number;
+}
+
+async function withLeft(sessions: ReconciliationSession[]): Promise<SessionWithLeft[]> {
+  if (sessions.length === 0) return [];
+  const db = getDatabase();
+  const marks = sessions.map(() => "?").join(",");
+  const rows = await db.getAllAsync<{ session_id: string; n: number }>(
+    `SELECT session_id, COUNT(*) AS n FROM reconciliation_items
+      WHERE session_id IN (${marks}) AND status = 'unmatched' AND deleted_at IS NULL
+      GROUP BY session_id`,
+    sessions.map((s) => s.id),
+  );
+  const left = new Map(rows.map((r) => [r.session_id, r.n]));
+  return sessions.map((s) => ({ ...s, left: left.get(s.id) ?? 0 }));
+}
+
+/** Every reconciliation, each with its missing-line count (the Reconcile statements list). */
+export async function getSessionsWithLeft(accountId?: string): Promise<SessionWithLeft[]> {
+  return withLeft(await getSessions(accountId));
+}
+
+/** Unfinished reconciliations of an account, newest first. */
+export async function getOpenSessions(accountId: string): Promise<SessionWithLeft[]> {
+  const db = getDatabase();
+  const rows = await db.getAllAsync<ReconciliationSession>(
+    `SELECT * FROM reconciliation_sessions
+      WHERE account_id = ? AND status = 'in_progress' AND deleted_at IS NULL
+      ORDER BY created_at DESC`,
+    [accountId],
+  );
+  return withLeft(rows);
+}
+
+/** Reconciliations of an account whose statement days overlap [start, end], newest first. */
+export async function getSessionsOverlapping(accountId: string, start: string, end: string): Promise<SessionWithLeft[]> {
+  const db = getDatabase();
+  const rows = await db.getAllAsync<ReconciliationSession>(
+    `SELECT * FROM reconciliation_sessions
+      WHERE account_id = ? AND deleted_at IS NULL
+        AND stmt_start_date <> '' AND stmt_end_date <> ''
+        AND stmt_start_date <= ? AND stmt_end_date >= ?
+      ORDER BY created_at DESC`,
+    [accountId, end, start],
+  );
+  return withLeft(rows);
+}
+
+export type MonthReconState =
+  | { kind: "open"; session: SessionWithLeft }
+  | { kind: "done"; session: ReconciliationSession }
+  | { kind: "partly"; session: ReconciliationSession; to: string }
+  | { kind: "none" };
+
+/**
+ * What the account ledger's Reconcile button shows for a period: an unfinished reconciliation first,
+ * else a finished one covering all of it, else one covering part of it, else none.
+ */
+export async function getReconStateFor(accountId: string, start: string, end: string): Promise<MonthReconState> {
+  const all = await getSessionsOverlapping(accountId, start, end);
+  const open = all.find((s) => s.status === "in_progress");
+  if (open) return { kind: "open", session: open };
+  const done = all.filter((s) => s.status === "completed").sort((a, b) => a.stmt_start_date.localeCompare(b.stmt_start_date));
+  const whole = done.find((s) => s.stmt_start_date <= start && s.stmt_end_date >= end);
+  if (whole) return { kind: "done", session: whole };
+  // Finished statements joined end to end from the period's first day (card cycles run mid-month).
+  let covered: string | null = null;
+  let last: ReconciliationSession | null = null;
+  for (const s of done) {
+    const from = covered == null ? start : nextDay(covered);
+    if (s.stmt_start_date > from) break;
+    if (covered == null || s.stmt_end_date > covered) {
+      covered = s.stmt_end_date;
+      last = s;
+    }
+  }
+  if (covered != null && last) {
+    if (covered >= end) return { kind: "done", session: last };
+    return { kind: "partly", session: last, to: covered };
+  }
+  return { kind: "none" };
+}
+
+function nextDay(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + 1));
+  return t.toISOString().slice(0, 10);
+}
+
+/** A finished reconciliation back to under way, unless another unfinished one covers its days. */
+export async function reopenSession(id: string): Promise<boolean> {
+  const s = await getSession(id);
+  if (!s) return false;
+  const others = (await getSessionsOverlapping(s.account_id, s.stmt_start_date, s.stmt_end_date))
+    .filter((o) => o.id !== id && o.status === "in_progress");
+  if (others.length > 0) return false;
+  const db = getDatabase();
+  await db.runAsync(`UPDATE reconciliation_sessions SET status = 'in_progress', completed_at = NULL WHERE id = ?`, [id]);
+  return true;
+}
+
+// ─── Carrying work across ─────────────────────────────────────────────────────
+
+const lineKey = (i: { stmt_date: string; stmt_amount: number; stmt_direction: string; stmt_narration: string | null }) =>
+  `${i.stmt_date}|${Math.round(i.stmt_amount * 100)}|${i.stmt_direction}|${(i.stmt_narration ?? "").trim().toLowerCase()}`;
+
+/** A statement line rather than an Extra placeholder (an excluded line with an Arth id was Extra). */
+const isStatementLine = (i: ReconciliationItem) =>
+  i.status !== "added" && !(i.status === "excluded" && (i.matched_expense_id || i.matched_transfer_id));
+
+/**
+ * Bring the owner's work from one reconciliation to another for the lines both statements have (same
+ * date, amount, direction and description): matches, groups and exclusions. Only fills lines the new
+ * one left Missing, and never claims an Arth entry the new one already uses. Returns lines carried.
+ */
+export async function carryOverWork(fromSessionId: string, toSessionId: string): Promise<number> {
+  const db = getDatabase();
+  const oldItems = (await getItems(fromSessionId)).filter(isStatementLine);
+  const newItems = await getItems(toSessionId);
+
+  const free = new Map<string, ReconciliationItem[]>();
+  for (const i of newItems) {
+    if (i.status !== "unmatched") continue;
+    const k = lineKey(i);
+    free.set(k, [...(free.get(k) ?? []), i]);
+  }
+  const take = (old: ReconciliationItem): ReconciliationItem | null => {
+    const list = free.get(lineKey(old));
+    return list && list.length > 0 ? list.shift()! : null;
+  };
+
+  const used = new Set<string>();
+  for (const i of newItems) {
+    if (i.status === "matched") {
+      if (i.matched_expense_id) used.add(`expense:${i.matched_expense_id}`);
+      if (i.matched_transfer_id) used.add(`transfer:${i.matched_transfer_id}`);
+    }
+  }
+  const groupRows = await db.getAllAsync<{ session_id: string; group_id: string; expense_id: string | null; transfer_id: string | null }>(
+    `SELECT session_id, group_id, expense_id, transfer_id FROM reconciliation_group_entries
+      WHERE session_id IN (?, ?) AND deleted_at IS NULL`,
+    [fromSessionId, toSessionId],
+  );
+  for (const g of groupRows) {
+    if (g.session_id === toSessionId) used.add(g.expense_id ? `expense:${g.expense_id}` : `transfer:${g.transfer_id}`);
+  }
+
+  let carried = 0;
+  const now = new Date().toISOString();
+
+  // One-to-one matches and exclusions.
+  for (const old of oldItems) {
+    if (old.match_group_id) continue;
+    if (old.status === "matched" && (old.matched_expense_id || old.matched_transfer_id)) {
+      const ref = old.matched_expense_id ? `expense:${old.matched_expense_id}` : `transfer:${old.matched_transfer_id}`;
+      if (used.has(ref)) continue;
+      const target = take(old);
+      if (!target) continue;
+      await updateItem(target.id, {
+        matched_expense_id: old.matched_expense_id,
+        matched_transfer_id: old.matched_transfer_id,
+        match_confidence: old.match_confidence ?? "manual",
+        status: "matched",
+      });
+      used.add(ref);
+      carried++;
+    } else if (old.status === "excluded") {
+      const target = take(old);
+      if (!target) continue;
+      await updateItem(target.id, { status: "excluded", exclude_reason: old.exclude_reason });
+      carried++;
+    }
+  }
+
+  // Groups: only when every line of the group is in the new statement too.
+  const oldGroups = new Map<string, ReconciliationItem[]>();
+  for (const old of oldItems) {
+    if (old.match_group_id && old.status === "matched") {
+      oldGroups.set(old.match_group_id, [...(oldGroups.get(old.match_group_id) ?? []), old]);
+    }
+  }
+  for (const [groupId, lines] of oldGroups) {
+    const entries = groupRows
+      .filter((g) => g.session_id === fromSessionId && g.group_id === groupId)
+      .map((g) => (g.expense_id ? { kind: "expense" as const, id: g.expense_id } : { kind: "transfer" as const, id: g.transfer_id! }));
+    if (entries.length === 0 || entries.some((e) => used.has(`${e.kind}:${e.id}`))) continue;
+    const targets: ReconciliationItem[] = [];
+    for (const l of lines) {
+      const t = take(l);
+      if (t) targets.push(t);
+    }
+    if (targets.length !== lines.length) {
+      for (const t of targets) free.set(lineKey(t), [t, ...(free.get(lineKey(t)) ?? [])]);
+      continue;
+    }
+    try {
+      await matchLinesToEntries({ sessionId: toSessionId, lineIds: targets.map((t) => t.id), entries, confidence: lines[0].match_confidence ?? "manual" });
+      for (const e of entries) used.add(`${e.kind}:${e.id}`);
+      carried += targets.length;
+    } catch {
+      // An entry changed since: leave these lines for the owner.
+    }
+  }
+
+  // Entries now matched are no longer Extra.
+  for (const i of newItems) {
+    if (i.status !== "added") continue;
+    const ref = i.matched_expense_id ? `expense:${i.matched_expense_id}` : `transfer:${i.matched_transfer_id}`;
+    if (used.has(ref)) await db.runAsync(`UPDATE reconciliation_items SET deleted_at = ? WHERE id = ?`, [now, i.id]);
+  }
+  await refreshMatchedCount(toSessionId);
+  return carried;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "1–31 Oct", "15 Sep – 14 Oct", "1 Dec 2025 – 31 Jan 2026": a statement's days, short. */
+export function formatStmtRange(start: string, end: string): string {
+  const p = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return { y, m: MONTHS[(m ?? 1) - 1] ?? "", d };
+  };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return [start, end].filter(Boolean).join(" – ");
+  const a = p(start);
+  const b = p(end);
+  if (a.y !== b.y) return `${a.d} ${a.m} ${a.y} – ${b.d} ${b.m} ${b.y}`;
+  if (a.m === b.m) return `${a.d}–${b.d} ${b.m}`;
+  return `${a.d} ${a.m} – ${b.d} ${b.m}`;
+}
+
+/** "15 Nov": one day, short. */
+export function formatStmtDay(iso: string): string {
+  const [, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[(m ?? 1) - 1] ?? ""}`;
 }

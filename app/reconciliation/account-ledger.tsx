@@ -48,6 +48,7 @@ import { Statement } from "@/components/ui/LinkRow";
 import type { FinancialAccount } from "@/services/financial-account";
 import { getActiveAccounts, getAllAccounts } from "@/services/financial-account";
 import { getVaultEntriesForAccount } from "@/services/vault";
+import { formatStmtDay, formatStmtRange, getReconStateFor, type MonthReconState } from "@/services/reconciliation/reconciliation-crud";
 import { getPersonsByIds, getSettlementsForCredits } from "@/services/hisaab";
 import { getMonthDateRange } from "@/utils/budget-helpers";
 import { formatLocalDate } from "@/utils/fiscal-year";
@@ -210,6 +211,20 @@ export default function AccountLedgerScreen() {
   }, []);
 
   const { startDate, endDate } = useMemo(() => getMonthDateRange(month), [month]);
+  // The Reconcile button says whether a statement for this month is under way or done.
+  const [reconState, setReconState] = useState<MonthReconState>({ kind: "none" });
+  const reconSeq = useRef(0);
+  useDataRefresh(useCallback(async () => {
+    if (!accountId) return;
+    const seq = ++reconSeq.current;
+    try {
+      const st = await getReconStateFor(accountId, startDate, endDate);
+      if (seq === reconSeq.current) setReconState(st);
+    } catch (e) {
+      logger.warn("Reconcile state failed (non-fatal):", e);
+      if (seq === reconSeq.current) setReconState({ kind: "none" });
+    }
+  }, [accountId, startDate, endDate]), { reloadOnFocus: true }); // reconciling doesn't mark data changed
   /** "1 Nov" and the month's last day, for the statement's labels (board "Account ledger"). */
   const dayLabel = (iso: string) => {
     const [, m, d] = iso.slice(0, 10).split("-").map(Number);
@@ -946,18 +961,33 @@ export default function AccountLedgerScreen() {
 
             {/* Reconcile + Vault shortcuts */}
             <View className="flex-row mt-3 pt-3 border-t border-border">
-              <Pressable
-                onPress={() => router.push({
-                  pathname: "/settings/reconciliation/new",
-                  params: { prefill_account_id: accountId },
-                })}
-                className="flex-1 flex-row items-center justify-center"
-              >
-                <Ionicons name="checkmark-done-outline" size={14} color={theme.mutedForeground} />
-                <Text className="text-label font-semibold text-muted-foreground ml-1.5">
-                  Reconcile
-                </Text>
-              </Pressable>
+              {(() => {
+                const st = reconState;
+                const color = st.kind === "open" ? theme.primary : st.kind === "done" ? theme.success : theme.mutedForeground;
+                const icon = st.kind === "open" ? "time-outline" : st.kind === "done" ? "checkmark-circle-outline" : "checkmark-done-outline";
+                const label = st.kind === "open"
+                  ? (st.session.left > 0 ? `Continue reconciling · ${st.session.left} left` : "Continue reconciling")
+                  : st.kind === "done"
+                    ? `Reconciled · ${formatStmtRange(st.session.stmt_start_date, st.session.stmt_end_date)}`
+                    : st.kind === "partly"
+                      ? `Reconciled to ${formatStmtDay(st.to)} · Reconcile`
+                      : "Reconcile";
+                return (
+                  <Pressable
+                    onPress={() => (st.kind === "open" || st.kind === "done")
+                      ? router.push(`/settings/reconciliation/${st.session.id}`)
+                      : router.push({ pathname: "/settings/reconciliation/new", params: { prefill_account_id: accountId } })}
+                    className="flex-1 flex-row items-center justify-center py-1.5 rounded-pill"
+                    style={st.kind === "open" ? { backgroundColor: tint(theme.primary, 0.1) } : undefined}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name={icon} size={14} color={color} />
+                    <Text className="text-label font-semibold ml-1.5" style={{ color }} numberOfLines={1}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })()}
               {isPartOn("vault") && (
               <>
               <View className="w-px" style={{ backgroundColor: theme.border }} />

@@ -75,6 +75,12 @@
 
 **The one thing to know:** if the balance number at the top looks correct but the transaction list below it is empty, that is *always* a crash partway through loading the screen — not a data problem. Tell Claude exactly which account, which month, and whether it's a savings/CC/wallet/demat/pension account.
 
+### Statement reconciliation (matching a bank statement against Arth)
+
+**Where:** `app/settings/reconciliation/` — `index.tsx` (the list: Under way / Reconciled), `new.tsx` (import; shows an unfinished one first and asks before a new file overlaps it), `[sessionId].tsx` (Matched / Missing / Extra / Excluded tabs, long-press to pick several, "These add up" suggestions), `manual-link.tsx` and `link-extra.tsx` (pickers; long-press ticks several with a running total). The ledger's Reconcile button shows the viewed month's state (`getReconStateFor`).
+
+**Technical:** `services/reconciliation/` — `reconciliation-crud.ts` (sessions, items, what's under way, `carryOverWork` from one statement to the next), `match-groups.ts` (many-to-many: `reconciliation_items.match_group_id` + `reconciliation_group_entries`, migration 105; one line to one entry still uses `matched_expense_id` / `matched_transfer_id`), `statement-matcher.ts` (automatic 1:1 matching and `suggestCombos`), `combo-suggestions.ts`, `auto-reconcile.ts`. Rule: at most one unfinished reconciliation per day of an account. A group's two sides must agree within ₹1; permanently deleting an entry breaks its group.
+
 ---
 
 ## 6. Loans ⚠️

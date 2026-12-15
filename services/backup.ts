@@ -166,6 +166,8 @@ export const BACKUP_TABLES = [
   // v18.x — reconciliation. Sessions before items (FK: items.session_id → sessions.id).
   "reconciliation_sessions",
   "reconciliation_items",
+  // Migration 105 - the Arth side of statement match groups. No FKs.
+  "reconciliation_group_entries",
   // Migration 104 - bank emails seen and their detail suggestions. No FKs (ids are free-form),
   // so a restored phone doesn't read the same emails or ask the same questions again.
   "email_messages",

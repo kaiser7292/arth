@@ -3,12 +3,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
-import { FAB, ListSeparator, ProgressBar, ScreenContainer, Text } from "@/components/ui";
+import { FAB, ProgressBar, ScreenContainer, Text } from "@/components/ui";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useAlert } from "@/hooks/use-alert";
 import { getActiveAccounts, type FinancialAccount } from "@/services/financial-account";
 import { DEFAULT_USER_ID } from "@/constants/app";
-import { getSessions, deleteSession, type ReconciliationSession } from "@/services/reconciliation/reconciliation-crud";
+import { getSessionsWithLeft, deleteSession, formatStmtRange, type ReconciliationSession, type SessionWithLeft } from "@/services/reconciliation/reconciliation-crud";
 import { useTheme, type Theme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
 import { tint } from "@/constants/brand";
@@ -40,14 +40,14 @@ export default function ReconciliationHubScreen() {
   const theme = useTheme();
   const alert = useAlert();
 
-  const [sessions, setSessions] = useState<ReconciliationSession[]>([]);
+  const [sessions, setSessions] = useState<SessionWithLeft[]>([]);
   const [accounts, setAccounts] = useState<Record<string, FinancialAccount>>({});
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
       const [sess, accs] = await Promise.all([
-        getSessions(),
+        getSessionsWithLeft(),
         getActiveAccounts(DEFAULT_USER_ID),
       ]);
       setSessions(sess);
@@ -80,7 +80,22 @@ export default function ReconciliationHubScreen() {
     ]);
   }, [accounts, alert, load]);
 
-  const renderItem = ({ item }: { item: ReconciliationSession }) => {
+  type Row = { kind: "head"; label: string } | { kind: "session"; item: SessionWithLeft };
+  const open = sessions.filter((x) => x.status === "in_progress");
+  const rest = sessions.filter((x) => x.status !== "in_progress");
+  const rows: Row[] = [
+    ...(open.length ? [{ kind: "head" as const, label: `Under way · ${open.length}` }, ...open.map((item) => ({ kind: "session" as const, item }))] : []),
+    ...(rest.length ? [{ kind: "head" as const, label: "Reconciled" }, ...rest.map((item) => ({ kind: "session" as const, item }))] : []),
+  ];
+
+  const renderRow = ({ item: row }: { item: Row }) =>
+    row.kind === "head" ? (
+      <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mt-5 mb-1">{row.label}</Text>
+    ) : (
+      renderItem({ item: row.item })
+    );
+
+  const renderItem = ({ item }: { item: SessionWithLeft }) => {
     const account = accounts[item.account_id];
     const color = statusColor(item.status, theme);
     const matchRatio = item.total_stmt_count
@@ -93,7 +108,7 @@ export default function ReconciliationHubScreen() {
     return (
       <Pressable
         onPress={() => router.push(`/settings/reconciliation/${item.id}`)}
-        className="py-3.5"
+        className="py-3.5 border-b border-border"
       >
         <View className="flex-row items-center">
           <View
@@ -112,13 +127,14 @@ export default function ReconciliationHubScreen() {
             </Text>
             <Text className="text-label text-muted-foreground mt-0.5">
               {item.stmt_start_date && item.stmt_end_date
-                ? `${formatDate(item.stmt_start_date)} – ${formatDate(item.stmt_end_date)}`
+                ? formatStmtRange(item.stmt_start_date, item.stmt_end_date)
                 : formatDate(item.created_at)}
+              {item.origin === "email" ? " · from email" : ""}
             </Text>
           </View>
           <View className="items-end ml-3 shrink-0">
             <Text className="text-label font-semibold" style={{ color }}>
-              {statusLabel(item.status)}
+              {item.status === "in_progress" ? (item.left > 0 ? `${item.left} left` : "All matched") : statusLabel(item.status)}
             </Text>
             {item.import_format && (
               <Text className="text-label text-faint-foreground uppercase mt-0.5">
@@ -163,16 +179,10 @@ export default function ReconciliationHubScreen() {
           initialNumToRender={12}
           maxToRenderPerBatch={10}
           windowSize={7}
-          data={sessions}
-          keyExtractor={(item) => item.id}
-          ItemSeparatorComponent={ListSeparator}
-          renderItem={renderItem}
+          data={rows}
+          keyExtractor={(row) => (row.kind === "head" ? `h-${row.label}` : row.item.id)}
+          renderItem={renderRow}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 80 }}
-          ListHeaderComponent={
-            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mt-5 mb-1">
-              {sessions.length} session{sessions.length !== 1 ? "s" : ""}
-            </Text>
-          }
         />
       )}
       <FAB icon="add" label="Reconcile" onPress={() => router.push("/settings/reconciliation/new")} />

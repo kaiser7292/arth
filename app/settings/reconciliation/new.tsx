@@ -12,7 +12,15 @@ import { useAccountBalances } from "@/hooks/use-account-balances";
 import { withPickerBalance } from "@/services/account-picker-balance";
 import { getActiveAccounts, type FinancialAccount } from "@/services/financial-account";
 import { DEFAULT_USER_ID } from "@/constants/app";
-import { findExistingSession } from "@/services/reconciliation/reconciliation-crud";
+import {
+  carryOverWork,
+  deleteSession,
+  formatStmtRange,
+  getOpenSessions,
+  getSessionsOverlapping,
+  type SessionWithLeft,
+} from "@/services/reconciliation/reconciliation-crud";
+import { logger } from "@/utils/logger";
 import { reconcileStatement } from "@/services/reconciliation/auto-reconcile";
 import { parseXlsFile, type ParsedStatement, ParseError, XlsPasswordError } from "@/services/reconciliation/xls-parser";
 import { parsePdfStatement, PdfPasswordError } from "@/services/reconciliation/pdf-parser";
@@ -53,6 +61,7 @@ export default function NewReconciliationScreen() {
   const [matchingAccount, setMatchingAccount] = useState(false);
   const [progress, setProgress] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [underWay, setUnderWay] = useState<SessionWithLeft[]>([]);
 
   // PDF password prompt state
   const [pdfPasswordVisible, setPdfPasswordVisible] = useState(false);
@@ -69,6 +78,16 @@ export default function NewReconciliationScreen() {
   useEffect(() => {
     getActiveAccounts(DEFAULT_USER_ID).then(setAccounts).catch(() => {});
   }, []);
+
+  // What's under way for the chosen account, so it can be continued instead of starting blind.
+  useEffect(() => {
+    let live = true;
+    if (!selectedAccountId) { setUnderWay([]); return; }
+    getOpenSessions(selectedAccountId)
+      .then((list) => { if (live) setUnderWay(list); })
+      .catch(() => { if (live) setUnderWay([]); });
+    return () => { live = false; };
+  }, [selectedAccountId]);
 
   const applyParsed = useCallback((p: ParsedStatement, name: string) => {
     setParsed(p);
@@ -300,34 +319,8 @@ export default function NewReconciliationScreen() {
     }
   }, [xlsPassword, applyParsed, alert]);
 
-  const handleStartMatching = useCallback(async () => {
-    if (!selectedAccountId || !parsed) return;
-
-    // Duplicate session check
-    if (parsed.startDate && parsed.endDate) {
-      const existing = await findExistingSession(
-        selectedAccountId,
-        parsed.startDate,
-        parsed.endDate,
-      );
-      if (existing) {
-        alert(
-          "Session already exists",
-          `A reconciliation for this account and period already exists (${existing.status}). Do you want to resume it?`,
-          [
-            { text: "Resume", onPress: () => router.replace(`/settings/reconciliation/${existing.id}`) },
-            { text: "Start new anyway", onPress: () => runMatching() },
-            { text: "Cancel", style: "cancel" },
-          ],
-        );
-        return;
-      }
-    }
-
-    runMatching();
-  }, [selectedAccountId, parsed, alert, router]);
-
-  const runMatching = useCallback(async () => {
+  /** Match the statement. replaceId: an unfinished one it replaces; carryFromId: a finished one it overlaps. */
+  const runMatching = useCallback(async (opts: { replaceId?: string; carryFromId?: string } = {}) => {
     if (!selectedAccountId || !parsed) return;
 
     setMatchingAccount(true);
@@ -341,6 +334,21 @@ export default function NewReconciliationScreen() {
         origin: fileOrigin,
         onProgress: setProgress,
       });
+      // The owner's matches and exclusions come across to the lines both statements have.
+      const from = opts.replaceId ?? opts.carryFromId;
+      if (from) {
+        setProgress("Bringing your earlier work across…");
+        try {
+          await carryOverWork(from, sid);
+          // The old one goes only once its work is safely across.
+          if (opts.replaceId) await deleteSession(opts.replaceId);
+        } catch (e) {
+          logger.warn("Carry-over failed (non-fatal):", e);
+          if (opts.replaceId) {
+            alert("Both kept", "Your earlier work couldn't be copied across, so the reconciliation under way was kept as well. Finish or discard either one.");
+          }
+        }
+      }
 
       setSessionId(sid);
       setStep("done");
@@ -351,6 +359,54 @@ export default function NewReconciliationScreen() {
       setMatchingAccount(false);
     }
   }, [selectedAccountId, parsed, filename, fileOrigin, alert]);
+
+  const handleStartMatching = useCallback(async () => {
+    if (!selectedAccountId || !parsed) return;
+    if (!parsed.startDate || !parsed.endDate) {
+      runMatching();
+      return;
+    }
+    let overlaps: Awaited<ReturnType<typeof getSessionsOverlapping>> = [];
+    try {
+      overlaps = await getSessionsOverlapping(selectedAccountId, parsed.startDate, parsed.endDate);
+    } catch (e) {
+      logger.warn("Overlap check failed (non-fatal):", e);
+    }
+    const newRange = formatStmtRange(parsed.startDate, parsed.endDate);
+
+    // At most one unfinished reconciliation for any day of an account: continue it, or replace it.
+    const open = overlaps.find((s) => s.status === "in_progress");
+    if (open) {
+      const total = open.total_stmt_count ?? 0;
+      alert(
+        "You're already reconciling these days",
+        `${formatStmtRange(open.stmt_start_date, open.stmt_end_date)} is under way (${Math.max(0, total - open.left)} of ${total} done). ` +
+          `This statement covers ${newRange}.\n\nReplacing keeps your matches and exclusions for the lines in both.`,
+        [
+          { text: "Continue the one under way", onPress: () => router.replace(`/settings/reconciliation/${open.id}`) },
+          { text: "Replace with this statement", onPress: () => runMatching({ replaceId: open.id }) },
+          { text: "Cancel", style: "cancel" },
+        ],
+      );
+      return;
+    }
+
+    // Already reconciled: the lines matched there come across.
+    const done = overlaps.find((s) => s.status === "completed");
+    if (done && done.stmt_start_date === parsed.startDate && done.stmt_end_date === parsed.endDate) {
+      alert(
+        "Already reconciled",
+        `${newRange} was reconciled. Open it, or start again with this file (your matches come across).`,
+        [
+          { text: "Open it", onPress: () => router.replace(`/settings/reconciliation/${done.id}`) },
+          { text: "Start again", onPress: () => runMatching({ carryFromId: done.id }) },
+          { text: "Cancel", style: "cancel" },
+        ],
+      );
+      return;
+    }
+    runMatching({ carryFromId: done?.id });
+  }, [selectedAccountId, parsed, alert, router, runMatching]);
 
   // Navigate when matching completes — must be above any early returns (Rules of Hooks)
   useEffect(() => {
@@ -573,6 +629,49 @@ export default function NewReconciliationScreen() {
             </View>
           )}
         </View>
+
+        {/* Under way for this account: one tap to carry on */}
+        {!parsed && underWay.length > 0 && (
+          <View className="mb-5">
+            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+              Under way
+            </Text>
+            {underWay.map((u) => {
+              const total = u.total_stmt_count ?? 0;
+              const done = Math.max(0, total - u.left);
+              return (
+                <View key={u.id} className="mb-2 rounded-card bg-card p-5" style={{ borderWidth: 1.5, borderColor: theme.alpha("primary", 0.45) }}>
+                  <View className="flex-row items-baseline justify-between">
+                    <Text className="text-heading font-semibold text-foreground">
+                      {formatStmtRange(u.stmt_start_date, u.stmt_end_date)}
+                    </Text>
+                    <Text className="text-meta font-semibold" style={{ color: theme.primary }}>
+                      {u.left > 0 ? `${u.left} left` : "All matched"}
+                    </Text>
+                  </View>
+                  {u.import_filename ? (
+                    <Text className="text-meta text-muted-foreground mt-0.5" numberOfLines={1}>{u.import_filename}</Text>
+                  ) : null}
+                  <View className="h-2 rounded-pill bg-border mt-3 overflow-hidden">
+                    <View className="h-full rounded-pill" style={{ width: `${total ? Math.min(100, (done / total) * 100) : 0}%`, backgroundColor: theme.primary }} />
+                  </View>
+                  <Text className="text-meta text-muted-foreground mt-2">{done} of {total} done</Text>
+                  <Pressable
+                    onPress={() => router.replace(`/settings/reconciliation/${u.id}`)}
+                    className="mt-3 py-3 rounded-pill items-center"
+                    style={{ backgroundColor: theme.primary }}
+                    accessibilityRole="button"
+                  >
+                    <Text className="text-body font-semibold text-primary-foreground">Continue</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mt-3">
+              Or a new statement
+            </Text>
+          </View>
+        )}
 
         {/* File upload zone */}
         <Pressable

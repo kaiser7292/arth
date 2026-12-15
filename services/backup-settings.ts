@@ -76,6 +76,7 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("report_loan_payoff_inputs", "string"),
   S("report_retirement_inputs", "string"),
   S("recon_account_suffix_map", "string"),
+  S("recon_dismissed_combos", "string"),
   S("reminder_dismissed_matches", "string"),
   S("self_names", "string"),
   S("self_names_dismissed", "string"),

@@ -12,6 +12,7 @@
  * Caller is responsible for sharing the returned URI via expo-sharing.
  */
 
+import { getGroupEntries } from "./match-groups";
 import * as Print from "expo-print";
 import { File, Paths } from "expo-file-system";
 import type { ReconciliationSession, ReconciliationItemEnriched } from "./reconciliation-crud";
@@ -509,7 +510,31 @@ export async function generateReconciliationPdf(
   arthBalance: number | null,
 ): Promise<string> {
   const logoBase64 = await getLogoBase64();
-  const html = buildHtml(session, items, account, arthBalance, logoBase64);
+  // Lines matched as a group show the group's Arth entries (migration 105).
+  let rows = items;
+  if (items.some((i) => i.match_group_id)) {
+    const entries = await getGroupEntries(session.id);
+    const shown = new Set<string>();
+    rows = items.map((i) => {
+      if (!i.match_group_id) return i;
+      const mine = entries.filter((e) => e.group_id === i.match_group_id);
+      const lines = items.filter((x) => x.match_group_id === i.match_group_id).length;
+      // The group's Arth side once, on its first line; the others say they're part of it.
+      if (shown.has(i.match_group_id)) {
+        return { ...i, arth_description: "(same group as above)", arth_account: null, arth_category: null, arth_date: null, arth_amount: null };
+      }
+      shown.add(i.match_group_id);
+      return {
+        ...i,
+        arth_description: mine.map((e) => e.description || "(no description)").join(" + "),
+        arth_account: `Group of ${lines} line${lines === 1 ? "" : "s"} and ${mine.length} entr${mine.length === 1 ? "y" : "ies"}`,
+        arth_category: null,
+        arth_date: mine[0]?.date ?? null,
+        arth_amount: Math.abs(mine.reduce((sum, e) => sum + (e.signed ?? 0), 0)),
+      };
+    });
+  }
+  const html = buildHtml(session, rows, account, arthBalance, logoBase64);
   const { uri } = await Print.printToFileAsync({ html });
 
   const acctSlug = accountLabel(account).replace(/[^a-zA-Z0-9]/g, "-").replace(/-+/g, "-");

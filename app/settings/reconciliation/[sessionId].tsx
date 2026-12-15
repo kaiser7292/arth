@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { TRANSFER_COLOR } from "@/constants/semantic-colors";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, View, ScrollView } from "react-native";
 import * as Sharing from "expo-sharing";
 import { Card, DateInput, ScreenContainer, Text } from "@/components/ui";
@@ -28,12 +28,18 @@ import {
   undoPreArthItems,
   updateItem,
   updateSession,
+  deleteSession,
+  reopenSession,
+  formatStmtRange,
   type ReconciliationSession,
   type ReconciliationItem,
   type ReconciliationItemEnriched,
   type ExcludeReason,
 } from "@/services/reconciliation/reconciliation-crud";
 import { generateReconciliationPdf } from "@/services/reconciliation/reconciliation-export-pdf";
+import { getGroupEntries, signedLine, unlinkGroup, type GroupEntry } from "@/services/reconciliation/match-groups";
+import { acceptCombo, dismissCombo, sessionCombos } from "@/services/reconciliation/combo-suggestions";
+import type { ComboSuggestion } from "@/services/reconciliation/statement-matcher";
 import { confirmStatementBalance, getStatementBalanceOffer, type StatementBalanceOffer } from "@/services/reconciliation/statement-balance";
 import { queueStatementRowHints, statementRowHints, STMT_ROW_KIND_LABELS, type StmtRowHint } from "@/services/ai/tasks/statement-rows";
 import { useTheme } from "@/hooks/use-theme";
@@ -92,6 +98,12 @@ export default function ReconciliationSessionScreen() {
   const loadSeq = useRef(0);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>("matched");
+  const tabChosen = useRef(false);
+  const [groupEntries, setGroupEntries] = useState<GroupEntry[]>([]);
+  /** Long-press selection: several Missing lines, or several Extra entries, to match as one. */
+  const [selectKind, setSelectKind] = useState<"missing" | "extra" | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busyCombo, setBusyCombo] = useState<string | null>(null);
   const [markingDone, setMarkingDone] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -103,13 +115,23 @@ export default function ReconciliationSessionScreen() {
     if (!sessionId) return;
     const req = ++loadSeq.current;
     try {
-      const [sess, allItems, accs] = await Promise.all([
+      const [sess, allItems, accs, groups] = await Promise.all([
         getSession(sessionId),
         getItemsEnriched(sessionId),
         getActiveAccounts(DEFAULT_USER_ID),
+        getGroupEntries(sessionId),
       ]);
+      if (req !== loadSeq.current) return;
       setSession(sess);
       setItems(allItems);
+      setGroupEntries(groups);
+      setSelectKind(null);
+      setSelected(new Set());
+      // Open on Missing when there's something left to do.
+      if (!tabChosen.current && sess) {
+        tabChosen.current = true;
+        if (sess.status === "in_progress" && allItems.some((i) => i.status === "unmatched")) setActiveTab("missing");
+      }
       const map: Record<string, FinancialAccount> = {};
       for (const a of accs) map[a.id] = a;
       setAccounts(map);
@@ -189,6 +211,142 @@ export default function ReconciliationSessionScreen() {
   const added = items.filter((i) => i.status === "added");
   const preArthItems = items.filter((i) => i.status === "excluded" && i.exclude_reason === "pre_arth");
   const excluded = items.filter((i) => i.status === "excluded" && i.exclude_reason !== "pre_arth");
+  const singles = matched.filter((i) => !i.match_group_id);
+  const groups = useMemo(() => {
+    const m = new Map<string, ReconciliationItemEnriched[]>();
+    for (const i of items) {
+      if (i.status === "matched" && i.match_group_id) m.set(i.match_group_id, [...(m.get(i.match_group_id) ?? []), i]);
+    }
+    return [...m.entries()].map(([id, lines]) => ({ id, lines, entries: groupEntries.filter((g) => g.group_id === id) }));
+  }, [items, groupEntries]);
+
+  // "These add up to this line": worked out from Missing and Extra, with the payee the device AI read.
+  const combos = useMemo(
+    () => (session?.status === "in_progress" ? sessionCombos(items, rowHints) : []),
+    [items, rowHints, session?.status],
+  );
+  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+
+  const handleAcceptCombo = useCallback(async (c: ComboSuggestion) => {
+    if (!sessionId || busyCombo) return;
+    setBusyCombo(c.lineIds.join(","));
+    try {
+      await acceptCombo(sessionId, c, items);
+    } catch (e) {
+      alert("Couldn't match", e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      setBusyCombo(null);
+      load();
+    }
+  }, [sessionId, busyCombo, items, alert]);
+
+  const handleDismissCombo = useCallback((c: ComboSuggestion) => {
+    dismissCombo(c);
+    load();
+  }, []);
+
+  const toggleSelect = useCallback((kind: "missing" | "extra", id: string) => {
+    const next = new Set(selectKind === kind ? selected : []);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setSelected(next);
+    setSelectKind(next.size > 0 ? kind : null);
+  }, [selectKind, selected]);
+
+  const clearSelection = useCallback(() => {
+    setSelectKind(null);
+    setSelected(new Set());
+  }, []);
+
+  const selectedTotal = useMemo(() => {
+    let t = 0;
+    for (const id of selected) {
+      const i = itemById.get(id);
+      if (!i) continue;
+      t += signedLine(selectKind === "extra" ? (i.arth_amount ?? i.stmt_amount) : i.stmt_amount, i.stmt_direction);
+    }
+    return Math.round(t * 100) / 100;
+  }, [selected, itemById, selectKind]);
+
+  const handleFindForSelection = useCallback(() => {
+    if (!sessionId || selected.size === 0) return;
+    const ids = [...selected];
+    if (selectKind === "missing") {
+      const first = itemById.get(ids[0]);
+      router.push({
+        pathname: "/settings/reconciliation/manual-link",
+        params: {
+          item_ids: ids.join(","),
+          session_id: sessionId,
+          direction: first?.stmt_direction ?? "debit",
+          amount: String(Math.abs(selectedTotal)),
+          date: first?.stmt_date ?? "",
+          narration: first?.stmt_narration ?? "",
+        },
+      });
+    } else {
+      const first = itemById.get(ids[0]);
+      router.push({
+        pathname: "/settings/reconciliation/link-extra",
+        params: {
+          mode: "find_missing",
+          session_id: sessionId,
+          item_id: ids[0],
+          item_ids: ids.join(","),
+          date: first?.arth_date ?? first?.stmt_date ?? "",
+          amount: String(Math.abs(selectedTotal)),
+        },
+      });
+    }
+  }, [sessionId, selected, selectKind, itemById, selectedTotal, router]);
+
+  const handleUnlinkGroup = useCallback((groupId: string, lineCount: number, entryCount: number) => {
+    alert(
+      "Undo this match?",
+      `The ${lineCount} statement line${lineCount === 1 ? "" : "s"} go back to Missing and the ${entryCount} Arth entr${entryCount === 1 ? "y" : "ies"} to Extra.`,
+      [
+        { text: "Undo match", onPress: async () => {
+          try { await unlinkGroup(groupId); } catch (e) { alert("Couldn't undo", e instanceof Error ? e.message : "Please try again."); }
+          load();
+        } },
+        { text: "Cancel", style: "cancel" },
+      ],
+    );
+  }, [alert]);
+
+  const handleMore = useCallback(() => {
+    if (!session) return;
+    const buttons: AlertButton[] = [];
+    if (session.status === "completed") {
+      buttons.push({
+        text: "Reopen",
+        onPress: async () => {
+          try {
+            const ok = await reopenSession(session.id);
+            if (!ok) alert("Can't reopen", "Another reconciliation for these days is under way. Finish or discard it first.");
+          } catch (e) {
+            alert("Couldn't reopen", e instanceof Error ? e.message : "Please try again.");
+          }
+          load();
+        },
+      });
+    }
+    buttons.push({
+      text: "Discard reconciliation",
+      style: "destructive",
+      onPress: () => alert(
+        "Discard this reconciliation?",
+        "Your matching work for this statement goes. Anything you added to Arth from it stays.",
+        [
+          { text: "Discard", style: "destructive", onPress: async () => {
+            try { await deleteSession(session.id); router.back(); } catch (e) { alert("Couldn't discard", e instanceof Error ? e.message : "Please try again."); }
+          } },
+          { text: "Cancel", style: "cancel" },
+        ],
+      ),
+    });
+    buttons.push({ text: "Cancel", style: "cancel" });
+    alert(formatStmtRange(session.stmt_start_date, session.stmt_end_date), undefined, buttons);
+  }, [session, alert, router]);
 
   const handleApplyPreArth = useCallback(async () => {
     if (!preArthPickerDate || !sessionId) return;
@@ -447,8 +605,155 @@ export default function ReconciliationSessionScreen() {
     );
   };
 
-  const renderMissing = ({ item }: { item: ReconciliationItem }) => (
-    <View className="py-3 border-b border-border">
+  const signedStr = (n: number) => `${n < 0 ? "−" : "+"}${amountStr(Math.abs(n))}`;
+
+  const renderGroup = (g: { id: string; lines: ReconciliationItemEnriched[]; entries: GroupEntry[] }) => {
+    const hasTransfer = g.entries.some((e) => e.kind === "transfer");
+    return (
+      <View key={g.id} className="rounded-card bg-card border border-border px-4 py-3.5 mb-2.5">
+        <View className="flex-row items-center">
+          <View className="px-2 py-0.5 rounded-pill" style={{ backgroundColor: theme.alpha("primary", 0.13) }}>
+            <Text className="text-label font-semibold" style={{ color: theme.primary }}>
+              {g.lines.length} line{g.lines.length === 1 ? "" : "s"} ↔ {g.entries.length} entr{g.entries.length === 1 ? "y" : "ies"}
+            </Text>
+          </View>
+          {g.lines[0]?.match_confidence === "suggested" && (
+            <Text className="text-label text-muted-foreground ml-2">Suggested</Text>
+          )}
+          {hasTransfer && (
+            <View className="ml-1.5 px-2 py-0.5 rounded-pill" style={{ backgroundColor: tint(TRANSFER_COLOR, 0.13) }}>
+              <Text className="text-label font-semibold" style={{ color: TRANSFER_COLOR }}>Transfer</Text>
+            </View>
+          )}
+          <View className="flex-1" />
+          <Pressable onPress={() => handleUnlinkGroup(g.id, g.lines.length, g.entries.length)} hitSlop={8} accessibilityLabel="Undo this match">
+            <Ionicons name="close-circle-outline" size={18} color={theme.mutedForeground} />
+          </Pressable>
+        </View>
+        <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mt-2.5">Statement</Text>
+        {g.lines.map((l) => (
+          <View key={l.id} className="mt-1.5">
+            <View className="flex-row items-center">
+              <Text className="text-body font-medium text-foreground flex-1" numberOfLines={1}>{l.stmt_narration || "(no narration)"}</Text>
+              <Text className="text-body font-semibold ml-2" style={{ color: l.stmt_direction === "credit" ? theme.success : theme.foreground }}>
+                {signedStr(signedLine(l.stmt_amount, l.stmt_direction))}
+              </Text>
+            </View>
+            <Text className="text-label text-muted-foreground">{formatDate(l.stmt_date)}</Text>
+          </View>
+        ))}
+        <View className="mt-2.5 pl-3" style={{ borderLeftWidth: 2, borderLeftColor: theme.alpha("primary", 0.33) }}>
+          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground">In Arth</Text>
+          {g.entries.map((e) => (
+            <View key={e.id} className="mt-1">
+              <View className="flex-row items-center">
+                <Text className="text-meta font-medium text-foreground flex-1" numberOfLines={1}>
+                  {e.deleted ? "(deleted entry)" : e.description || "(no description)"}
+                </Text>
+                {e.signed != null && (
+                  <Text className="text-meta font-semibold ml-2" style={{ color: e.signed > 0 ? theme.success : theme.foreground }}>
+                    {signedStr(e.signed)}
+                  </Text>
+                )}
+              </View>
+              <Text className="text-label text-muted-foreground" numberOfLines={1}>
+                {[e.date ? formatDate(e.date) : null, e.account, e.category].filter(Boolean).join(" · ")}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  const renderCombo = (c: ComboSuggestion) => {
+    const lines = c.lineIds.map((id) => itemById.get(id)).filter(Boolean) as ReconciliationItemEnriched[];
+    const entries = c.entryIds.map((id) => itemById.get(id)).filter(Boolean) as ReconciliationItemEnriched[];
+    const key = c.lineIds.join(",");
+    return (
+      <View key={key} className="rounded-card bg-card px-4 py-3.5 mb-3" style={{ borderWidth: 1.5, borderColor: theme.alpha("primary", 0.45) }}>
+        <Text className="text-label font-semibold uppercase tracking-wider" style={{ color: theme.primary }}>
+          {lines.length === 1 ? "These add up to this line" : "These lines add up to this entry"}
+        </Text>
+        {lines.map((l) => (
+          <View key={l.id} className="mt-2">
+            <View className="flex-row items-center">
+              <Text className="text-body font-medium text-foreground flex-1" numberOfLines={1}>{l.stmt_narration || "(no narration)"}</Text>
+              <Text className="text-body font-semibold ml-2">{signedStr(signedLine(l.stmt_amount, l.stmt_direction))}</Text>
+            </View>
+            <Text className="text-label text-muted-foreground">{formatDate(l.stmt_date)} · statement</Text>
+          </View>
+        ))}
+        <View className="mt-2.5 pl-3" style={{ borderLeftWidth: 2, borderLeftColor: theme.alpha("primary", 0.33) }}>
+          {entries.map((e) => (
+            <View key={e.id} className="flex-row items-center mt-0.5">
+              <Text className="text-meta font-medium text-foreground flex-1" numberOfLines={1}>
+                {e.arth_description || e.stmt_narration || "(no description)"}{e.arth_date ? ` · ${formatDate(e.arth_date)}` : ""}
+              </Text>
+              <Text className="text-meta font-semibold ml-2">{signedStr(signedLine(e.arth_amount ?? e.stmt_amount, e.stmt_direction))}</Text>
+            </View>
+          ))}
+        </View>
+        <View className="flex-row gap-2 mt-3">
+          <Pressable
+            onPress={() => handleAcceptCombo(c)}
+            disabled={busyCombo != null}
+            className="flex-1 py-2.5 rounded-pill items-center"
+            style={{ backgroundColor: theme.primary }}
+            accessibilityRole="button"
+          >
+            {busyCombo === key
+              ? <ActivityIndicator size="small" color="#fff" />
+              : <Text className="text-body font-semibold text-primary-foreground">Accept</Text>}
+          </Pressable>
+          <Pressable
+            onPress={() => handleDismissCombo(c)}
+            className="flex-1 py-2.5 rounded-pill items-center border border-border"
+            accessibilityRole="button"
+          >
+            <Text className="text-body font-semibold text-foreground">Not it</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  };
+
+  const SelectBox = ({ on }: { on: boolean }) => (
+    <View
+      className="w-[22px] h-[22px] rounded-control items-center justify-center mr-3"
+      style={on ? { backgroundColor: theme.primary } : { borderWidth: 1.5, borderColor: theme.faintForeground }}
+    >
+      {on && <Ionicons name="checkmark" size={15} color="#fff" />}
+    </View>
+  );
+
+  const renderMissing = ({ item }: { item: ReconciliationItem }) =>
+    selectKind === "missing" ? (
+      <Pressable
+        key={item.id}
+        onPress={() => toggleSelect("missing", item.id)}
+        className="py-3 px-3 -mx-3 rounded-control flex-row items-center"
+        style={selected.has(item.id) ? { backgroundColor: theme.alpha("primary", 0.08) } : undefined}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: selected.has(item.id) }}
+      >
+        <SelectBox on={selected.has(item.id)} />
+        <View className="flex-1">
+          <Text className="text-body font-medium text-foreground" numberOfLines={1}>{item.stmt_narration || "(no narration)"}</Text>
+          <Text className="text-label text-muted-foreground mt-0.5">
+            {formatDate(item.stmt_date)} · {item.stmt_direction === "debit" ? "−" : "+"}{amountStr(item.stmt_amount)}
+          </Text>
+        </View>
+      </Pressable>
+    ) : renderMissingRow({ item });
+
+  const renderMissingRow = ({ item }: { item: ReconciliationItem }) => (
+    <Pressable
+      key={item.id}
+      onLongPress={session?.status === "in_progress" ? () => toggleSelect("missing", item.id) : undefined}
+      delayLongPress={350}
+      className="py-3 border-b border-border"
+    >
       <View className="flex-row items-start justify-between">
         <View className="flex-1">
           <Text className="text-body font-medium text-foreground" numberOfLines={1}>
@@ -492,7 +797,7 @@ export default function ReconciliationSessionScreen() {
           <Text className="text-label font-semibold ml-1 text-muted-foreground">Exclude</Text>
         </Pressable>
       </View>
-    </View>
+    </Pressable>
   );
 
   const renderExcluded = ({ item }: { item: ReconciliationItem }) => (
@@ -629,11 +934,14 @@ export default function ReconciliationSessionScreen() {
               <Text className="text-body font-bold text-foreground flex-1 mr-2">
                 {account ? (account.account_label || account.bank_name) : "Account"}
               </Text>
-              <Pressable onPress={handleExport} disabled={exporting} hitSlop={8}>
+              <Pressable onPress={handleExport} disabled={exporting} hitSlop={8} accessibilityLabel="Share report">
                 {exporting
                   ? <ActivityIndicator size="small" color={theme.mutedForeground} />
                   : <Ionicons name="share-outline" size={18} color={theme.mutedForeground} />
                 }
+              </Pressable>
+              <Pressable onPress={handleMore} hitSlop={8} className="ml-4" accessibilityLabel="More">
+                <Ionicons name="ellipsis-horizontal" size={18} color={theme.mutedForeground} />
               </Pressable>
             </View>
             <Text className="text-label text-muted-foreground mt-0.5">
@@ -799,19 +1107,36 @@ export default function ReconciliationSessionScreen() {
           {activeTab === "matched" && (
             matched.length === 0
               ? <EmptyTab label="No matched transactions yet." />
-              : matched.map((item) => renderMatched({ item }))
+              : <>
+                  {groups.map((g) => renderGroup(g))}
+                  {singles.map((item) => <View key={item.id}>{renderMatched({ item })}</View>)}
+                </>
           )}
           {activeTab === "missing" && (
             missing.length === 0
               ? <EmptyTab label="All statement transactions are matched or excluded." />
-              : missing.map((item) => renderMissing({ item }))
+              : <>
+                  {selectKind == null && combos.map((c) => renderCombo(c))}
+                  {selectKind == null && session.status === "in_progress" && missing.length > 1 && (
+                    <Text className="text-label text-muted-foreground mb-1">Long-press a line to match several together.</Text>
+                  )}
+                  {missing.map((item) => renderMissing({ item }))}
+                </>
           )}
           {activeTab === "extra" && (
             added.length === 0
               ? <EmptyTab label="No extra Arth entries in this period." />
               : added.map((item) => (
-                  <View key={item.id} className="py-3 border-b border-border">
+                  <Pressable
+                    key={item.id}
+                    onPress={selectKind === "extra" ? () => toggleSelect("extra", item.id) : undefined}
+                    onLongPress={session.status === "in_progress" && selectKind == null ? () => toggleSelect("extra", item.id) : undefined}
+                    delayLongPress={350}
+                    className="py-3 border-b border-border"
+                    style={selected.has(item.id) ? { backgroundColor: theme.alpha("primary", 0.08) } : undefined}
+                  >
                     <View className="flex-row items-start justify-between">
+                      {selectKind === "extra" && <SelectBox on={selected.has(item.id)} />}
                       <View className="flex-1">
                         <Text className="text-body font-medium text-foreground" numberOfLines={1}>
                           {item.arth_description || item.stmt_narration || "(no description)"}
@@ -833,7 +1158,7 @@ export default function ReconciliationSessionScreen() {
                         </Text>
                       </View>
                     </View>
-                    {missing.length > 0 && (
+                    {missing.length > 0 && selectKind == null && (
                       <Pressable
                         onPress={() => handleLinkExtraToMissing(item)}
                         className="flex-row items-center mt-2.5 py-2 px-3 rounded-control border border-border self-start"
@@ -842,7 +1167,7 @@ export default function ReconciliationSessionScreen() {
                         <Text className="text-label font-semibold ml-1" style={{ color: theme.primary }}>Link to statement row</Text>
                       </Pressable>
                     )}
-                  </View>
+                  </Pressable>
                 ))
           )}
           {activeTab === "excluded" && (
@@ -889,8 +1214,33 @@ export default function ReconciliationSessionScreen() {
         </View>
       </ScrollView>
 
+      {/* Selection bar: several lines (or entries) to match as one */}
+      {selectKind != null && (
+        <View className="absolute bottom-6 left-4 right-4 rounded-card bg-card border border-border px-4 py-3 flex-row items-center">
+          <View className="flex-1">
+            <Text className="text-label text-muted-foreground">
+              {selected.size} {selectKind === "missing" ? `line${selected.size === 1 ? "" : "s"}` : `entr${selected.size === 1 ? "y" : "ies"}`} selected
+            </Text>
+            <Text className="text-heading font-bold text-foreground">{signedStr(selectedTotal)}</Text>
+          </View>
+          <Pressable onPress={clearSelection} hitSlop={8} className="px-3 py-3 mr-1" accessibilityRole="button">
+            <Text className="text-body font-semibold text-muted-foreground">Cancel</Text>
+          </Pressable>
+          <Pressable
+            onPress={handleFindForSelection}
+            className="px-5 py-3 rounded-pill"
+            style={{ backgroundColor: theme.primary }}
+            accessibilityRole="button"
+          >
+            <Text className="text-body font-semibold text-primary-foreground">
+              {selectKind === "missing" ? "Find match" : "Find lines"}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
       {/* Mark Reconciled button */}
-      {session.status === "in_progress" && (
+      {session.status === "in_progress" && selectKind == null && (
         <View className="absolute bottom-6 left-4 right-4">
           <Pressable
             onPress={handleMarkReconciled}
@@ -902,7 +1252,7 @@ export default function ReconciliationSessionScreen() {
               <ActivityIndicator color="#fff" />
             ) : (
               <Text className="text-body font-semibold text-white">
-                {missing.length === 0 ? "✓ Mark Reconciled" : `Mark Reconciled (${missing.length} unresolved)`}
+                {missing.length === 0 ? "All matched · Mark reconciled" : `Mark reconciled (${missing.length} unresolved)`}
               </Text>
             )}
           </Pressable>

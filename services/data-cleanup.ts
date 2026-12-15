@@ -620,6 +620,10 @@ export async function cleanupData(
         await db.runAsync("DELETE FROM balance_checkpoints WHERE account_id = ?;", acct.id);
         await db.runAsync("DELETE FROM account_credits WHERE account_id = ?;", acct.id);
         await db.runAsync("DELETE FROM account_payment_modes WHERE account_id = ?;", acct.id);
+        // Statement reconciliations of the account: group entries and lines before their sessions (FK).
+        await db.runAsync("DELETE FROM reconciliation_group_entries WHERE session_id IN (SELECT id FROM reconciliation_sessions WHERE account_id = ?);", acct.id);
+        await db.runAsync("DELETE FROM reconciliation_items WHERE session_id IN (SELECT id FROM reconciliation_sessions WHERE account_id = ?);", acct.id);
+        await db.runAsync("DELETE FROM reconciliation_sessions WHERE account_id = ?;", acct.id);
         await db.runAsync("DELETE FROM account_transfers WHERE from_account_id = ? OR to_account_id = ?;", acct.id, acct.id);
         await db.runAsync("DELETE FROM demat_portfolio_snapshots WHERE account_id = ?;", acct.id);
         await db.runAsync("DELETE FROM demat_fund_snapshots WHERE account_id = ?;", acct.id);

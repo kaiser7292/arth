@@ -248,7 +248,8 @@ describe("undoing a paid-back entry", () => {
   it("the entry deleted after a statement line was matched to it: the spend stays", async () => {
     const { entryId, expenseId } = await recordPaidBack(person, 750, todayIso());
     mockDb.exec("PRAGMA foreign_keys = OFF"); // no need for a whole statement session here
-    run("INSERT INTO reconciliation_items (id, session_id, stmt_date, stmt_amount, stmt_direction, matched_expense_id, created_at) VALUES ('r', 's', ?, 750, 'debit', ?, '')", todayIso(), expenseId);
+    run("INSERT INTO reconciliation_sessions (id, account_id, stmt_start_date, stmt_end_date, created_at) VALUES ('s', 'a', ?, ?, '')", todayIso(), todayIso());
+    run("INSERT INTO reconciliation_items (id, session_id, stmt_date, stmt_amount, stmt_direction, matched_expense_id, status, created_at) VALUES ('r', 's', ?, 750, 'debit', ?, 'matched', '')", todayIso(), expenseId);
     mockDb.exec("PRAGMA foreign_keys = ON");
     expect(await getPaybackSpend(entryId)).toEqual({ expenseId, bankConfirmed: true });
   });

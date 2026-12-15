@@ -1037,6 +1037,18 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "status",
     "exclude_reason",
     "sort_order",
+    "match_group_id", // 105
+    "created_at",
+    "deleted_at",
+  ] as const,
+
+  // Migration 105 - the Arth side of a statement match group (many-to-many).
+  reconciliation_group_entries: [
+    "id",
+    "session_id",
+    "group_id",
+    "expense_id",
+    "transfer_id",
     "created_at",
     "deleted_at",
   ] as const,

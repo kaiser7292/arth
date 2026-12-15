@@ -4,6 +4,7 @@ import { DEFAULT_USER_ID } from "@/constants/app";
 import { settingsStorage } from "@/services/storage";
 import { getStatementPasswordForAccount } from "@/services/vault";
 import { existingSessionFor, getSavedSuffixMap, reconcileStatement } from "@/services/reconciliation/auto-reconcile";
+import { carryOverWork, deleteSession, getSessionsOverlapping } from "@/services/reconciliation/reconciliation-crud";
 import { parsePdfStatement, PdfPasswordError } from "@/services/reconciliation/pdf-parser";
 import { parseXlsFile, ParseError, XlsPasswordError, type ParsedStatement } from "@/services/reconciliation/xls-parser";
 import type { StatementFileKind } from "./mime";
@@ -249,6 +250,7 @@ export async function readEmailedStatement(params: {
 
     // Opened with a password saved for this very account (not another account's, not none).
     const ownPassword = unlockedBy != null && (unlockedBy === accountId || (await getStatementPasswordForAccount(accountId)) === tries.find((t) => t.accountId === unlockedBy)?.password);
+    const before = parsed.startDate && parsed.endDate ? await getSessionsOverlapping(accountId, parsed.startDate, parsed.endDate) : [];
     const r = await reconcileStatement({
       accountId,
       parsed,
@@ -257,6 +259,18 @@ export async function readEmailedStatement(params: {
       origin: "email",
       emailMessageId: params.emailMessageId,
     });
+    // One unfinished reconciliation per day of an account: this one takes over an overlapping one,
+    // with the owner's matches and exclusions; a finished one lends its matches.
+    const open = before.find((s) => s.status === "in_progress");
+    const from = open ?? before.find((s) => s.status === "completed");
+    if (from) {
+      try {
+        await carryOverWork(from.id, r.sessionId);
+        if (open) await deleteSession(open.id);
+      } catch {
+        // The new reconciliation stands on its own; the old one is left as it was.
+      }
+    }
     return {
       status: "reconciled",
       sessionId: r.sessionId,

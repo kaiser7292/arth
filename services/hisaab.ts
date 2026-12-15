@@ -481,7 +481,10 @@ export async function updateEntry(
 export async function getPaybackSpend(entryId: string): Promise<{ expenseId: string; bankConfirmed: boolean } | null> {
   const row = await getDatabase().getFirstAsync<{ payback_id: string; bank: number }>(
     `SELECT x.id AS payback_id, (x.source <> 'manual' OR x.raw_source_text IS NOT NULL
-         OR EXISTS (SELECT 1 FROM reconciliation_items r WHERE r.matched_expense_id = x.id)) AS bank
+         OR EXISTS (SELECT 1 FROM reconciliation_items r JOIN reconciliation_sessions rs ON rs.id = r.session_id AND rs.deleted_at IS NULL
+                    WHERE r.matched_expense_id = x.id AND r.status = 'matched' AND r.deleted_at IS NULL)
+         OR EXISTS (SELECT 1 FROM reconciliation_group_entries g JOIN reconciliation_sessions gs ON gs.id = g.session_id AND gs.deleted_at IS NULL
+                    WHERE g.expense_id = x.id AND g.deleted_at IS NULL)) AS bank
      FROM hisaab_entries h JOIN expenses x ON x.id = h.linked_expense_id
      WHERE h.id = ? AND h.type = 'debit' AND h.household_ref IS NULL
        AND COALESCE(h.settlement_source, '') <> 'linked'

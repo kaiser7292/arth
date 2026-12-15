@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
 import { ScreenContainer, Text } from "@/components/ui";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -11,6 +11,8 @@ import {
   deleteItem,
   type ReconciliationItemEnriched,
 } from "@/services/reconciliation/reconciliation-crud";
+import { GROUP_TOLERANCE, matchLinesToEntries, signedLine } from "@/services/reconciliation/match-groups";
+import { useAlert } from "@/hooks/use-alert";
 import { useTheme } from "@/hooks/use-theme";
 import { todayIso } from "@/utils/local-date";
 import { LoadingState } from "@/components/ui";
@@ -28,10 +30,12 @@ function formatDate(iso: string): string {
 }
 
 export default function LinkExtraScreen() {
-  const { mode, session_id, item_id, date, amount } = useLocalSearchParams<{
+  // item_ids: several Extra entries picked together (long-press on Extra) - tick statement lines for them.
+  const { mode, session_id, item_id, item_ids, date, amount } = useLocalSearchParams<{
     mode: "find_missing" | "find_extra";
     session_id: string;
     item_id: string;
+    item_ids?: string;
     date: string;
     amount: string;
   }>();
@@ -44,6 +48,12 @@ export default function LinkExtraScreen() {
   const [initiating, setInitiating] = useState<ReconciliationItemEnriched | null>(null);
   const [loading, setLoading] = useState(true);
   const [linking, setLinking] = useState(false);
+  const alert = useAlert();
+  const extraIds = useMemo(() => (item_ids ? item_ids.split(",").filter(Boolean) : [item_id].filter(Boolean)), [item_ids, item_id]);
+  /** Tick mode (find_missing): several statement lines for the entry or entries. */
+  const [ticking, setTicking] = useState(mode === "find_missing" && extraIds.length > 1);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [extras, setExtras] = useState<ReconciliationItemEnriched[]>([]);
 
   useEffect(() => {
     if (!session_id || !item_id) return;
@@ -51,6 +61,7 @@ export default function LinkExtraScreen() {
       const all = await getItemsEnriched(session_id);
       const init = all.find((i) => i.id === item_id) ?? null;
       setInitiating(init);
+      setExtras(all.filter((i) => extraIds.includes(i.id)));
 
       const pivotDate = new Date(date ?? todayIso()).getTime();
 
@@ -76,9 +87,17 @@ export default function LinkExtraScreen() {
       }
       setLoading(false);
     })();
-  }, [session_id, item_id, mode, date]);
+  }, [session_id, item_id, mode, date, extraIds]);
 
   const handlePick = useCallback(async (picked: ReconciliationItemEnriched) => {
+    if (ticking) {
+      setTicked((prev) => {
+        const next = new Set(prev);
+        if (next.has(picked.id)) next.delete(picked.id); else next.add(picked.id);
+        return next;
+      });
+      return;
+    }
     if (!initiating || linking) return;
     setLinking(true);
     try {
@@ -101,7 +120,31 @@ export default function LinkExtraScreen() {
     } finally {
       setLinking(false);
     }
-  }, [initiating, linking, mode, router]);
+  }, [initiating, linking, mode, router, ticking]);
+
+  // The entries' total against the ticked lines', both signed.
+  const target = Math.round(extras.reduce((t, e) => t + signedLine(e.arth_amount ?? e.stmt_amount, e.stmt_direction), 0) * 100) / 100;
+  const tickedLines = candidates.filter((c) => ticked.has(c.id));
+  const pickedTotal = Math.round(tickedLines.reduce((t, l) => t + signedLine(l.stmt_amount, l.stmt_direction), 0) * 100) / 100;
+  const gap = Math.round((target - pickedTotal) * 100) / 100;
+  const addsUp = tickedLines.length > 0 && Math.abs(gap) <= GROUP_TOLERANCE;
+
+  const handleMatchTicked = useCallback(async () => {
+    if (!session_id || linking || !addsUp) return;
+    setLinking(true);
+    try {
+      await matchLinesToEntries({
+        sessionId: session_id,
+        lineIds: tickedLines.map((l) => l.id),
+        entries: extras.map((e) => (e.matched_expense_id ? { kind: "expense" as const, id: e.matched_expense_id } : { kind: "transfer" as const, id: e.matched_transfer_id! })),
+      });
+      router.back();
+    } catch (e) {
+      alert("Couldn't match", e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      setLinking(false);
+    }
+  }, [session_id, linking, addsUp, tickedLines, extras, router, alert]);
 
   const q = query.trim().toLowerCase();
 
@@ -132,8 +175,20 @@ export default function LinkExtraScreen() {
       return (
         <Pressable
           onPress={() => handlePick(item)}
+          onLongPress={!ticking ? () => { setTicking(true); setTicked(new Set([item.id])); } : undefined}
+          delayLongPress={350}
           className="flex-row items-center py-3.5 border-b border-border"
+          accessibilityRole={ticking ? "checkbox" : "button"}
+          accessibilityState={ticking ? { checked: ticked.has(item.id) } : undefined}
         >
+          {ticking && (
+            <View
+              className="w-[22px] h-[22px] rounded-control items-center justify-center mr-3"
+              style={ticked.has(item.id) ? { backgroundColor: theme.primary } : { borderWidth: 1.5, borderColor: theme.faintForeground }}
+            >
+              {ticked.has(item.id) && <Ionicons name="checkmark" size={15} color="#fff" />}
+            </View>
+          )}
           <View className="flex-1">
             <Text className="text-body font-medium text-foreground" numberOfLines={1}>
               {item.stmt_narration || "(no narration)"}
@@ -143,7 +198,7 @@ export default function LinkExtraScreen() {
               {diff > 0 && diff <= 10 && ` · ₹${diff.toFixed(2)} diff`}
             </Text>
           </View>
-          {linking ? (
+          {ticking ? null : linking ? (
             <ActivityIndicator size="small" />
           ) : (
             <Ionicons name="git-merge-outline" size={18} color={theme.primary} />
@@ -193,8 +248,10 @@ export default function LinkExtraScreen() {
     }
   };
 
-  const headerText = mode === "find_missing"
-    ? `Arth entry: ${amount ? (initiating?.stmt_direction === "debit" ? "−" : "+") + amountStr(parseFloat(amount)) : ""} on ${date ? formatDate(date) : ""}. Pick the matching statement row.`
+  const headerText = mode === "find_missing" && extras.length > 1
+    ? `${extras.length} Arth entries, ${target < 0 ? "−" : "+"}${amountStr(Math.abs(target))}. Tick the statement lines that make them up.`
+    : mode === "find_missing"
+    ? `Arth entry: ${amount ? (initiating?.stmt_direction === "debit" ? "−" : "+") + amountStr(parseFloat(amount)) : ""} on ${date ? formatDate(date) : ""}. ${ticking ? "Tick the statement lines that make it up." : "Tap the matching statement row, or long-press to pick several."}`
     : `Statement: ${amount ? amountStr(parseFloat(amount)) : ""} on ${date ? formatDate(date) : ""}. Pick the matching Arth entry.`;
 
   const searchPlaceholder = mode === "find_missing"
@@ -234,7 +291,7 @@ export default function LinkExtraScreen() {
           data={filtered}
           keyExtractor={(item) => item.id}
           renderItem={renderCandidate}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: ticking ? 120 : 40 }}
           ListEmptyComponent={
             <View className="items-center py-12">
               <Text className="text-meta text-muted-foreground">
@@ -247,6 +304,36 @@ export default function LinkExtraScreen() {
             </View>
           }
         />
+      )}
+      {ticking && (
+        <View
+          className="absolute bottom-6 left-4 right-4 rounded-card px-4 py-3 flex-row items-center border"
+          style={addsUp
+            ? { backgroundColor: theme.alpha("success", 0.08), borderColor: theme.alpha("success", 0.35) }
+            : { backgroundColor: theme.card, borderColor: theme.border }}
+        >
+          <View className="flex-1">
+            <Text className="text-label font-semibold" style={{ color: addsUp ? theme.success : theme.mutedForeground }}>
+              {tickedLines.length === 0 ? "Tick lines" : addsUp ? "Adds up" : `${amountStr(Math.abs(gap))} ${Math.abs(pickedTotal) > Math.abs(target) ? "over" : "to go"}`}
+            </Text>
+            <Text className="text-body font-bold text-foreground">
+              Picked {pickedTotal < 0 ? "−" : pickedTotal > 0 ? "+" : ""}{amountStr(Math.abs(pickedTotal))} of {target < 0 ? "−" : "+"}{amountStr(Math.abs(target))}
+            </Text>
+          </View>
+          <Pressable
+            onPress={handleMatchTicked}
+            disabled={!addsUp || linking}
+            className="px-5 py-3 rounded-pill"
+            style={{ backgroundColor: addsUp ? theme.success : theme.alpha("primary", 0.12) }}
+            accessibilityRole="button"
+          >
+            {linking ? <ActivityIndicator size="small" color="#fff" /> : (
+              <Text className="text-body font-semibold" style={{ color: addsUp ? "#fff" : theme.mutedForeground }}>
+                {addsUp || tickedLines.length === 0 ? "Match" : `${amountStr(Math.abs(gap))} apart`}
+              </Text>
+            )}
+          </Pressable>
+        </View>
       )}
     </ScreenContainer>
   );
