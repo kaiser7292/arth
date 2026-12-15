@@ -189,21 +189,22 @@ export default function TogetherTransactionsScreen() {
     })),
   ];
 
-  // As on the Transactions tab: by date it's one plain list under day headings, every row showing.
-  // Any other grouping folds into flat drawers, as on the ledgers (no cards).
+  // Days and groups are flat drawers, as on the ledgers (no cards). By date only the latest day
+  // starts open, whichever way the list is sorted (owner, Dec 2026).
   const byDate = listBy === "date";
-  const drawerList = useGroupDrawers(byDate ? [] : list, {
-    isHeading: (r) => r.type === "group",
-    keyOf: (r) => (r.type === "group" ? r.key : ""),
+  const latestDay = byDate ? rows.reduce<string | null>((max, r) => (max == null || r.date > max ? r.date : max), null) : null;
+  const shownList = useGroupDrawers(list, {
+    isHeading: (r) => r.type === "day" || r.type === "group",
+    keyOf: (r) => (r.type === "day" ? r.date : r.type === "group" ? r.key : ""),
     resetKey: listBy,
     search: query,
+    openKey: latestDay,
   });
-  const shownList: (StatementListRow & DrawerFlags)[] = byDate ? list : drawerList;
 
   const renderItem = useCallback(
     ({ item }: { item: StatementListRow & DrawerFlags }) => {
       if (item.type === "day") {
-        return <GroupHeading label={transactionDayLabel(item.date)} total={-item.total} />;
+        return <GroupHeading label={transactionDayLabel(item.date)} total={-item.total} open={item.open} onToggle={item.onToggle} flat />;
       }
       if (item.type === "group") {
         return <GroupHeading label={item.label} count={item.count} total={-item.total} open={item.open} onToggle={item.onToggle} noun={{ one: "transaction", many: "transactions" }} flat />;

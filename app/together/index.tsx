@@ -37,8 +37,9 @@ const monthBefore = (month: string) => {
 function StartTile({ icon, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void }) {
   const theme = useTheme();
   return (
-    <Pressable onPress={onPress} className="flex-1" accessibilityRole="button" accessibilityLabel={`${title}: ${sub}`}>
-      <Card>
+    // Equal halves whatever the text: basis 0 so a longer subtitle wraps instead of widening its tile.
+    <Pressable onPress={onPress} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }} accessibilityRole="button" accessibilityLabel={`${title}: ${sub}`}>
+      <Card className="flex-1">
         <View className="rounded-control items-center justify-center mb-2" style={{ width: 34, height: 34, backgroundColor: theme.alpha("primary", 0.1) }}>
           <Ionicons name={icon} size={18} color={theme.primary} />
         </View>
@@ -490,7 +491,7 @@ export default function TogetherScreen() {
                 <StartTile icon="wallet-outline" title="Budget" sub="Agree one together" onPress={() => router.push("/together/budget")} />
               )}
               {goals.length === 0 && (
-                <StartTile icon="flag-outline" title="Goals" sub="A trip, a house, a wedding" onPress={() => router.push("/together/goal")} />
+                <StartTile icon="flag-outline" title="Goals" sub="Save for one together" onPress={() => router.push("/together/goal")} />
               )}
             </View>
           )}
