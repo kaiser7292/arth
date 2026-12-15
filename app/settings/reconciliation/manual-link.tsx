@@ -305,7 +305,12 @@ export default function ManualLinkScreen() {
     return (
       <Pressable
         onPress={() => handleLink(item)}
-        onLongPress={!ticking ? () => { setTicking(true); setTicked(new Set([`${item.kind}-${item.id}`])); } : undefined}
+        // Always set: if it went away once ticking starts, React Native treats the release of that
+        // same long press as a tap, and the tap unticks the row just ticked.
+        onLongPress={() => {
+          if (ticking) handleLink(item);
+          else { setTicking(true); setTicked(new Set([`${item.kind}-${item.id}`])); }
+        }}
         delayLongPress={350}
         className="flex-row items-center py-3.5"
         accessibilityRole={ticking ? "checkbox" : "button"}
@@ -391,9 +396,9 @@ export default function ManualLinkScreen() {
       {ticking && (
         <View
           className="absolute bottom-6 left-4 right-4 rounded-card px-4 py-3 flex-row items-center border"
-          style={addsUp
-            ? { backgroundColor: theme.alpha("success", 0.08), borderColor: theme.alpha("success", 0.35) }
-            : { backgroundColor: theme.card, borderColor: theme.border }}
+          // Always solid: a tinted background let the list show through behind the totals.
+          // "Adds up" is carried by the green border and label instead.
+          style={{ backgroundColor: theme.card, borderColor: addsUp ? theme.success : theme.border }}
         >
           <View className="flex-1">
             <Text className="text-label font-semibold" style={{ color: addsUp ? theme.success : theme.mutedForeground }}>
@@ -410,8 +415,8 @@ export default function ManualLinkScreen() {
             style={{ backgroundColor: addsUp ? theme.success : theme.alpha("primary", 0.12) }}
             accessibilityRole="button"
           >
-            {linking ? <ActivityIndicator size="small" color="#fff" /> : (
-              <Text className="text-body font-semibold" style={{ color: addsUp ? "#fff" : theme.mutedForeground }}>
+            {linking ? <ActivityIndicator size="small" color={theme.primaryForeground} /> : (
+              <Text className="text-body font-semibold" style={{ color: addsUp ? theme.primaryForeground : theme.mutedForeground }}>
                 {addsUp || tickedEntries.length === 0 ? "Match" : `${amountStr(Math.abs(gap ?? 0))} apart`}
               </Text>
             )}
