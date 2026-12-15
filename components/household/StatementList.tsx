@@ -1,7 +1,8 @@
 import { Modal, Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Button, Card, Text } from "@/components/ui";
+import { Button, Card, Chip, Text } from "@/components/ui";
+import { tint } from "@/constants/brand";
 import { Avatar } from "@/components/household/HouseholdBits";
 import { useTheme } from "@/hooks/use-theme";
 import { formatAmount, formatDateForDisplay } from "@/utils/expense-validation";
@@ -20,6 +21,7 @@ export function StatementRowItem({
   myMemberId,
   category,
   needsAccount,
+  hideDate,
   onView,
 }: {
   row: StatementRow;
@@ -27,55 +29,72 @@ export function StatementRowItem({
   category?: CategoryLook | null;
   /** Someone else recorded it as paid by me, and I haven't said where the money came from. */
   needsAccount?: boolean;
+  /** Under a day heading the row doesn't repeat the date, as on Transactions. */
+  hideDate?: boolean;
   onView: (row: StatementRow) => void;
 }) {
   const router = useRouter();
   const theme = useTheme();
   const { relation: rel } = row;
   const isSettle = rel.kind === "settle";
-  const tint = category?.color ?? theme.mutedForeground;
+  const iconColor = isSettle ? theme.data.transfer : category?.color ?? theme.mutedForeground;
   // It may have come from another phone, so only an icon this build has.
   const own = category && category.icon in Ionicons.glyphMap ? (category.icon as keyof typeof Ionicons.glyphMap) : "receipt-outline";
   const icon = isSettle ? "swap-horizontal-outline" : own;
-  const details = [
-    row.member.id === myMemberId ? "You" : row.member.name,
-    isSettle ? "Settle-up" : rel.kind === "personal" ? "personal" : SPLIT_LABEL[row.split ?? "equal"],
+  const title = row.merchant || row.category || (isSettle ? "Settle-up" : "Shared");
+  // The category is a chip, as on Transactions; who paid and how it's split follow it.
+  const chipLabel = isSettle ? null : row.category && row.category !== title ? row.category : null;
+  const meta = [
+    row.member.id === myMemberId ? "You paid" : `${row.member.name} paid`,
+    isSettle ? "settle-up" : rel.kind === "personal" ? "personal" : SPLIT_LABEL[row.split ?? "equal"],
   ].join(" · ");
+  const status: { label: string; tone: "danger" | "primary" | "warning" } | null =
+    rel.kind === "you_owe"
+      ? { label: `You owe ${formatAmount(rel.amount)}`, tone: "danger" }
+      : rel.kind === "owes_you"
+        ? { label: `${rel.with} owes ${formatAmount(rel.amount)}`, tone: "primary" }
+        : null;
+  const flags = [
+    needsAccount ? { label: "Needs an account", color: theme.warning } : null,
+    row.editState === "edited" ? { label: "Edited by the head", color: theme.primary } : null,
+    row.editState === "waiting" ? { label: "Change waiting for approval", color: theme.warning } : null,
+  ].filter((f): f is { label: string; color: string } => f != null);
 
   return (
     <Pressable
       onPress={() => (row.expenseId ? router.push(`/expense/${row.expenseId}`) : onView(row))}
       accessibilityRole="button"
-      className="flex-row items-center px-4 py-3.5 border-b border-border"
+      className="flex-row items-start px-4 py-3 border-b border-border"
     >
-      <View className="w-10 h-10 rounded-full items-center justify-center mr-3" style={{ backgroundColor: tint + "14" }}>
-        <Ionicons name={icon} size={20} color={tint} />
+      <View className="w-10 h-10 rounded-control items-center justify-center mr-3" style={{ backgroundColor: tint(iconColor, 0.12) }}>
+        <Ionicons name={icon} size={20} color={iconColor} />
       </View>
-      <View className="flex-1 mr-3">
-        <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>{row.merchant || row.category || "Shared"}</Text>
-        <View className="flex-row items-center mt-0.5">
-          <Avatar member={row.member} size={16} />
-          <Text className="text-xs text-muted-foreground ml-1.5 shrink" numberOfLines={1}>{details}</Text>
+      <View className="flex-1" style={{ minWidth: 0 }}>
+        {/* Line 1: name and amount */}
+        <View className="flex-row items-center">
+          <Text className="flex-1 text-body font-semibold text-foreground mr-3" numberOfLines={1}>{title}</Text>
+          <Text className="text-body font-bold shrink-0" style={{ color: isSettle ? theme.mutedForeground : theme.foreground }}>
+            {formatAmount(row.paid)}
+          </Text>
         </View>
-        {rel.kind === "you_owe" && (
-          <Text className="text-label mt-0.5" numberOfLines={1} style={{ color: theme.danger }}>You owe {formatAmount(rel.amount)}</Text>
-        )}
-        {rel.kind === "owes_you" && (
-          <Text className="text-label mt-0.5" numberOfLines={1} style={{ color: theme.primary }}>{rel.with} owes {formatAmount(rel.amount)}</Text>
-        )}
-        {needsAccount && (
-          <Text className="text-label mt-0.5" numberOfLines={1} style={{ color: theme.warning }}>Needs an account</Text>
-        )}
-        {row.editState === "edited" && (
-          <Text className="text-label mt-0.5" numberOfLines={1} style={{ color: theme.primary }}>Edited by the head</Text>
-        )}
-        {row.editState === "waiting" && (
-          <Text className="text-label mt-0.5" numberOfLines={1} style={{ color: theme.warning }}>Change waiting for approval</Text>
-        )}
-      </View>
-      <View className="items-end shrink-0">
-        <Text className="text-sm font-bold text-foreground">{formatAmount(row.paid)}</Text>
-        <Text className="text-xs text-muted-foreground mt-0.5">{formatDateForDisplay(row.date)}</Text>
+        {/* Line 2: category chip, who paid and the split, then the date on the right */}
+        <View className="flex-row items-center mt-1" style={{ gap: 8 }}>
+          <View className="flex-1 flex-row items-center overflow-hidden" style={{ gap: 6, minWidth: 0 }}>
+            {chipLabel ? <Chip variant="category" label={chipLabel} color={category?.color ?? theme.mutedForeground} className="shrink" /> : null}
+            <Avatar member={row.member} size={16} />
+            <Text className="text-meta text-muted-foreground shrink" numberOfLines={1}>{meta}</Text>
+          </View>
+          {!hideDate ? <Text className="text-label text-muted-foreground shrink-0">{formatDateForDisplay(row.date)}</Text> : null}
+        </View>
+        {/* Line 3: what it means between you, and anything waiting on someone */}
+        {status || flags.length > 0 ? (
+          <View className="flex-row flex-wrap items-center mt-1.5" style={{ gap: 6 }}>
+            {status ? <Chip variant="status" tone={status.tone} label={status.label} /> : null}
+            {flags.map((f) => (
+              <Text key={f.label} className="text-label" style={{ color: f.color }} numberOfLines={1}>{f.label}</Text>
+            ))}
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

@@ -77,7 +77,7 @@ What's left is divided by the days until salary. In the last 3 days you see the 
 
 If you pay something every month and it has no reminder, Arth asks **Is this one coming too?** Tap **Add** to set a monthly reminder for it.
 
-Pay day comes from your Income Calculator. Without a salary there, the count runs to the end of the month. If salary is late, the line shows the total you have to last until it comes.
+Pay day comes from your Income setup. Without a salary there, the count runs to the end of the month. If salary is late, the line shows the total you have to last until it comes.
 
 To hide it, switch off **My Month: safe to spend** in Customise Arth.
 

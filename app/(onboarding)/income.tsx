@@ -13,7 +13,7 @@ import { getCurrentFY } from "@/utils/fiscal-year";
 
 /**
  * Onboarding: monthly take-home pay and pay day. Saved as a "direct" salary profile for the
- * current financial year — the same thing Goals → Income Calculator saves — so the yearly plan,
+ * current financial year — the same thing Goals → Income setup saves — so the yearly plan,
  * savings rate and Goals work from day one. Optional.
  */
 export default function OnboardingIncome() {
@@ -57,7 +57,7 @@ export default function OnboardingIncome() {
     <OnboardingStep
       icon="wallet-outline"
       title="Your monthly income"
-      subtitle="Your take-home pay powers your savings rate, yearly plan and goals. It stays on your phone. For salary breakdowns and tax, use Goals → Income Calculator later."
+      subtitle="Your take-home pay powers your savings rate, yearly plan and goals. It stays on your phone. For salary breakdowns and tax, use Goals → Income setup later."
       onPrimary={save}
       primaryLoading={saving}
       primaryDisabled={!valid}

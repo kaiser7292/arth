@@ -3,7 +3,13 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, PeriodNavigator, ScreenContainer, Text, useToast } from "@/components/ui";
-import { Avatar, ago } from "@/components/household/HouseholdBits";
+import { ago } from "@/components/household/HouseholdBits";
+import { StatementRowItem } from "@/components/household/StatementList";
+import { DEFAULT_USER_ID } from "@/constants/app";
+import { getCategories, type Category } from "@/services/category";
+import { categoryLook } from "@/services/household/category-look";
+import { formatMonthLabel } from "@/utils/date";
+import { NOT_SET, NOT_SET_LABELS } from "@/services/expense-types";
 import { PaidBillsNudge } from "@/components/household/PaidBillsCard";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { useTheme } from "@/hooks/use-theme";
@@ -21,6 +27,27 @@ import { NOTES_NOTICE_KEY } from "@/services/household/types";
 import { settingsStorage } from "@/services/storage";
 
 import { LoadingState } from "@/components/ui";
+
+const monthBefore = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
+
+/** A small card to start something the household hasn't set up yet. */
+function StartTile({ icon, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={onPress} className="flex-1" accessibilityRole="button" accessibilityLabel={`${title}: ${sub}`}>
+      <Card>
+        <View className="rounded-control items-center justify-center mb-2" style={{ width: 34, height: 34, backgroundColor: theme.alpha("primary", 0.1) }}>
+          <Ionicons name={icon} size={18} color={theme.primary} />
+        </View>
+        <Text className="text-body font-semibold text-foreground">{title}</Text>
+        <Text className="text-meta text-muted-foreground mt-0.5" numberOfLines={2}>{sub}</Text>
+      </Card>
+    </Pressable>
+  );
+}
 
 const thisMonth = () => {
   const d = new Date();
@@ -45,6 +72,8 @@ export default function TogetherScreen() {
   const [syncing, setSyncing] = useState(false);
   const [requestCount, setRequestCount] = useState(0);
   const [changes, setChanges] = useState<ChangeToMyExpense[]>([]);
+  const [previous, setPrevious] = useState<{ month: string; total: number } | null>(null);
+  const [myCategories, setMyCategories] = useState<Category[]>([]);
   const [noticeSeen, setNoticeSeen] = useState(() => settingsStorage.getBoolean(NOTES_NOTICE_KEY) ?? false);
 
   const load = useCallback(async () => {
@@ -58,6 +87,11 @@ export default function TogetherScreen() {
       setRequestCount((await getEditRequests().catch(() => [])).length);
       setChanges(await getChangesToMyExpenses(5).catch(() => []));
     }
+    // Only the trend and the category colours depend on these, so neither can stop the page loading.
+    // Kept with its month, so a late answer for another month is never shown against this one.
+    const before = monthBefore(month);
+    getStatement(before).then((p) => setPrevious(p ? { month: before, total: p.together } : null)).catch(() => setPrevious(null));
+    getCategories(DEFAULT_USER_ID).then(setMyCategories).catch(() => {});
   }, [month]);
   useDataRefresh(load);
 
@@ -97,6 +131,21 @@ export default function TogetherScreen() {
 
   const h = s.household;
   const total = s.together;
+  const shared = s.rows.filter((r) => r.relation.kind !== "settle" && r.relation.kind !== "personal");
+  const byCategory = new Map<string, { key: string; name: string; total: number; color: string | null }>();
+  for (const r of shared) {
+    const key = r.category ?? NOT_SET;
+    const c = byCategory.get(key) ?? { key, name: r.category ?? NOT_SET_LABELS.category, total: 0, color: categoryLook(r.look, r.category, myCategories)?.color ?? null };
+    c.total += r.paid;
+    byCategory.set(key, c);
+  }
+  const topCategories = [...byCategory.values()].filter((c) => c.total > 0).sort((a, b) => b.total - a.total).slice(0, 4);
+  const recent = shared.slice(0, 3);
+  const previousTotal = previous && previous.month === monthBefore(month) ? previous.total : null;
+  const change = previousTotal != null && previousTotal > 0 && total > 0 ? Math.round(((total - previousTotal) / previousTotal) * 100) : 0;
+  const trend = change !== 0 ? change : null;
+  const previousLabel = formatMonthLabel(monthBefore(month), "short");
+  const budgetInUse = !!budget?.active || !!budget?.pending;
 
   return (
     <ScreenContainer padTop={false}>
@@ -187,73 +236,162 @@ export default function TogetherScreen() {
             </Card>
           ))}
 
-          <Card className="mb-3">
-            <View className="flex-row items-center justify-between">
-              <Text className="text-xs text-muted-foreground">{h.name} · spent together</Text>
-              <Pressable onPress={() => router.push("/settings/household")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Household settings">
-                <Ionicons name="settings-outline" size={18} color={theme.mutedForeground} />
-              </Pressable>
-            </View>
-            <Text className="text-2xl font-bold text-foreground mt-1">{formatAmount(total)}</Text>
-            {total > 0 && (
-              <View className="flex-row h-2 rounded-full overflow-hidden mt-2" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
-                {s.byMember.map((b) => (
-                  <View key={b.member.id} style={{ flex: b.paid, backgroundColor: b.member.colour ?? theme.primary }} />
-                ))}
-              </View>
-            )}
-            <View className="flex-row flex-wrap mt-2">
-              {s.byMember.map((b) => (
-                <Text key={b.member.id} className="text-xs text-muted-foreground mr-3">
-                  <Text style={{ color: b.member.colour ?? theme.primary }}>● </Text>
-                  {b.member.id === h.my_member_id ? "You" : b.member.name} paid {formatAmount(b.paid)}
-                </Text>
-              ))}
-            </View>
-            {s.balances.map((b) => {
-              const agree = b.theirs == null || Math.abs(b.theirs - b.amount) < 1;
-              return (
-                <View key={b.memberId} className="mt-3 pt-3 border-t border-border">
-                  <View className="flex-row items-center justify-between">
-                    <Text className="text-sm font-semibold text-foreground flex-1 mr-2">
+          {/* Where you stand with each person: all months, so it comes first, apart from the month below. */}
+          {s.balances.length > 0 && (
+            <Card className="mb-3">
+              <Text className="text-meta text-muted-foreground">Overall, all months</Text>
+              {s.balances.map((b, i) => {
+                const agree = b.theirs == null || Math.abs(b.theirs - b.amount) < 1;
+                const open = Math.abs(b.amount) > 0.5;
+                return (
+                  <View key={b.memberId} className={i > 0 ? "mt-4 pt-4 border-t border-border" : "mt-1"}>
+                    <Text className="text-title font-bold text-foreground">
                       {b.amount < -0.5
                         ? `You owe ${b.name} ${formatAmount(-b.amount)}`
                         : b.amount > 0.5
                           ? `${b.name} owes you ${formatAmount(b.amount)}`
                           : `All square with ${b.name}`}
                     </Text>
-                    {Math.abs(b.amount) > 0.5 && (
-                      <Pressable
-                        onPress={() => router.push({ pathname: "/together/settle", params: { memberId: b.memberId } })}
-                        className="px-3 py-1 rounded-full"
-                        style={{ backgroundColor: theme.alpha("primary", 0.12) }}
-                        accessibilityRole="button"
-                      >
-                        <Text className="text-xs font-semibold" style={{ color: theme.primary }}>Settle up</Text>
-                      </Pressable>
-                    )}
+                    <View className="flex-row items-start mt-1" style={{ gap: 6 }}>
+                      <Ionicons
+                        name={b.theirs == null ? "time-outline" : agree ? "checkmark-circle" : "alert-circle"}
+                        size={14}
+                        color={b.theirs == null ? theme.mutedForeground : agree ? theme.success : theme.warning}
+                        style={{ marginTop: 2 }}
+                      />
+                      <Text className="text-meta flex-1" style={{ color: b.theirs == null ? theme.mutedForeground : agree ? theme.success : theme.warning }}>
+                        {b.theirs == null
+                          ? "Waiting for their phone to sync"
+                          : agree
+                            ? `Both phones agree · synced ${ago(h.last_sync_at)}`
+                            : `${b.name}'s phone says ${b.theirs < 0 ? `you owe ${formatAmount(-b.theirs)}` : `they owe ${formatAmount(b.theirs)}`}, ${formatAmount(Math.abs(b.theirs - b.amount))} apart. One of you has an entry the other doesn't.`}
+                      </Text>
+                    </View>
+                    <View className="flex-row mt-3" style={{ gap: 10 }}>
+                      {open && (
+                        <Button
+                          title="Settle up"
+                          className="flex-1"
+                          onPress={() => router.push({ pathname: "/together/settle", params: { memberId: b.memberId } })}
+                        />
+                      )}
+                      <Button
+                        title="Open Hisaab"
+                        variant="outline"
+                        className="flex-1"
+                        onPress={() => router.push({ pathname: "/hisaab/ledger", params: { personId: b.personId, personName: b.name } })}
+                      />
+                    </View>
                   </View>
-                  <Text className="text-xs mt-1" style={{ color: agree ? theme.success : theme.warning }}>
-                    {b.theirs == null
-                      ? "Waiting for their phone to sync"
-                      : agree
-                        ? "Both phones agree"
-                        : `${b.name}'s phone says ${b.theirs < 0 ? `you owe ${formatAmount(-b.theirs)}` : `they owe ${formatAmount(b.theirs)}`}, ${formatAmount(Math.abs(b.theirs - b.amount))} apart. One of you has an entry the other doesn't.`}
+                );
+              })}
+            </Card>
+          )}
+
+          {/* This month: what you spent together and who paid it. Tap a person for their bills. */}
+          <Card className="mb-3">
+            {/* The way to household settings: on this card, which always shows. */}
+            <View className="flex-row items-center justify-between">
+              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex-1 mr-3" numberOfLines={1}>{h.name} · spent together</Text>
+              <Pressable onPress={() => router.push("/settings/household")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Household settings">
+                <Ionicons name="settings-outline" size={18} color={theme.mutedForeground} />
+              </Pressable>
+            </View>
+            <View className="flex-row items-baseline mt-1" style={{ gap: 8 }}>
+              <Text className="text-2xl font-bold text-foreground">{formatAmount(total)}</Text>
+              {trend != null && (
+                <Text className="text-meta" style={{ color: trend > 0 ? theme.danger : theme.success }}>
+                  {trend > 0 ? "↑" : "↓"} {Math.abs(trend)}% vs {previousLabel}
+                </Text>
+              )}
+            </View>
+            {total > 0 && (
+              <View className="flex-row h-2 rounded-full overflow-hidden mt-2 mb-1" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
+                {s.byMember.map((b) => (
+                  <View key={b.member.id} style={{ flex: b.paid, backgroundColor: b.member.colour ?? theme.primary }} />
+                ))}
+              </View>
+            )}
+            {s.byMember.map((b) => {
+              const count = s.rows.filter((r) => r.member.id === b.member.id && r.relation.kind !== "settle" && r.relation.kind !== "personal").length;
+              return (
+                <Pressable
+                  key={b.member.id}
+                  onPress={() => router.push({ pathname: "/together/transactions", params: { month, member: b.member.id } })}
+                  className="flex-row items-center py-2.5 border-b border-border"
+                  accessibilityRole="button"
+                >
+                  <View className="rounded-full mr-3" style={{ width: 10, height: 10, backgroundColor: b.member.colour ?? theme.primary }} />
+                  <Text className="text-body text-foreground flex-1">
+                    {b.member.id === h.my_member_id ? "You" : b.member.name}
+                    <Text className="text-meta text-muted-foreground"> · {count} bill{count === 1 ? "" : "s"}</Text>
                   </Text>
-                  <Pressable
-                    onPress={() => router.push({ pathname: "/hisaab/ledger", params: { personId: b.personId, personName: b.name } })}
-                    hitSlop={6}
-                  >
-                    <Text className="text-xs mt-1" style={{ color: theme.primary }}>Open Hisaab with {b.name}</Text>
-                  </Pressable>
-                </View>
+                  <Text className="text-body font-semibold text-foreground mr-1">{formatAmount(b.paid)}</Text>
+                  <Ionicons name="chevron-forward" size={14} color={theme.mutedForeground} />
+                </Pressable>
               );
             })}
+            <Pressable
+              onPress={() => router.push({ pathname: "/together/transactions", params: { month } })}
+              className="flex-row items-center pt-2.5"
+              accessibilityRole="button"
+            >
+              <Text className="text-body flex-1" style={{ color: theme.primary }}>All transactions</Text>
+              <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+            </Pressable>
           </Card>
+
+          {/* Where it went: the biggest shared categories this month. Tap one for its bills. */}
+          {topCategories.length > 0 && (
+            <Card className="mb-3">
+              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Where it went</Text>
+              {topCategories.map((c) => (
+                <Pressable
+                  key={c.key}
+                  onPress={() => router.push({ pathname: "/together/transactions", params: { month, category: c.key } })}
+                  className="py-2"
+                  accessibilityRole="button"
+                >
+                  <View className="flex-row justify-between">
+                    <Text className="text-body text-foreground flex-1 mr-2" numberOfLines={1}>{c.name}</Text>
+                    <Text className="text-body font-semibold text-foreground">{formatAmount(c.total)}</Text>
+                  </View>
+                  <View className="h-1.5 rounded-full overflow-hidden mt-1.5" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
+                    <View style={{ width: `${Math.max(2, (c.total / topCategories[0].total) * 100)}%`, height: "100%", backgroundColor: c.color ?? theme.primary }} />
+                  </View>
+                </Pressable>
+              ))}
+            </Card>
+          )}
+
+          {/* The latest shared bills, as rows like Transactions; the full list is a tap away. */}
+          {recent.length > 0 && (
+            <Card className="mb-3">
+              <View className="flex-row items-center justify-between mb-1">
+                <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent</Text>
+                <Pressable onPress={() => router.push({ pathname: "/together/transactions", params: { month } })} hitSlop={8}>
+                  <Text className="text-meta" style={{ color: theme.primary }}>See all</Text>
+                </Pressable>
+              </View>
+              {/* Rows run to the card's edges, as in a list (the card pads 20). */}
+              <View style={{ marginHorizontal: -20, marginBottom: -20 }}>
+              {recent.map((r) => (
+                <StatementRowItem
+                  key={r.id}
+                  row={r}
+                  myMemberId={h.my_member_id}
+                  category={categoryLook(r.look, r.category, myCategories)}
+                  onView={() => router.push({ pathname: "/together/transactions", params: { month } })}
+                />
+              ))}
+              </View>
+            </Card>
+          )}
 
           <PaidBillsNudge household={h} reloadKey={s} />
 
           {/* Household budget: agreed together; spent counts every shared bill, whoever paid. */}
+          {budgetInUse && (
           <Card className="mb-3">
             <View className="flex-row items-center justify-between mb-1">
               <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Household budget</Text>
@@ -309,8 +447,10 @@ export default function TogetherScreen() {
               )
             )}
           </Card>
+          )}
 
           {/* Shared goals: each person saves their own part. */}
+          {goals.length > 0 && (
           <Card className="mb-3">
             <View className="flex-row items-center justify-between mb-1">
               <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Goals together</Text>
@@ -341,6 +481,19 @@ export default function TogetherScreen() {
               ))
             )}
           </Card>
+          )}
+
+          {/* Nothing agreed yet: a small tile each, not a card of empty space. */}
+          {(!budgetInUse || goals.length === 0) && (
+            <View className="flex-row mb-3" style={{ gap: 12 }}>
+              {!budgetInUse && (
+                <StartTile icon="wallet-outline" title="Budget" sub="Agree one together" onPress={() => router.push("/together/budget")} />
+              )}
+              {goals.length === 0 && (
+                <StartTile icon="flag-outline" title="Goals" sub="A trip, a house, a wedding" onPress={() => router.push("/together/goal")} />
+              )}
+            </View>
+          )}
 
           {theirCount > 0 && (
             <Pressable onPress={() => router.push("/settings/household/categories")}>
@@ -355,38 +508,6 @@ export default function TogetherScreen() {
               </Card>
             </Pressable>
           )}
-
-          {/* Totals, like the accounts screens: tap one for its transactions. */}
-          <Card className="mb-3">
-            <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Shared spending</Text>
-            {s.byMember.map((b) => {
-              const count = s.rows.filter((r) => r.member.id === b.member.id && r.relation.kind !== "settle" && r.relation.kind !== "personal").length;
-              return (
-                <Pressable
-                  key={b.member.id}
-                  onPress={() => router.push({ pathname: "/together/transactions", params: { month, member: b.member.id } })}
-                  className="flex-row items-center py-2.5 border-b border-border"
-                  accessibilityRole="button"
-                >
-                  <Avatar member={b.member} size={28} />
-                  <View className="flex-1 ml-3">
-                    <Text className="text-sm text-foreground">{b.member.id === h.my_member_id ? "You" : b.member.name}</Text>
-                    <Text className="text-xs text-muted-foreground">{count} shared bill{count === 1 ? "" : "s"} paid</Text>
-                  </View>
-                  <Text className="text-sm font-semibold text-foreground mr-1">{formatAmount(b.paid)}</Text>
-                  <Ionicons name="chevron-forward" size={14} color={theme.mutedForeground} />
-                </Pressable>
-              );
-            })}
-            <Pressable
-              onPress={() => router.push({ pathname: "/together/transactions", params: { month } })}
-              className="flex-row items-center pt-2.5"
-              accessibilityRole="button"
-            >
-              <Text className="text-sm flex-1" style={{ color: theme.primary }}>All transactions</Text>
-              <Ionicons name="chevron-forward" size={14} color={theme.primary} />
-            </Pressable>
-          </Card>
 
           {changes.length > 0 && (
             <Card className="mb-3">

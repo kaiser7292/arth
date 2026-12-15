@@ -100,7 +100,7 @@ Editing a repeating entry's date or frequency makes its future copies again (one
 - **Reminders** - on their own schedule, so a monthly reminder shows up every month. An overdue one is planned from its next date.
 - **Card bills** - every open bill, as a payment from your main bank account to the card. What you owe on the card is already in the starting balance, so paying it lowers your bank balance but not your total.
 - **Loan EMIs** - from each active loan's schedule. If you also have a reminder for the same EMI, it's planned once.
-- **Salary** - what your Income Calculator expects, on your salary day.
+- **Salary** - what your Income setup expects, on your salary day.
 
 If a reminder covers the same card payment as a bill, the reminder is unticked so it doesn't count twice.
 
@@ -187,7 +187,7 @@ These show up inside the Incoming / Outgoing lists with the sublabel "Collect fr
 - **Multi-currency.** Uses your device's single display currency. True FX conversion is a future item.
 - **Market movement.** Demat portfolio holds constant at today's snapshot. Stock / MF price movement is out of scope.
 - **Budget changes.** You can see the simulated spend vs budget, but you can't edit budgets from the simulator.
-- **Salary guessed from messages.** Salary comes from your Income Calculator. Without one, add it as an entry.
+- **Salary guessed from messages.** Salary comes from your Income setup. Without one, add it as an entry.
 - **Fuzzy amount matching.** The amount must match exactly to the paise. A different amount means a different transaction.
 - **Cross-device sync.** Like everything in Arth - local-first, no cloud.
 

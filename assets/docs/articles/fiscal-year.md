@@ -21,7 +21,7 @@ phrasings:
 Arth keeps two time concepts separate and uses them for different things.
 
 - **Calendar month** - the 1st to the end of the month. Drives monthly budgets and everything on the Home tab's month-to-date spend.
-- **Fiscal year (FY)** - a 12-month window you configure. Drives yearly reports, yearly plan, salary calculator, and YoY comparisons.
+- **Fiscal year (FY)** - a 12-month window you configure. Drives yearly reports, yearly plan, Income setup, and YoY comparisons.
 
 ## The default
 
@@ -45,7 +45,7 @@ Things that use your **fiscal year**:
 
 - Goals tab → Yearly Plan
 - Goals tab → YoY Comparison
-- Goals tab → Salary Calculator
+- Goals tab → Income setup
 - Goals tab → Savings Tracker
 - Home tab → "FY YYYY–YY Summary" card
 
@@ -69,4 +69,4 @@ Things that use the **calendar month** instead (not affected by FY):
 
 - [Yearly plan and budget](yearly-plan)
 - [Year-over-year comparison](yoy-comparison)
-- [Salary Calculator](salary-calculator)
+- [Income setup](salary-calculator)

@@ -26,7 +26,7 @@ export function TaxBreakdown({ calculation }: TaxBreakdownProps) {
   return (
     <>
       {/* Tax Comparison */}
-      <Card title="Tax Comparison" className="mb-4">
+      <Card title="New or old regime" className="mb-4">
         {/* Regime tabs */}
         <View className="flex-row rounded-control border border-border overflow-hidden mb-3">
           <Pressable
@@ -100,23 +100,23 @@ export function TaxBreakdown({ calculation }: TaxBreakdownProps) {
               )}
 
               <TaxRow
-                label="Taxable Income"
+                label="Taxable income"
                 value={formatAmount(tax.taxableIncome)}
               />
               <TaxRow
-                label="Base Tax"
+                label="Tax before rebate"
                 value={formatAmount(tax.baseTax)}
               />
               {tax.rebate87A > 0 && (
                 <TaxRow
-                  label="Section 87A Rebate"
+                  label="Section 87A rebate"
                   value={`-${formatAmount(tax.rebate87A)}`}
                   color={theme.success}
                 />
               )}
               {tax.marginalRelief > 0 && (
                 <TaxRow
-                  label="Marginal Relief"
+                  label="Marginal relief"
                   value={`-${formatAmount(tax.marginalRelief)}`}
                   color={theme.success}
                 />
@@ -128,17 +128,17 @@ export function TaxBreakdown({ calculation }: TaxBreakdownProps) {
                 />
               )}
               <TaxRow
-                label="Health & Edu Cess (4%)"
+                label="Health and education cess (4%)"
                 value={formatAmount(tax.cess)}
               />
               <View className="border-t border-border my-1" />
               <TaxRow
-                label="Total Tax"
+                label="Total tax"
                 value={formatAmount(tax.totalTax)}
                 color={theme.danger}
               />
               <TaxRow
-                label="Effective Rate"
+                label="Effective rate"
                 value={`${tax.effectiveRate}%`}
                 color={theme.data.series[3]}
               />
@@ -148,7 +148,7 @@ export function TaxBreakdown({ calculation }: TaxBreakdownProps) {
       </Card>
 
       {/* Side-by-Side Summary */}
-      <Card title="Regime Summary" className="mb-4">
+      <Card title="Regime summary" className="mb-4">
         <View className="flex-row">
           <View className="flex-1 items-center py-2">
             <Text className="text-label text-muted-foreground mb-1">

@@ -162,7 +162,7 @@ describe("the catalog", () => {
     expect(first("add investment")).toBe("Add an investment");
     expect(first("set up a goal")).toBe("Set up a goal");
     expect(searchCatalog("salary").actions.map((a) => a.title)).toContain("Change my income");
-    expect(searchCatalog("incme").screens.map((a) => a.title)).toContain("Income Calculator");
+    expect(searchCatalog("incme").screens.map((a) => a.title)).toContain("Income setup");
     expect(searchCatalog("emi").screens.map((a) => a.title)).toContain("Loans");
     expect(searchCatalog("passwrd").screens.map((a) => a.title)).toContain("Vault");
     expect(searchCatalog("where did my money go").screens.map((a) => a.title)).toContain("Spending split");

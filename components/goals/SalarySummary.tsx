@@ -82,7 +82,7 @@ export function MonthlyInHandHero({ calculation, manualInHand, onManualInHandCha
               </View>
             )}
             <Input
-              label="Actual in-hand amount"
+              label="Actual take-home"
               value={manualInHand ?? ""}
               onChangeText={onManualInHandChange ?? (() => {})}
               keyboardType="numeric"
@@ -149,7 +149,7 @@ export function SalarySummary({ calculation }: { calculation: SalaryCalculation 
   return (
     <>
       {/* CTC Breakdown */}
-      <Card title="CTC Breakdown" className="mb-4">
+      <Card title="CTC breakdown" className="mb-4">
         <BreakdownRow
           label="Annual CTC"
           annual={calculation.ctcBreakdown.annualCTC}
@@ -167,7 +167,7 @@ export function SalarySummary({ calculation }: { calculation: SalaryCalculation 
           monthly={calculation.ctcBreakdown.hra / 12}
         />
         <BreakdownRow
-          label="Special Allowance"
+          label="Special allowance"
           annual={calculation.ctcBreakdown.specialAllowance}
           monthly={calculation.ctcBreakdown.specialAllowance / 12}
         />
@@ -183,7 +183,7 @@ export function SalarySummary({ calculation }: { calculation: SalaryCalculation 
         />
         <View className="border-t border-border my-1" />
         <BreakdownRow
-          label="Gross Salary"
+          label="Gross salary"
           annual={calculation.ctcBreakdown.grossSalary}
           monthly={calculation.ctcBreakdown.grossSalary / 12}
           highlight
@@ -191,7 +191,7 @@ export function SalarySummary({ calculation }: { calculation: SalaryCalculation 
       </Card>
 
       {/* EPF Contributions */}
-      <Card title="EPF Contributions" className="mb-4">
+      <Card title="EPF contributions" className="mb-4">
         <BreakdownRow
           label="Employee EPF (12%)"
           annual={calculation.epf.employeeContribution}
@@ -214,7 +214,7 @@ export function SalarySummary({ calculation }: { calculation: SalaryCalculation 
         )}
         <View className="border-t border-border my-1" />
         <BreakdownRow
-          label="Total Deducted"
+          label="Total taken from salary"
           annual={calculation.epf.totalDeducted}
           monthly={calculation.epf.totalDeducted / 12}
           highlight
@@ -258,9 +258,9 @@ export function SalaryFooter({
   const theme = useTheme();
 
   const extraLines = [
-    { label: "Other Income", amount: otherIncomeNet },
+    { label: "Rent and side work", amount: otherIncomeNet },
     { label: "Bonus", amount: netBonus },
-    { label: "Capital Gains", amount: netCapitalGains },
+    { label: "Investment gains", amount: netCapitalGains },
   ].filter((l) => l.amount !== 0);
 
   return (
@@ -270,7 +270,7 @@ export function SalaryFooter({
         <Card className="mb-4">
           <View className="items-center py-2">
             <Text className="text-label font-semibold tracking-wider uppercase text-muted-foreground mb-1">
-              Total Annual Income
+              Income this year
             </Text>
             <Text className="text-display font-bold text-success">
               {formatAmount(totalIncome)}
@@ -284,7 +284,7 @@ export function SalaryFooter({
               {extraLines.map((l) => (
                 <View key={l.label} className="flex-row items-center justify-center mt-0.5">
                   <Text className="text-label text-faint-foreground">
-                    {l.amount > 0 ? "+" : "-"} {l.label}: {formatAmount(Math.abs(l.amount))} (net)
+                    {l.amount > 0 ? "+" : "-"} {l.label}: {formatAmount(Math.abs(l.amount))} after tax
                   </Text>
                 </View>
               ))}

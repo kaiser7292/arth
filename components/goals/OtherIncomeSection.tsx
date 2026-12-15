@@ -45,7 +45,7 @@ export function OtherIncomeSection({
   return (
     <Card className="mb-4">
       <CollapsibleSection
-        title="Other Income"
+        title="Rent and side work"
         storageKey="salary_other_income"
         defaultExpanded={false}
         icon="layers-outline"
@@ -60,14 +60,14 @@ export function OtherIncomeSection({
       >
         <View className="pt-2">
           <Text className="text-label text-muted-foreground mb-3">
-            Regular income besides your main one. Tax is worked out on your total income, so each
+            Regular income besides your salary or business. It&apos;s taxed with your main income, so each
             rupee here is taxed at your highest slab.
           </Text>
 
           {allowSideBusiness && (
             <>
               <Toggle
-                label="Freelance or Business on the Side?"
+                label="Freelance or business on the side?"
                 options={[
                   { label: "No", value: "no" },
                   { label: "Yes", value: "yes" },
@@ -90,10 +90,10 @@ export function OtherIncomeSection({
           )}
 
           <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-            Rent from a Let-Out Property
+            Rent from a property you let out
           </Text>
           <Input
-            label="Annual Rent Received"
+            label="Rent received in the year"
             value={rentalRent}
             onChangeText={onRentalRentChange}
             keyboardType="numeric"
@@ -104,7 +104,7 @@ export function OtherIncomeSection({
           <View className="flex-row">
             <View className="flex-1 mr-2">
               <Input
-                label="Municipal Tax Paid"
+                label="Municipal tax paid"
                 value={rentalMunicipalTax}
                 onChangeText={onRentalMunicipalTaxChange}
                 keyboardType="numeric"
@@ -114,7 +114,7 @@ export function OtherIncomeSection({
             </View>
             <View className="flex-1">
               <Input
-                label="Home Loan Interest on It"
+                label="Home loan interest on it"
                 value={rentalLoanInterest}
                 onChangeText={onRentalLoanInterestChange}
                 keyboardType="numeric"
@@ -124,24 +124,24 @@ export function OtherIncomeSection({
             </View>
           </View>
           <Text className="text-label text-faint-foreground mt-2">
-            30% of rent (after municipal tax) is deducted automatically for repairs. Your own home's
-            loan interest goes under Old Regime Deductions instead.
+            30% of rent (after municipal tax) is deducted automatically for repairs. Your own home&apos;s
+            loan interest goes under Old-regime deductions instead.
           </Text>
 
           {result && (
             <View className="mt-3">
               {result.sideBusiness && (
                 <BreakdownRow
-                  label={result.sideBusiness.appliedScheme === "regular" ? "Side Business Profit" : "Side Presumptive Profit"}
+                  label={result.sideBusiness.appliedScheme === "regular" ? "Side business profit" : "Side business profit (presumptive)"}
                   annual={result.sideBusinessProfit}
                 />
               )}
               {(result.rentalIncome !== 0 || result.rentalCountedNew !== 0) && (
-                <BreakdownRow label="Taxable Rent" annual={result.rentalIncome} />
+                <BreakdownRow label="Taxable rent" annual={result.rentalIncome} />
               )}
-              <BreakdownRow label="Extra Tax" annual={-result.extraTax} />
+              <BreakdownRow label="Tax on it" annual={-result.extraTax} />
               <View className="border-t border-border my-1" />
-              <BreakdownRow label="Net Other Income" annual={result.netCash} monthly={result.netCash / 12} highlight />
+              <BreakdownRow label="Left after tax" annual={result.netCash} monthly={result.netCash / 12} highlight />
 
               {result.rentalIncome < 0 && (
                 <InlineNote className="mt-2">

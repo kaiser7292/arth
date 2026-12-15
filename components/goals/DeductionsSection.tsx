@@ -39,7 +39,7 @@ export function OldRegimeDeductions({
   return (
     <Card className="mb-4">
       <CollapsibleSection
-        title="Old Regime Deductions"
+        title="Old-regime deductions"
         storageKey="salary_old_regime"
         defaultExpanded={false}
         icon="document-text-outline"
@@ -49,7 +49,7 @@ export function OldRegimeDeductions({
             These only affect the Old Tax Regime calculation.
           </Text>
           <Input
-            label="Section 80C (max 1.5L)"
+            label="80C: PPF, ELSS, insurance (up to ₹1.5L)"
             value={deductions80C}
             onChangeText={onDeductions80CChange}
             keyboardType="numeric" formula
@@ -57,7 +57,7 @@ export function OldRegimeDeductions({
             containerClassName="mb-2"
           />
           <Input
-            label="Section 80D (max 75K)"
+            label="80D: health insurance (up to ₹75K)"
             value={deductions80D}
             onChangeText={onDeductions80DChange}
             keyboardType="numeric" formula
@@ -66,7 +66,7 @@ export function OldRegimeDeductions({
           />
           {showHra && (
             <Input
-              label="HRA Exemption (Annual)"
+              label="HRA exemption, a year"
               value={hraExemption}
               onChangeText={onHraExemptionChange}
               keyboardType="numeric" formula
@@ -75,7 +75,7 @@ export function OldRegimeDeductions({
             />
           )}
           <Input
-            label="Own Home Loan Interest (max 2L)"
+            label="Interest on your own home loan (up to ₹2L)"
             value={homeLoan}
             onChangeText={onHomeLoanChange}
             keyboardType="numeric" formula
@@ -83,7 +83,7 @@ export function OldRegimeDeductions({
             containerClassName="mb-2"
           />
           <Input
-            label="Other Deductions"
+            label="Other deductions"
             value={otherDeductions}
             onChangeText={onOtherDeductionsChange}
             keyboardType="numeric" formula
@@ -103,9 +103,9 @@ export interface AnnualDeductionsProps {
 
 export function AnnualDeductions({ calculation }: AnnualDeductionsProps) {
   return (
-    <Card title="Annual Deductions" className="mb-4">
+    <Card title="Taken from your salary" className="mb-4">
       <BreakdownRow
-        label="Income Tax"
+        label="Income tax"
         annual={
           calculation.selectedRegime === "new"
             ? calculation.newRegimeTax.totalTax
@@ -113,16 +113,16 @@ export function AnnualDeductions({ calculation }: AnnualDeductionsProps) {
         }
       />
       <BreakdownRow
-        label="Employee EPF + VPF"
+        label="Your EPF and VPF"
         annual={calculation.epf.totalDeducted}
       />
       <BreakdownRow
-        label="Professional Tax"
+        label="Professional tax"
         annual={calculation.professionalTaxAnnual}
       />
       <View className="border-t border-border my-1" />
       <BreakdownRow
-        label="Total Deductions"
+        label="Total"
         annual={
           (calculation.selectedRegime === "new"
             ? calculation.newRegimeTax.totalTax
@@ -136,13 +136,48 @@ export function AnnualDeductions({ calculation }: AnnualDeductionsProps) {
   );
 }
 
-// ─── Additional Income (shared both modes) ────────────────
+// ─── Bonus (Salary page) and investment gains (Extra income page) ────────
 
-export interface AdditionalIncomeProps {
+export interface BonusCardProps {
   expectedBonus: string;
   onExpectedBonusChange: (v: string) => void;
   bonusTaxResult: BonusTaxResult | null;
+}
 
+/** The year's expected bonus: salary income, so it sits with the salary. */
+export function BonusCard({ expectedBonus, onExpectedBonusChange, bonusTaxResult }: BonusCardProps) {
+  const theme = useTheme();
+  return (
+    <Card className="mb-4">
+      <Input
+        label="Bonus you expect this year"
+        value={expectedBonus}
+        onChangeText={onExpectedBonusChange}
+        keyboardType="numeric" formula
+        placeholder="e.g. 200000"
+        containerClassName="mb-1"
+      />
+      {bonusTaxResult && bonusTaxResult.grossBonus > 0 ? (
+        <View className="mt-1 px-2 py-2 rounded-control" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>
+          <Text className="text-label text-muted-foreground">
+            {formatAmount(bonusTaxResult.grossBonus)} before tax{" "}
+            <Text className="text-danger">
+              → tax {formatAmount(bonusTaxResult.taxOnBonus)} ({bonusTaxResult.effectiveRate}%)
+            </Text>
+            {" → "}
+            <Text className="font-semibold text-success">
+              you keep {formatAmount(bonusTaxResult.netBonus)}
+            </Text>
+          </Text>
+        </View>
+      ) : (
+        <Text className="text-meta text-muted-foreground mt-1">Before tax. It&apos;s taxed at your highest slab and added to the year, not to a month.</Text>
+      )}
+    </Card>
+  );
+}
+
+export interface InvestmentGainsProps {
   cgEquityLtcg: string;
   onCgEquityLtcgChange: (v: string) => void;
   cgEquityStcg: string;
@@ -158,15 +193,10 @@ export interface AdditionalIncomeProps {
   onCgCryptoChange: (value: string) => void;
   onCgRealEstateChange: (v: string) => void;
   capitalGainsTaxResult: CapitalGainsTaxResult | null;
-  additionalIncomeNet: number;
-  /** Bonus is salary income; hidden for business income. Default true. */
-  showBonus?: boolean;
 }
 
-export function AdditionalIncome({
-  expectedBonus,
-  onExpectedBonusChange,
-  bonusTaxResult,
+/** Gains from selling investments, and interest, each at its own tax rate. */
+export function InvestmentGains({
   cgEquityLtcg,
   onCgEquityLtcgChange,
   cgEquityStcg,
@@ -182,65 +212,31 @@ export function AdditionalIncome({
   onCgCryptoChange,
   onCgRealEstateChange,
   capitalGainsTaxResult,
-  additionalIncomeNet,
-  showBonus = true,
-}: AdditionalIncomeProps) {
-  
+}: InvestmentGainsProps) {
   const theme = useTheme();
+  const net = capitalGainsTaxResult?.totalNet ?? 0;
   return (
     <Card className="mb-4">
       <CollapsibleSection
-        title="Additional Income"
+        title="Investment gains"
         storageKey="salary_additional_income"
         defaultExpanded={false}
-        icon="add-circle-outline"
+        icon="trending-up-outline"
         rightContent={
-          additionalIncomeNet > 0 ? (
+          net > 0 ? (
             <Text className="text-label font-medium text-success mr-2">
-              +{formatAmount(additionalIncomeNet)}
+              +{formatAmount(net)}
             </Text>
           ) : undefined
         }
       >
         <View className="pt-2">
-          {showBonus && (
-          <>
-          {/* Bonus */}
-          <Input
-            label="Expected Annual Bonus"
-            value={expectedBonus}
-            onChangeText={onExpectedBonusChange}
-            keyboardType="numeric" formula
-            placeholder="e.g. 200000"
-            containerClassName="mb-1"
-          />
-          {bonusTaxResult && bonusTaxResult.grossBonus > 0 && (
-            <View className="mb-3 px-2 py-2 rounded-control" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>
-              <Text className="text-label text-muted-foreground">
-                {formatAmount(bonusTaxResult.grossBonus)} gross{" "}
-                <Text className="text-danger">
-                  → Tax {formatAmount(bonusTaxResult.taxOnBonus)} ({bonusTaxResult.effectiveRate}%)
-                </Text>
-                {" → "}
-                <Text className="font-semibold text-success">
-                  Net {formatAmount(bonusTaxResult.netBonus)}
-                </Text>
-              </Text>
-            </View>
-          )}
-
-          {/* Divider */}
-          <View className="border-t border-border my-3" />
-          </>
-          )}
-
-          {/* Capital Gains */}
-          <Text className="text-label font-semibold text-muted-foreground mb-2">
-            Capital Gains (per asset type)
+          <Text className="text-label text-muted-foreground mb-3">
+            What you expect to make from selling investments this year, and interest earned. Each is taxed at its own rate.
           </Text>
 
           <Input
-            label="Equity LTCG (12.5%, Rs 1.25L exempt)"
+            label="Shares and equity funds, held over a year (12.5%, first ₹1.25L free)"
             value={cgEquityLtcg}
             onChangeText={onCgEquityLtcgChange}
             keyboardType="numeric" formula
@@ -248,7 +244,7 @@ export function AdditionalIncome({
             containerClassName="mb-2"
           />
           <Input
-            label="Equity STCG (20%)"
+            label="Shares and equity funds, held under a year (20%)"
             value={cgEquityStcg}
             onChangeText={onCgEquityStcgChange}
             keyboardType="numeric" formula
@@ -256,7 +252,7 @@ export function AdditionalIncome({
             containerClassName="mb-2"
           />
           <Input
-            label="Debt MF (at slab rate)"
+            label="Debt funds (your slab rate)"
             value={cgDebt}
             onChangeText={onCgDebtChange}
             keyboardType="numeric" formula
@@ -264,7 +260,7 @@ export function AdditionalIncome({
             containerClassName="mb-2"
           />
           <Input
-            label="FD Interest (at slab rate)"
+            label="FD and savings interest (your slab rate)"
             value={cgFd}
             onChangeText={onCgFdChange}
             keyboardType="numeric" formula
@@ -272,7 +268,7 @@ export function AdditionalIncome({
             containerClassName="mb-2"
           />
           <Input
-            label="Gold LTCG (12.5%)"
+            label="Gold, held over two years (12.5%)"
             value={cgGold}
             onChangeText={onCgGoldChange}
             keyboardType="numeric" formula
@@ -280,7 +276,7 @@ export function AdditionalIncome({
             containerClassName="mb-2"
           />
           <Input
-            label="Real Estate LTCG (12.5%)"
+            label="Property, held over two years (12.5%)"
             value={cgRealEstate}
             onChangeText={onCgRealEstateChange}
             keyboardType="numeric" formula
@@ -288,7 +284,7 @@ export function AdditionalIncome({
             containerClassName="mb-2"
           />
           <Input
-            label="Crypto gains (30%)"
+            label="Crypto (30%)"
             value={cgCrypto}
             onChangeText={onCgCryptoChange}
             keyboardType="numeric" formula
@@ -315,7 +311,7 @@ export function AdditionalIncome({
               <View className="border-t border-border my-1" />
               <View className="flex-row items-center justify-between py-1">
                 <Text className="text-label font-semibold text-foreground flex-1">
-                  Total CG
+                  Total
                 </Text>
                 <Text className="text-label font-semibold text-danger w-20 text-right">
                   <Money value={-capitalGainsTaxResult.totalTax} />
