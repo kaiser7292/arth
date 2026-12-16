@@ -167,6 +167,7 @@ export async function bulkInsertItems(
     matched_transfer_id?: string;
     match_confidence?: MatchConfidence;
     status: ReconItemStatus;
+    exclude_reason?: ExcludeReason;
     sort_order?: number;
   }[],
 ): Promise<void> {
@@ -180,13 +181,13 @@ export async function bulkInsertItems(
         `INSERT INTO reconciliation_items
          (id, session_id, stmt_date, stmt_amount, stmt_direction, stmt_narration,
           matched_expense_id, matched_transfer_id, match_confidence, status,
-          sort_order, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          exclude_reason, sort_order, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id, sessionId, item.stmt_date, item.stmt_amount, item.stmt_direction,
           item.stmt_narration ?? null, item.matched_expense_id ?? null,
           item.matched_transfer_id ?? null, item.match_confidence ?? null,
-          item.status, item.sort_order ?? i, now,
+          item.status, item.exclude_reason ?? null, item.sort_order ?? i, now,
         ],
       );
     }

@@ -88,6 +88,7 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="licenses" options={{ title: "Open-source Licences" }} />
       <Stack.Screen name="reconciliation/index" options={{ title: "Reconcile Accounts" }} />
       <Stack.Screen name="reconciliation/new" options={{ title: "New Reconciliation" }} />
+      <Stack.Screen name="reconciliation/rules" options={{ title: "Matching Rules" }} />
       <Stack.Screen name="reconciliation/[sessionId]" options={{ title: "Reconciliation" }} />
       <Stack.Screen name="reconciliation/manual-link" options={{ title: "Link Transaction" }} />
       <Stack.Screen name="help/index" options={{ title: "Help Center" }} />

@@ -343,6 +343,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("backup-go", "Backup and data", "cloud-outline", "/settings/backup-data"),
   go("import-go", "Import", "document-outline", "/settings/import-excel", "excel"),
   go("reconcile-go", "Reconciliation", "git-compare-outline", "/settings/reconciliation", "statement"),
+  go("recon-rules", "Matching rules", "options-outline", "/settings/reconciliation/rules", "reconciliation statement match tolerance days cashback charges interest exclude"),
   go("dup-accounts", "Duplicate accounts", "copy-outline", "/settings/duplicate-accounts", "merge"),
   go("dup-dismissed", "Dismissed duplicates", "copy-outline", "/settings/dismissed-duplicates", "kept"),
   go("ai-go", "Ask your AI assistant", "sparkles-outline", "/settings/ai-request", "ai setup chatgpt"),

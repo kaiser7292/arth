@@ -162,6 +162,19 @@ export default function ReconciliationHubScreen() {
 
   return (
     <ScreenContainer padTop={false}>
+      <Pressable
+        onPress={() => router.push("/settings/reconciliation/rules")}
+        className="flex-row items-center mx-4 mt-3 px-4 py-3 rounded-card bg-card border border-border"
+        accessibilityRole="button"
+        accessibilityLabel="Matching rules"
+      >
+        <Ionicons name="options-outline" size={18} color={theme.primary} />
+        <View className="flex-1 ml-3">
+          <Text className="text-body font-medium text-foreground">Matching rules</Text>
+          <Text className="text-meta text-muted-foreground">How close a statement line and an entry must be</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={theme.faintForeground} />
+      </Pressable>
       {loading ? (
         <LoadingState />
       ) : sessions.length === 0 ? (

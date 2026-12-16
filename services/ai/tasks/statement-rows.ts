@@ -50,7 +50,7 @@ const KIND_WORDS: Record<StmtRowKind, { rx: RegExp; dir: StmtDirection | null }>
   own_transfer: { rx: /\b(TO SELF|SELF TRF|SELF TRANSFER|OWN A\/?C|OWN ACCOUNT)\b/, dir: null },
   charge: { rx: /\b(CHG|CHGS|CHRG|CHRGS|CHARGES?|FEES?|GST|IGST|CGST|SGST|SURCHARGE|AMC|PENALTY|PENAL)\b/, dir: "debit" },
   interest: { rx: /\b(INT|INTEREST)\b/, dir: "credit" },
-  cashback: { rx: /CASH ?BACK|\bREWARDS?\b/, dir: "credit" },
+  cashback: { rx: /CASH ?BACK|\bREWARDS?\b|\bCB\b/, dir: "credit" },
   refund: { rx: /\b(REFUND|RFND|REV|REVERSAL|REVERSED|RVSL)\b/, dir: "credit" },
 };
 const KIND_ORDER: StmtRowKind[] = ["own_transfer", "refund", "cashback", "interest", "charge"];

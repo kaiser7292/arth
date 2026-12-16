@@ -44,15 +44,17 @@ export async function buildArthPool(
   accountId: string,
   startDate: string,
   endDate: string,
+  /** Days to look either side of the statement: the suggestion window. */
+  windowDays: number = SUGGEST_DAY_TOLERANCE,
 ): Promise<ArthPoolEntry[]> {
   const db = getDatabase();
 
-  // Widen the date window by 7 days each side for the pool (matcher will apply
-  // the final ±3 / ±7 day tolerance windows)
-  const poolStart = new Date(new Date(startDate).getTime() - 7 * 86_400_000)
+  // Widen the date window either side for the pool (the matcher applies the
+  // final sure / suggested day windows)
+  const poolStart = new Date(new Date(startDate).getTime() - windowDays * 86_400_000)
     .toISOString()
     .slice(0, 10);
-  const poolEnd = new Date(new Date(endDate).getTime() + 7 * 86_400_000)
+  const poolEnd = new Date(new Date(endDate).getTime() + windowDays * 86_400_000)
     .toISOString()
     .slice(0, 10);
 
@@ -135,10 +137,16 @@ const SUGGEST_DAY_TOLERANCE = 7;
 export interface MatchOptions {
   /**
    * Matching with nobody watching (a statement that arrived by email). Only clear pairs are saved: a
-   * line and an entry within 3 days that are each other's closest. A row with two equally close
+   * line and an entry within the sure window (3 days unless the owner changed it) that are each other's closest. A row with two equally close
    * entries, or only a 4-7 day one, is left for the owner rather than saved as a guess.
    */
   unattended?: boolean;
+  /** Most a line and an entry may differ by, in rupees. Default ₹1. */
+  amountTolerance?: number;
+  /** Days apart for a sure match. Default 3. */
+  autoDays?: number;
+  /** Days apart for a suggestion. Default 7. */
+  suggestDays?: number;
 }
 
 interface Cand {
@@ -177,13 +185,16 @@ export function matchStatementRows(
 } {
   const usedPoolIds = new Set<string>();
   const chosen = new Map<number, Cand>();
+  const tolerance = options.amountTolerance ?? AMOUNT_TOLERANCE;
+  const autoDays = options.autoDays ?? AUTO_DAY_TOLERANCE;
+  const suggestDays = Math.max(autoDays, options.suggestDays ?? SUGGEST_DAY_TOLERANCE);
 
-  // Each row's possible entries: same direction, within ₹1, within the 7-day window.
+  // Each row's possible entries: same direction, within the amount allowed, within the suggestion window.
   const cands: Cand[][] = stmtRows.map((s) =>
     pool
-      .filter((a) => a.direction === s.direction && Math.abs(a.amount - s.amount) <= AMOUNT_TOLERANCE)
+      .filter((a) => a.direction === s.direction && Math.abs(a.amount - s.amount) <= tolerance + 0.001)
       .map((a) => ({ entry: a, days: daysBetween(a.date, s.date), diff: Math.abs(a.amount - s.amount) }))
-      .filter((c) => c.days <= SUGGEST_DAY_TOLERANCE)
+      .filter((c) => c.days <= suggestDays)
       .sort(byCloseness),
   );
   const sameEntry = (a: Cand, b: Cand) => a.entry.date === b.entry.date && Math.abs(a.entry.amount - b.entry.amount) < 0.005;
@@ -202,7 +213,7 @@ export function matchStatementRows(
     changed = false;
     for (let i = 0; i < stmtRows.length; i++) {
       if (chosen.has(i)) continue;
-      const open = cands[i].filter((c) => !usedPoolIds.has(c.entry.id) && c.days <= AUTO_DAY_TOLERANCE);
+      const open = cands[i].filter((c) => !usedPoolIds.has(c.entry.id) && c.days <= autoDays);
       const best = soleClosest(open, sameEntry);
       if (!best) continue;
       const rivals = (wantedBy.get(best.entry.id) ?? []).filter((r) => !chosen.has(r.i)).sort(byCloseness);
@@ -232,7 +243,7 @@ export function matchStatementRows(
       stmtRow: s,
       stmtIndex: i,
       matched: c.entry,
-      confidence: c.days <= AUTO_DAY_TOLERANCE ? "auto" : "suggested",
+      confidence: c.days <= autoDays ? "auto" : "suggested",
       amountDiff: c.diff,
       dateDiff: c.days,
     };
