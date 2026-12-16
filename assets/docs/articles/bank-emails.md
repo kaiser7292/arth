@@ -69,7 +69,7 @@ The filters only forward. They don't change your existing labels or filters, and
 - **An alert that matches** a transaction Arth already has is simply ticked off.
 - **Details from email.** When the email has something the transaction is missing, a **Details from email** card waits in **Catch Up**, showing what changes. Tap **Add details**, keep it as it is, or open the transaction. Nothing changes until you choose. Merchant names go through your merchant aliases, so you see the name you chose.
 - **A payment only the email mentions.** Arth waits 2 hours and for an SMS scan, in case the SMS is late. If it still has nothing, the payment goes to your review queue marked **From email**, with the same categories, account and rules a bank SMS would get. With SMS reading off, it's added at once.
-- **Statements.** A statement that needs a password asks once; the password is saved in your Vault for that account, so the next one opens by itself. Rows are matched to your transactions, and you finish in the reconciliation screen.
+- **Statements.** A statement that needs a password asks once; the password is saved in your Vault for that account, so the next one opens by itself. Rows are matched to your transactions when the pairing is clear (a repeated amount goes with its own day); the rest wait for you in the reconciliation screen, where **••• → Match again** matches them once more, including anything you've added since.
 - **Scan history** lists every email check, email by email, and what happened to each.
 
 ## What Arth keeps

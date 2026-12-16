@@ -507,7 +507,7 @@ When a statement email arrives:
 2. **Unlock:** with the account's saved statement password. With no password saved, or a wrong one, it's listed with **Enter password**. It's tried again once you enter one.
 3. **Read** with the existing PDF or Excel reader.
 4. **Already done?** If `findExistingSession` finds the same account and period, Arth skips it.
-5. **Match**, through `services/reconciliation/auto-reconcile.ts`, which uses the existing matcher with one change for unattended matching: when more than one transaction fits a row, the row is left unmatched for you, rather than taking the closest date.
+5. **Match**, through `services/reconciliation/auto-reconcile.ts`, which uses the existing matcher with one change for unattended matching: a row is matched only to a transaction within 3 days when each is the other's closest (so a repeated amount matches by its own day); when two transactions are equally close, the row is left unmatched for you, rather than guessing. "Match again" in a reconciliation's menu re-runs matching with you watching.
 6. **Save** a reconciliation session with `origin = 'email'`. It opens in the existing reconciliation screen, where you finish it as today.
 7. **Check the balance** (10.2).
 8. **Delete the file.** The PDF is kept only in the app's temporary folder while it's read.

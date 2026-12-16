@@ -39,6 +39,7 @@ jest.mock("../../database", () => ({ getDatabase: () => mockAdapter, initDatabas
 import { runMigrations } from "../../database/migrations";
 import { permanentlyDeleteExpense } from "../../services/expense-crud";
 import { getPaybackSpend } from "../../services/hisaab";
+import { matchAgain } from "../../services/reconciliation/auto-reconcile";
 import { acceptCombo, dismissCombo, sessionCombos } from "../../services/reconciliation/combo-suggestions";
 import {
   GroupMismatchError,
@@ -304,5 +305,47 @@ describe("backup", () => {
     await restoreFromData(data as never);
     expect((await getItems(s.id))[0].match_group_id).toBe(g);
     expect(await getGroupEntries(s.id)).toHaveLength(2);
+  });
+});
+
+describe("match again", () => {
+  it("matches Missing lines to Extra entries and to entries logged since, and lists new ones as Extra", async () => {
+    const a = tx(-291, "2026-10-17", { merchant_name: "Food" });
+    const b = tx(-291, "2026-10-20", { merchant_name: "Food" });
+    const later = tx(-439, "2026-10-17", { merchant_name: "Food" });
+    const unrelated = tx(-80, "2026-10-22", { merchant_name: "Tea" });
+    const kept = tx(-50, "2026-10-05", { merchant_name: "Excluded" });
+    const s = await session(
+      [
+        { date: "2026-10-17", amount: -291, narration: "FOOD" },
+        { date: "2026-10-20", amount: -291, narration: "FOOD" },
+        { date: "2026-10-17", amount: -439, narration: "FOOD" },
+        { date: "2026-10-25", amount: -999, narration: "NOT IN ARTH" },
+      ],
+      [
+        { id: a, date: "2026-10-17", amount: -291, desc: "Food" },
+        { id: b, date: "2026-10-20", amount: -291, desc: "Food" },
+        { id: kept, date: "2026-10-05", amount: -50, desc: "Excluded" },
+      ],
+    );
+    // The owner excluded one Extra entry: it stays as it is.
+    const keptItem = s.extras.find((e) => e.matched_expense_id === kept)!;
+    await updateItem(keptItem.id, { status: "excluded", exclude_reason: "other" });
+
+    const r = await matchAgain(s.id);
+    expect(r).toEqual({ matched: 3, newExtra: 1 });
+
+    const items = await getItems(s.id);
+    const byLine = (amount: number, date: string) => items.find((i) => i.status === "matched" && i.stmt_amount === amount && i.stmt_date === date);
+    expect(byLine(291, "2026-10-17")?.matched_expense_id).toBe(a);
+    expect(byLine(291, "2026-10-20")?.matched_expense_id).toBe(b);
+    expect(byLine(439, "2026-10-17")?.matched_expense_id).toBe(later);
+    expect(items.filter((i) => i.status === "unmatched").map((i) => i.stmt_amount)).toEqual([999]);
+    expect(items.filter((i) => i.status === "added").map((i) => i.matched_expense_id)).toEqual([unrelated]);
+    expect(items.find((i) => i.id === keptItem.id)?.status).toBe("excluded");
+    expect((await getSession(s.id))?.matched_count).toBe(3);
+
+    // Again: nothing more to do, nothing listed twice.
+    expect(await matchAgain(s.id)).toEqual({ matched: 0, newExtra: 0 });
   });
 });

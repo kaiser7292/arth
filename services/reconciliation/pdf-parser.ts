@@ -104,8 +104,12 @@ function balanceDelta(prev: number | null, next: number): "debit" | "credit" | n
   return next > prev ? "credit" : "debit";
 }
 
+/** Taking back money given earlier (a cashback or a refund): money out, though the words say otherwise. */
+const CLAWBACK = /\b(cash ?back|cb|rewards?|refund)\s+(rev|rvsl|reversal|reversed|recovery|clawback)\b|\breversal of (cash ?back|cb|rewards?|refund)\b/;
+
 function directionFromText(text: string): "debit" | "credit" | null {
   const n = text.toLowerCase();
+  if (CLAWBACK.test(n)) return "debit";
   const creditKw = [
     // Payments received / bill payments
     "payment received", "bill payment received", "bbps payment received",
@@ -164,6 +168,20 @@ function directionFromText(text: string): "debit" | "credit" | null {
   if (creditKw.some((k) => n.includes(k))) return "credit";
   if (debitKw.some((k) => n.includes(k))) return "debit";
   return null;
+}
+
+/**
+ * A card statement's line with no Dr/Cr, no sign and no balance: purchases are the rule, so only
+ * words that only a credit has make it one. A payment towards the card ("BPPY PYMT", "PAYMENT
+ * THANK YOU", "BBPS"), cashback written short ("CB"). Never used on a line with a balance: there the
+ * balance says which way the money went, and on a bank account a card payment is money out.
+ */
+const CARD_CREDIT = /\b(pymt|pmt|bbps|thank you)\b|\bpayment\s*(-\s*)?(received|recd|rcvd|thank)|\bcb\b/;
+
+function lineDirection(text: string): "debit" | "credit" {
+  const kw = directionFromText(text);
+  if (kw) return kw;
+  return CARD_CREDIT.test(text.toLowerCase()) ? "credit" : "debit";
 }
 
 // ─── Universal structured-row parser ─────────────────────────────────────────
@@ -319,7 +337,8 @@ export function parseStructuredRows(
     // NOT immediately preceded by a decimal amount (e.g. "0.00 Dr" is a balance
     // annotation, not a direction marker).
     const hasDR = /(?<![\d,]\s*)\bDR\b/i.test(rowText);
-    const hasPlus = cols.some((c) => isSign(c) && c.trim() === "+");
+    // "+" alone in a column, or written onto the amount ("+ ₹4,117.00", "+4,117.00"): money in.
+    const hasPlus = cols.some((c) => isSign(c) && c.trim() === "+") || /^\+/.test(cols[decimalAmts[0].idx].trim());
     const kwDirection = directionFromText(rowText);
 
     // Card statements that mark the amount itself ("1,234.56 Dr" | cashback "12.34 Cr"): that
@@ -342,7 +361,7 @@ export function parseStructuredRows(
     } else if (balance !== null) {
       direction = balanceDelta(prevBalance, balance) ?? kwDirection ?? "debit";
     } else {
-      direction = kwDirection ?? "debit";
+      direction = lineDirection(rowText);
     }
 
     // ── 4. Narration ──
@@ -436,7 +455,7 @@ function parseRawTextFallback(
     else if (hasDR) direction = kwDir === "credit" ? "credit" : "debit";
     else if (hasPlus) direction = "credit";
     else if (balance !== null) direction = balanceDelta(prevBalance, balance) ?? kwDir ?? "debit";
-    else direction = kwDir ?? "debit";
+    else direction = lineDirection(narration);
 
     if (txAmt > 0) rows.push({ date, amount: txAmt, direction, narration });
     if (balance !== null) { prevBalance = balance; closing = balance; }

@@ -36,6 +36,7 @@ import {
   type ReconciliationItemEnriched,
   type ExcludeReason,
 } from "@/services/reconciliation/reconciliation-crud";
+import { matchAgain } from "@/services/reconciliation/auto-reconcile";
 import { generateReconciliationPdf } from "@/services/reconciliation/reconciliation-export-pdf";
 import { getGroupEntries, signedLine, unlinkGroup, type GroupEntry } from "@/services/reconciliation/match-groups";
 import { acceptCombo, dismissCombo, sessionCombos } from "@/services/reconciliation/combo-suggestions";
@@ -330,6 +331,22 @@ export default function ReconciliationSessionScreen() {
         },
       });
     }
+    if (session.status === "in_progress" && items.some((i) => i.status === "unmatched")) {
+      buttons.push({
+        text: "Match again",
+        onPress: async () => {
+          try {
+            const r = await matchAgain(session.id);
+            const found = r.matched === 0 ? "No new matches." : `Matched ${r.matched} more line${r.matched === 1 ? "" : "s"}.`;
+            const extra = r.newExtra > 0 ? ` ${r.newExtra} entr${r.newExtra === 1 ? "y" : "ies"} logged since ${r.newExtra === 1 ? "is" : "are"} now under Extra.` : "";
+            alert("Matched again", `${found}${extra}`);
+          } catch (e) {
+            alert("Couldn't match again", e instanceof Error ? e.message : "Please try again.");
+          }
+          load();
+        },
+      });
+    }
     buttons.push({
       text: "Discard reconciliation",
       style: "destructive",
@@ -346,7 +363,7 @@ export default function ReconciliationSessionScreen() {
     });
     buttons.push({ text: "Cancel", style: "cancel" });
     alert(formatStmtRange(session.stmt_start_date, session.stmt_end_date), undefined, buttons);
-  }, [session, alert, router]);
+  }, [session, items, alert, router, load]);
 
   const handleApplyPreArth = useCallback(async () => {
     if (!preArthPickerDate || !sessionId) return;
