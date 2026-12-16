@@ -134,13 +134,35 @@ const SUGGEST_DAY_TOLERANCE = 7;
 
 export interface MatchOptions {
   /**
-   * Matching with nobody watching (a statement that arrived by email).
-   * A row matches only when exactly one Arth entry fits within the 7-day
-   * window and it is within 3 days. Otherwise the row is left unmatched for
-   * the owner to choose, rather than saving a guess (closest date, or a
-   * 4-7 day "suggested" match) as if it were settled.
+   * Matching with nobody watching (a statement that arrived by email). Only clear pairs are saved: a
+   * line and an entry within 3 days that are each other's closest. A row with two equally close
+   * entries, or only a 4-7 day one, is left for the owner rather than saved as a guess.
    */
   unattended?: boolean;
+}
+
+interface Cand {
+  entry: ArthPoolEntry;
+  days: number;
+  diff: number;
+}
+
+/** Closer date first, then the closer amount. */
+const byCloseness = (x: { days: number; diff: number }, y: { days: number; diff: number }) => x.days - y.days || x.diff - y.diff;
+
+const sameCloseness = (x: { days: number; diff: number }, y: { days: number; diff: number }) =>
+  x.days === y.days && Math.abs(x.diff - y.diff) < 0.005;
+
+/**
+ * The one closest of `ranked` (sorted), or null when two differ yet are as close as each other. Two
+ * that look the same (same date and amount: a repeated order, or an entry logged twice) are
+ * interchangeable, so the first is taken.
+ */
+function soleClosest<T extends { days: number; diff: number }>(ranked: T[], same: (a: T, b: T) => boolean): T | null {
+  if (ranked.length === 0) return null;
+  const [first, second] = ranked;
+  if (!second || !sameCloseness(first, second)) return first;
+  return same(first, second) ? first : null;
 }
 
 export function matchStatementRows(
@@ -154,59 +176,67 @@ export function matchStatementRows(
   extraInArth: ArthPoolEntry[];
 } {
   const usedPoolIds = new Set<string>();
-  const results: MatchResult[] = [];
+  const chosen = new Map<number, Cand>();
 
-  for (let i = 0; i < stmtRows.length; i++) {
-    const s = stmtRows[i];
+  // Each row's possible entries: same direction, within ₹1, within the 7-day window.
+  const cands: Cand[][] = stmtRows.map((s) =>
+    pool
+      .filter((a) => a.direction === s.direction && Math.abs(a.amount - s.amount) <= AMOUNT_TOLERANCE)
+      .map((a) => ({ entry: a, days: daysBetween(a.date, s.date), diff: Math.abs(a.amount - s.amount) }))
+      .filter((c) => c.days <= SUGGEST_DAY_TOLERANCE)
+      .sort(byCloseness),
+  );
+  const sameEntry = (a: Cand, b: Cand) => a.entry.date === b.entry.date && Math.abs(a.entry.amount - b.entry.amount) < 0.005;
+  // Who else wants each entry: entry id → rows it could go with.
+  const wantedBy = new Map<string, { i: number; days: number; diff: number }[]>();
+  cands.forEach((list, i) => {
+    for (const c of list) wantedBy.set(c.entry.id, [...(wantedBy.get(c.entry.id) ?? []), { i, days: c.days, diff: c.diff }]);
+  });
+  const sameRow = (a: { i: number }, b: { i: number }) =>
+    stmtRows[a.i].date === stmtRows[b.i].date && Math.abs(stmtRows[a.i].amount - stmtRows[b.i].amount) < 0.005;
 
-    // Candidates: same direction + within amount tolerance
-    const candidates = pool.filter((a) => {
-      if (usedPoolIds.has(a.id)) return false;
-      if (a.direction !== s.direction) return false;
-      return Math.abs(a.amount - s.amount) <= AMOUNT_TOLERANCE;
-    });
-
-    if (candidates.length === 0) {
-      results.push({ stmtRow: s, stmtIndex: i, matched: null, confidence: null, amountDiff: null, dateDiff: null });
-      continue;
-    }
-
-    // Rank by date proximity
-    const ranked = candidates
-      .map((a) => ({ entry: a, days: daysBetween(a.date, s.date) }))
-      .sort((x, y) => x.days - y.days);
-
-    if (options.unattended) {
-      const fits = ranked.filter((r) => r.days <= SUGGEST_DAY_TOLERANCE);
-      if (fits.length !== 1 || fits[0].days > AUTO_DAY_TOLERANCE) {
-        results.push({ stmtRow: s, stmtIndex: i, matched: null, confidence: null, amountDiff: null, dateDiff: null });
-        continue;
-      }
-    }
-
-    const best = ranked[0];
-
-    let confidence: MatchConfidence | null = null;
-    if (best.days <= AUTO_DAY_TOLERANCE) {
-      confidence = "auto";
-    } else if (best.days <= SUGGEST_DAY_TOLERANCE) {
-      confidence = "suggested";
-    }
-
-    if (confidence) {
+  // 1. Pairs that pick each other: the row's closest entry, whose closest open row is this one.
+  //    Repeated until nothing changes, since each pair can leave another pair clear. Swiggy at ₹291 on
+  //    17 Nov and again on 20 Nov: each line goes with its own day's entry, not "two fit, skip both".
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let i = 0; i < stmtRows.length; i++) {
+      if (chosen.has(i)) continue;
+      const open = cands[i].filter((c) => !usedPoolIds.has(c.entry.id) && c.days <= AUTO_DAY_TOLERANCE);
+      const best = soleClosest(open, sameEntry);
+      if (!best) continue;
+      const rivals = (wantedBy.get(best.entry.id) ?? []).filter((r) => !chosen.has(r.i)).sort(byCloseness);
+      const back = soleClosest(rivals, sameRow);
+      if (back?.i !== i) continue;
+      chosen.set(i, best);
       usedPoolIds.add(best.entry.id);
-      results.push({
-        stmtRow: s,
-        stmtIndex: i,
-        matched: best.entry,
-        confidence,
-        amountDiff: Math.abs(best.entry.amount - s.amount),
-        dateDiff: best.days,
-      });
-    } else {
-      results.push({ stmtRow: s, stmtIndex: i, matched: null, confidence: null, amountDiff: null, dateDiff: null });
+      changed = true;
     }
   }
+
+  // 2. With the owner watching: the rest take their closest free entry, as a suggestion past 3 days.
+  if (!options.unattended) {
+    for (let i = 0; i < stmtRows.length; i++) {
+      if (chosen.has(i)) continue;
+      const best = cands[i].find((c) => !usedPoolIds.has(c.entry.id));
+      if (!best) continue;
+      chosen.set(i, best);
+      usedPoolIds.add(best.entry.id);
+    }
+  }
+
+  const results: MatchResult[] = stmtRows.map((s, i) => {
+    const c = chosen.get(i);
+    if (!c) return { stmtRow: s, stmtIndex: i, matched: null, confidence: null, amountDiff: null, dateDiff: null };
+    return {
+      stmtRow: s,
+      stmtIndex: i,
+      matched: c.entry,
+      confidence: c.days <= AUTO_DAY_TOLERANCE ? "auto" : "suggested",
+      amountDiff: c.diff,
+      dateDiff: c.days,
+    };
+  });
 
   // "Extra in Arth" = unmatched pool entries strictly within the statement
   // date range. The pool is fetched with a ±7-day buffer for swipe/posting-date

@@ -266,6 +266,39 @@ describe("card statements that mark the amount itself", () => {
   });
 });
 
+describe("card statements with no Dr/Cr and no balance", () => {
+  // Shaped like a card statement whose credits carry a "+" or only their words; values made up.
+  const rows = [
+    ["DATE & TIME", "TRANSACTION DESCRIPTION", "AMOUNT"],
+    ["15/11/2026| 10:12", "EMIPYU*SOME SHOP MUMBAI", "C 3,265.00"],
+    ["17/11/2026| 09:00", "BPPY PYMT DP0000000000 (Ref# 00000000)", "+ C 4,117.00"],
+    ["17/11/2026| 20:15", "SOME FOOD BANGALORE", "C 291.00"],
+    ["18/11/2026| 23:59", "5% FOOD CLUB CB", "C 163.25"],
+    ["19/11/2026| 23:59", "10% FOOD CLUB Cashback Reversal", "C 43.90"],
+    ["20/11/2026| 11:00", "PAYMENT RECEIVED - THANK YOU", "+5,000.00"],
+  ];
+  it("reads payments and cashback as money in, a cashback taken back as money out", () => {
+    const { rows: out } = parseStructuredRows(rows);
+    expect(out.map((r) => [r.amount, r.direction])).toEqual([
+      [3265, "debit"],
+      [4117, "credit"],
+      [291, "debit"],
+      [163.25, "credit"],
+      [43.9, "debit"],
+      [5000, "credit"],
+    ]);
+  });
+
+  it("leaves a card payment from a bank account as money out: its balance says so", () => {
+    const bank = [
+      ["Date", "Narration", "Withdrawal", "Deposit", "Balance"],
+      ["Opening Balance", "10,000.00"],
+      ["17/11/2026", "CC PYMT 0000XXXX0027", "4,117.00", "0.00", "5,883.00"],
+    ];
+    expect(parseStructuredRows(bank).rows.map((r) => r.direction)).toEqual(["debit"]);
+  });
+});
+
 describe("which bank a statement is from", () => {
   it("isn't swayed by another bank named in a transaction", () => {
     const text = [

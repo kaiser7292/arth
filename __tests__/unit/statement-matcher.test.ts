@@ -135,4 +135,67 @@ describe("matchStatementRows", () => {
       expect(results.map((r) => r.matched?.id)).toEqual(["a", "b"]);
     });
   });
+
+  describe("lines and entries that pick each other", () => {
+    // Shaped like a card month with repeat food orders; values made up.
+    const lines = [
+      row("2026-11-15", 3265),
+      row("2026-11-16", 165),
+      row("2026-11-16", 316),
+      row("2026-11-17", 291),
+      row("2026-11-18", 307),
+      row("2026-11-18", 165),
+      row("2026-11-20", 291),
+    ];
+    const entries = [
+      entry("nykaa", "2026-11-15", 3265),
+      entry("s165a", "2026-11-16", 165),
+      entry("s316", "2026-11-16", 316),
+      entry("s291a", "2026-11-17", 291),
+      entry("s307", "2026-11-18", 307),
+      entry("s165b", "2026-11-18", 165),
+      entry("s291b", "2026-11-20", 291),
+    ];
+
+    it("matches repeat amounts by their own day, unattended", () => {
+      const { results, extraInArth } = matchStatementRows(lines, entries, "2026-11-15", "2026-12-15", { unattended: true });
+      expect(results.map((r) => r.matched?.id)).toEqual(["nykaa", "s165a", "s316", "s291a", "s307", "s165b", "s291b"]);
+      expect(results.every((r) => r.confidence === "auto")).toBe(true);
+      expect(extraInArth).toEqual([]);
+    });
+
+    it("matches one of an entry logged twice and leaves the other as Extra", () => {
+      const { results, extraInArth } = matchStatementRows(
+        [row("2026-11-15", 3265)],
+        [entry("first", "2026-11-15", 3265), entry("again", "2026-11-15", 3265)],
+        "2026-11-01",
+        "2026-11-30",
+        { unattended: true },
+      );
+      expect(results[0].matched).not.toBeNull();
+      expect(extraInArth).toHaveLength(1);
+    });
+
+    it("gives an entry to the line on its own day, not the first line that could take it", () => {
+      const { results } = matchStatementRows(
+        [row("2026-11-10", 500), row("2026-11-12", 500)],
+        [entry("a", "2026-11-12", 500)],
+        undefined,
+        undefined,
+        { unattended: true },
+      );
+      expect(results.map((r) => r.matched?.id ?? null)).toEqual([null, "a"]);
+    });
+
+    it("prefers the exact amount over one a rupee off on the same day", () => {
+      const { results } = matchStatementRows(
+        [row("2026-11-10", 500)],
+        [entry("off", "2026-11-10", 500.8), entry("exact", "2026-11-10", 500)],
+        undefined,
+        undefined,
+        { unattended: true },
+      );
+      expect(results[0].matched?.id).toBe("exact");
+    });
+  });
 });

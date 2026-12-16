@@ -1,7 +1,8 @@
 import { getDatabase } from "@/database";
 import { settingsStorage } from "@/services/storage";
 import { todayIso } from "@/utils/local-date";
-import { bulkInsertItems, createSession, findExistingSession, updateSession, type ReconOrigin } from "./reconciliation-crud";
+import { refreshMatchedCount } from "./match-groups";
+import { bulkInsertItems, createSession, findExistingSession, getItems, getSession, updateSession, type ReconOrigin } from "./reconciliation-crud";
 import { buildArthPool, matchStatementRows } from "./statement-matcher";
 import type { ParsedStatement } from "./xls-parser";
 
@@ -130,4 +131,89 @@ export async function reconcileStatement(params: {
     unmatched: results.length - matched,
     extraInArth: extraInArth.length,
   };
+}
+
+export interface MatchAgainResult {
+  /** Missing lines now matched. */
+  matched: number;
+  /** Arth entries logged since the statement came in, now listed as Extra. */
+  newExtra: number;
+}
+
+/**
+ * Match a reconciliation's Missing lines again, with the owner watching: against its Extra entries
+ * and any Arth entry for these days logged since. Nothing the owner matched, grouped or excluded is
+ * touched. Entries still unmatched that the reconciliation doesn't list yet become Extra.
+ */
+export async function matchAgain(sessionId: string): Promise<MatchAgainResult> {
+  const db = getDatabase();
+  const session = await getSession(sessionId);
+  if (!session || !session.stmt_start_date || !session.stmt_end_date) return { matched: 0, newExtra: 0 };
+
+  const items = await getItems(sessionId);
+  const missing = items.filter((i) => i.status === "unmatched");
+  const ref = (i: { matched_expense_id: string | null; matched_transfer_id: string | null }) =>
+    i.matched_expense_id ? `expense:${i.matched_expense_id}` : i.matched_transfer_id ? `transfer:${i.matched_transfer_id}` : null;
+
+  // Entries spoken for: matched, grouped or excluded. Extra placeholders stay free to match.
+  const taken = new Set<string>();
+  const extraByRef = new Map<string, string>();
+  for (const i of items) {
+    const r = ref(i);
+    if (!r) continue;
+    if (i.status === "added") extraByRef.set(r, i.id);
+    else taken.add(r);
+  }
+  const groupRows = await db.getAllAsync<{ expense_id: string | null; transfer_id: string | null }>(
+    `SELECT expense_id, transfer_id FROM reconciliation_group_entries WHERE session_id = ? AND deleted_at IS NULL`,
+    [sessionId],
+  );
+  for (const g of groupRows) taken.add(g.expense_id ? `expense:${g.expense_id}` : `transfer:${g.transfer_id}`);
+
+  const pool = (await buildArthPool(session.account_id, session.stmt_start_date, session.stmt_end_date))
+    .filter((a) => !taken.has(`${a.kind}:${a.id}`));
+
+  const { results, extraInArth } = matchStatementRows(
+    missing.map((i) => ({ date: i.stmt_date, amount: i.stmt_amount, direction: i.stmt_direction, narration: i.stmt_narration ?? "" })),
+    pool,
+    session.stmt_start_date,
+    session.stmt_end_date,
+  );
+
+  let matched = 0;
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    for (const r of results) {
+      if (!r.matched) continue;
+      const line = missing[r.stmtIndex];
+      await db.runAsync(
+        `UPDATE reconciliation_items SET matched_expense_id = ?, matched_transfer_id = ?, match_confidence = ?, status = 'matched'
+          WHERE id = ?`,
+        [r.matched.kind === "expense" ? r.matched.id : null, r.matched.kind === "transfer" ? r.matched.id : null, r.confidence, line.id],
+      );
+      const placeholder = extraByRef.get(`${r.matched.kind}:${r.matched.id}`);
+      if (placeholder) await db.runAsync(`UPDATE reconciliation_items SET deleted_at = ? WHERE id = ?`, [now, placeholder]);
+      matched++;
+    }
+  });
+
+  const fresh = extraInArth.filter((a) => !extraByRef.has(`${a.kind}:${a.id}`));
+  if (fresh.length > 0) {
+    const last = items.reduce((m, i) => Math.max(m, i.sort_order ?? 0), 0);
+    await bulkInsertItems(
+      sessionId,
+      fresh.map((a, i) => ({
+        stmt_date: a.date,
+        stmt_amount: a.amount,
+        stmt_direction: a.direction,
+        stmt_narration: a.description,
+        matched_expense_id: a.kind === "expense" ? a.id : undefined,
+        matched_transfer_id: a.kind === "transfer" ? a.id : undefined,
+        status: "added" as const,
+        sort_order: last + 1 + i,
+      })),
+    );
+  }
+  await refreshMatchedCount(sessionId);
+  return { matched, newExtra: fresh.length };
 }
