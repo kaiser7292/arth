@@ -15,6 +15,8 @@ phrasings:
   - Auto-detected balance is stale
   - How does the ledger compute balance?
   - Why is the credit card utilized wrong?
+  - Why didn't the statement match?
+  - Change reconciliation matching rules
 ---
 
 Every account has a ledger view - a running balance starting from an opening figure and applying expenses, credits, and transfers in date order. When your bank's number differs from Arth's, reconciliation is how you find and fix the gap.
@@ -61,6 +63,19 @@ The two should match. If they don't, either an SMS wasn't parsed, or a charge/pa
    - **Wrong amount** - edit the row.
    - **Wrong date** - edit the date; the running balance will recompute.
 5. Repeat until the ledger matches for the current month.
+
+## Matching a statement, and its rules
+
+Import a statement (or let one arrive by email) and Arth pairs each line with your entry of the same amount closest to its date. A line with two different entries equally close is left for you.
+
+**Settings → Reconcile → Matching rules** changes how close is close enough:
+
+- **Amount can differ by** - exact, ₹1 (usual), ₹5 or ₹10.
+- **Sure match within** - 1 to 5 days (usual 3). **Suggest a match within** - up to 15 days, for card lines that post late.
+- **Statements from email** - only clear pairs (usual), or matched like a statement you import yourself.
+- **Set aside without asking** - cashback, bank charges or interest lines Arth can't match go straight to Excluded.
+
+New statements use the rules. For one already open, change a rule and tap **••• → Match again**: it matches what's still Missing, including anything you've added since, and leaves your own matches alone.
 
 ## Set / change the opening balance
 

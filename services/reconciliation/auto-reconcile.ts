@@ -1,8 +1,10 @@
 import { getDatabase } from "@/database";
 import { settingsStorage } from "@/services/storage";
 import { todayIso } from "@/utils/local-date";
+import { readNarration } from "@/services/ai/tasks/statement-rows";
 import { refreshMatchedCount } from "./match-groups";
-import { bulkInsertItems, createSession, findExistingSession, getItems, getSession, updateSession, type ReconOrigin } from "./reconciliation-crud";
+import { getMatchRules, type MatchRules } from "./match-rules";
+import { bulkInsertItems, createSession, findExistingSession, getItems, getSession, updateSession, type ExcludeReason, type ReconOrigin, type StmtDirection } from "./reconciliation-crud";
 import { buildArthPool, matchStatementRows } from "./statement-matcher";
 import type { ParsedStatement } from "./xls-parser";
 
@@ -29,6 +31,26 @@ export function saveSuffixMapping(suffix: string, accountId: string): void {
   const map = getSavedSuffixMap();
   map[suffix] = accountId;
   settingsStorage.set(ACCOUNT_SUFFIX_MAP_KEY, JSON.stringify(map));
+}
+
+/** The matcher's options under the owner's rules. Unattended stays careful unless they chose otherwise. */
+function matchOptions(rules: MatchRules, unattended: boolean) {
+  return {
+    unattended: unattended && rules.emailMatching === "clear_only",
+    amountTolerance: rules.amountTolerance,
+    autoDays: rules.autoDays,
+    suggestDays: rules.suggestDays,
+  };
+}
+
+/** Why a line left unmatched is set aside under the owner's rules, if it is. */
+export function autoExcludeReason(narration: string | null, direction: StmtDirection, rules: MatchRules): ExcludeReason | null {
+  if (!rules.skipCashback && !rules.skipCharges && !rules.skipInterest) return null;
+  const kind = readNarration(narration, direction)?.kind;
+  if (kind === "cashback" && rules.skipCashback) return "cashback";
+  if (kind === "charge" && rules.skipCharges) return "bank_charge";
+  if (kind === "interest" && rules.skipInterest) return "other";
+  return null;
 }
 
 export interface ReconcileResult {
@@ -64,7 +86,8 @@ export async function reconcileStatement(params: {
   if (parsed.detectedAccountSuffix) saveSuffixMapping(parsed.detectedAccountSuffix, accountId);
 
   onProgress?.(`Reading ${parsed.rows.length} statement transactions…`);
-  const pool = await buildArthPool(accountId, parsed.startDate ?? "2000-01-01", parsed.endDate ?? todayIso());
+  const rules = getMatchRules();
+  const pool = await buildArthPool(accountId, parsed.startDate ?? "2000-01-01", parsed.endDate ?? todayIso(), rules.suggestDays);
 
   onProgress?.("Matching against your Arth ledger…");
   const { results, extraInArth } = matchStatementRows(
@@ -72,7 +95,7 @@ export async function reconcileStatement(params: {
     pool,
     parsed.startDate ?? undefined,
     parsed.endDate ?? undefined,
-    { unattended: params.unattended },
+    matchOptions(rules, params.unattended ?? false),
   );
   const matched = results.filter((r) => r.matched !== null).length;
   onProgress?.(`Matched ${matched} of ${results.length}. Saving…`);
@@ -89,17 +112,21 @@ export async function reconcileStatement(params: {
 
   await bulkInsertItems(
     sessionId,
-    results.map((r, i) => ({
-      stmt_date: r.stmtRow.date,
-      stmt_amount: r.stmtRow.amount,
-      stmt_direction: r.stmtRow.direction,
-      stmt_narration: r.stmtRow.narration,
-      matched_expense_id: r.matched?.kind === "expense" ? r.matched.id : undefined,
-      matched_transfer_id: r.matched?.kind === "transfer" ? r.matched.id : undefined,
-      match_confidence: r.confidence ?? undefined,
-      status: r.matched ? "matched" : "unmatched",
-      sort_order: i,
-    })),
+    results.map((r, i) => {
+      const skip = r.matched ? null : autoExcludeReason(r.stmtRow.narration, r.stmtRow.direction, rules);
+      return {
+        stmt_date: r.stmtRow.date,
+        stmt_amount: r.stmtRow.amount,
+        stmt_direction: r.stmtRow.direction,
+        stmt_narration: r.stmtRow.narration,
+        matched_expense_id: r.matched?.kind === "expense" ? r.matched.id : undefined,
+        matched_transfer_id: r.matched?.kind === "transfer" ? r.matched.id : undefined,
+        match_confidence: r.confidence ?? undefined,
+        status: r.matched ? "matched" : skip ? "excluded" : "unmatched",
+        exclude_reason: skip ?? undefined,
+        sort_order: i,
+      };
+    }),
   );
 
   // Logged in Arth but absent from the statement
@@ -136,6 +163,8 @@ export async function reconcileStatement(params: {
 export interface MatchAgainResult {
   /** Missing lines now matched. */
   matched: number;
+  /** Missing lines set aside by the owner's rules (cashback, charges, interest). */
+  excluded: number;
   /** Arth entries logged since the statement came in, now listed as Extra. */
   newExtra: number;
 }
@@ -148,7 +177,8 @@ export interface MatchAgainResult {
 export async function matchAgain(sessionId: string): Promise<MatchAgainResult> {
   const db = getDatabase();
   const session = await getSession(sessionId);
-  if (!session || !session.stmt_start_date || !session.stmt_end_date) return { matched: 0, newExtra: 0 };
+  if (!session || !session.stmt_start_date || !session.stmt_end_date) return { matched: 0, excluded: 0, newExtra: 0 };
+  const rules = getMatchRules();
 
   const items = await getItems(sessionId);
   const missing = items.filter((i) => i.status === "unmatched");
@@ -170,7 +200,7 @@ export async function matchAgain(sessionId: string): Promise<MatchAgainResult> {
   );
   for (const g of groupRows) taken.add(g.expense_id ? `expense:${g.expense_id}` : `transfer:${g.transfer_id}`);
 
-  const pool = (await buildArthPool(session.account_id, session.stmt_start_date, session.stmt_end_date))
+  const pool = (await buildArthPool(session.account_id, session.stmt_start_date, session.stmt_end_date, rules.suggestDays))
     .filter((a) => !taken.has(`${a.kind}:${a.id}`));
 
   const { results, extraInArth } = matchStatementRows(
@@ -178,14 +208,23 @@ export async function matchAgain(sessionId: string): Promise<MatchAgainResult> {
     pool,
     session.stmt_start_date,
     session.stmt_end_date,
+    matchOptions(rules, false),
   );
 
   let matched = 0;
+  let excluded = 0;
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     for (const r of results) {
-      if (!r.matched) continue;
       const line = missing[r.stmtIndex];
+      if (!r.matched) {
+        const skip = autoExcludeReason(line.stmt_narration, line.stmt_direction, rules);
+        if (skip) {
+          await db.runAsync(`UPDATE reconciliation_items SET status = 'excluded', exclude_reason = ? WHERE id = ?`, [skip, line.id]);
+          excluded++;
+        }
+        continue;
+      }
       await db.runAsync(
         `UPDATE reconciliation_items SET matched_expense_id = ?, matched_transfer_id = ?, match_confidence = ?, status = 'matched'
           WHERE id = ?`,
@@ -215,5 +254,5 @@ export async function matchAgain(sessionId: string): Promise<MatchAgainResult> {
     );
   }
   await refreshMatchedCount(sessionId);
-  return { matched, newExtra: fresh.length };
+  return { matched, excluded, newExtra: fresh.length };
 }

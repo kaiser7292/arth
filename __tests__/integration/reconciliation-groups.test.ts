@@ -333,7 +333,7 @@ describe("match again", () => {
     await updateItem(keptItem.id, { status: "excluded", exclude_reason: "other" });
 
     const r = await matchAgain(s.id);
-    expect(r).toEqual({ matched: 3, newExtra: 1 });
+    expect(r).toEqual({ matched: 3, excluded: 0, newExtra: 1 });
 
     const items = await getItems(s.id);
     const byLine = (amount: number, date: string) => items.find((i) => i.status === "matched" && i.stmt_amount === amount && i.stmt_date === date);
@@ -346,6 +346,22 @@ describe("match again", () => {
     expect((await getSession(s.id))?.matched_count).toBe(3);
 
     // Again: nothing more to do, nothing listed twice.
-    expect(await matchAgain(s.id)).toEqual({ matched: 0, newExtra: 0 });
+    expect(await matchAgain(s.id)).toEqual({ matched: 0, excluded: 0, newExtra: 0 });
+  });
+
+  it("sets aside the kinds of line the owner chose, and uses their windows", async () => {
+    mockKv.set("recon_match_rules", JSON.stringify({ skipCashback: true, suggestDays: 15 }));
+    const late = tx(-700, "2026-10-21", { merchant_name: "Late post" });
+    const s = await session(
+      [
+        { date: "2026-10-18", amount: 163.25, narration: "5% FOOD CLUB CB" },
+        { date: "2026-10-09", amount: -700, narration: "SHOP" },
+      ],
+      [{ id: late, date: "2026-10-21", amount: -700, desc: "Late post" }],
+    );
+    expect(await matchAgain(s.id)).toEqual({ matched: 1, excluded: 1, newExtra: 0 });
+    const items = await getItems(s.id);
+    expect(items.find((i) => i.stmt_narration === "5% FOOD CLUB CB")).toMatchObject({ status: "excluded", exclude_reason: "cashback" });
+    expect(items.find((i) => i.stmt_narration === "SHOP")).toMatchObject({ status: "matched", match_confidence: "suggested", matched_expense_id: late });
   });
 });

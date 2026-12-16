@@ -338,8 +338,9 @@ export default function ReconciliationSessionScreen() {
           try {
             const r = await matchAgain(session.id);
             const found = r.matched === 0 ? "No new matches." : `Matched ${r.matched} more line${r.matched === 1 ? "" : "s"}.`;
+            const aside = r.excluded > 0 ? ` ${r.excluded} set aside by your rules.` : "";
             const extra = r.newExtra > 0 ? ` ${r.newExtra} entr${r.newExtra === 1 ? "y" : "ies"} logged since ${r.newExtra === 1 ? "is" : "are"} now under Extra.` : "";
-            alert("Matched again", `${found}${extra}`);
+            alert("Matched again", `${found}${aside}${extra}`);
           } catch (e) {
             alert("Couldn't match again", e instanceof Error ? e.message : "Please try again.");
           }
@@ -347,6 +348,7 @@ export default function ReconciliationSessionScreen() {
         },
       });
     }
+    buttons.push({ text: "Matching rules", onPress: () => router.push("/settings/reconciliation/rules") });
     buttons.push({
       text: "Discard reconciliation",
       style: "destructive",
