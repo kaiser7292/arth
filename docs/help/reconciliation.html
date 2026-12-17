@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reconciling a ledger · Arth help</title>
+<meta name="description" content="Match Arth's running balance against your bank statement and fix the first date where they diverge.">
+<link rel="canonical" href="https://souravbaid.com/help/reconciliation">
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta property="og:title" content="Reconciling a ledger · Arth help">
+<meta property="og:description" content="Match Arth's running balance against your bank statement and fix the first date where they diverge.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://souravbaid.com/help/reconciliation">
+<meta property="og:image" content="https://souravbaid.com/play/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap">
+<link rel="stylesheet" href="/site.css?v=5.15.5">
+<script>document.documentElement.classList.add('js')</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Reconciling a ledger","description":"Match Arth's running balance against your bank statement and fix the first date where they diverge.","url":"https://souravbaid.com/help/reconciliation","inLanguage":"en-IN","about":{"@type":"SoftwareApplication","name":"Arth","operatingSystem":"Android","applicationCategory":"FinanceApplication","url":"https://souravbaid.com","downloadUrl":"https://play.google.com/store/apps/details?id=com.souravbaid.arth"},"author":{"@type":"Person","name":"Sourav Baid"},"keywords":"reconciliation, ledger, balance, audit, mismatch, statement"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Arth","item":"https://souravbaid.com/"},{"@type":"ListItem","position":2,"name":"Help","item":"https://souravbaid.com/help"},{"@type":"ListItem","position":3,"name":"Reconciling a ledger","item":"https://souravbaid.com/help/reconciliation"}]}]}</script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="w nav-r">
+    <button class="ham-btn" id="ham-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
+      <span class="ham-icon"><span></span><span></span><span></span></span>
+    </button>
+    <a href="/" class="logo" aria-label="Arth home">
+      <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+      <span class="logo-n">Arth</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/features" class="nav-link">Features</a>
+      <a href="/whats-new" class="nav-link">What's new</a>
+      <a href="/faq" class="nav-link">FAQ</a>
+      <a href="/help" class="nav-link" aria-current="page">Help</a>
+      <a href="/contact" class="nav-link">Contact</a>
+    </div>
+    <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8a1 1 0 0 0 1.52.85l13.7-8.4a1 1 0 0 0 0-1.7L6.52 2.75A1 1 0 0 0 5 3.6z"/></svg>
+      Get Arth
+    </a>
+  </div>
+  <div class="mob-menu" id="mob-menu">
+    <div class="w">
+      <a href="/" class="mob-link">Home
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/features" class="mob-link">Features
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/whats-new" class="mob-link">What's new
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/faq" class="mob-link">FAQ
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/help" class="mob-link" aria-current="page">Help
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/contact" class="mob-link">Contact
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="w">
+    <div class="sec-lbl"><a href="/help">Help</a> · Accounts and balances</div>
+    <h1>Reconciling a ledger</h1>
+    <p>Match Arth's running balance against your bank statement and fix the first date where they diverge.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:8px">
+  <div class="w">
+    <article class="doc">
+<p>Every account has a ledger view - a running balance starting from an opening figure and applying expenses, credits, and transfers in date order. When your bank's number differs from Arth's, reconciliation is how you find and fix the gap.</p>
+<h2 id="where-to-find-the-ledger">Where to find the ledger</h2>
+<p>Four paths:</p>
+<ul><li><strong>Home tab → Account card → tap</strong>.</li><li><strong>Settings tab → Accounts → tap an account → View Ledger</strong>.</li><li><strong>Settings tab → Accounts → [Bank Accounts / Credit Cards / Wallets / Demat]</strong> → tap any account → opens the ledger.</li><li><strong>Transactions tab → tap an expense → Account → View Ledger</strong>.</li></ul>
+<h2 id="how-the-running-balance-is-computed">How the running balance is computed</h2>
+<p>A bank or wallet balance counts forward from the last balance you confirmed (see <a href="/help/accounts">Accounts and balances</a>). Within a month:</p>
+<p><strong>Savings / Wallet / Loan:</strong></p>
+<pre><code>closing = opening − expenses + credits − transfers_out + transfers_in ± adjustments</code></pre>
+<p><strong>Credit card:</strong></p>
+<pre><code>closing (= utilized) = opening + expenses − credits + transfers_out − transfers_in ± adjustments
+available = credit_limit − closing</code></pre>
+<p>For a credit card, the <strong>Balance Source Card</strong> on account-detail shows:</p>
+<ul><li><strong>Calculated</strong> - authoritative (ledger math above). For pools, it's <code>sharedLimit − Σ utilized</code>.</li><li><strong>Auto-detected</strong> - whatever the latest SMS reported as available credit.</li></ul>
+<p>The two should match. If they don't, either an SMS wasn't parsed, or a charge/payment happened outside the app.</p>
+<h2 id="reconcile-step-by-step">Reconcile step-by-step</h2>
+<ol><li>Open the account's ledger.</li><li>Scroll to the earliest date where your bank statement and Arth's running balance <strong>agree</strong> - that's your baseline.</li><li>Scroll forward from there; the first row where they disagree is where to focus.</li><li>Possible causes:<ul><li><strong>Missing expense</strong> - an SMS never arrived or was rejected. Add it: <strong>+ Add Entry</strong> on the ledger.</li><li><strong>Missing credit</strong> - a refund or salary credit that didn't come through SMS. Add it the same way.</li><li><strong>Duplicate</strong> - one transaction entered twice. Delete the extra.</li><li><strong>Wrong direction</strong> - an expense that should be a transfer (money moved to your own other account). Edit the expense → <strong>Mark as transfer</strong>.</li><li><strong>Wrong amount</strong> - edit the row.</li><li><strong>Wrong date</strong> - edit the date; the running balance will recompute.</li></ul></li><li>Repeat until the ledger matches for the current month.</li></ol>
+<h2 id="matching-a-statement-and-its-rules">Matching a statement, and its rules</h2>
+<p>Import a statement (or let one arrive by email) and Arth pairs each line with your entry of the same amount closest to its date. A line with two different entries equally close is left for you.</p>
+<p><strong>Settings → Reconcile → Matching rules</strong> changes how close is close enough:</p>
+<ul><li><strong>Amount can differ by</strong> - exact, ₹1 (usual), ₹5 or ₹10.</li><li><strong>Sure match within</strong> - 1 to 5 days (usual 3). <strong>Suggest a match within</strong> - up to 15 days, for card lines that post late.</li><li><strong>Statements from email</strong> - only clear pairs (usual), or matched like a statement you import yourself.</li><li><strong>Set aside without asking</strong> - cashback, bank charges or interest lines Arth can't match go straight to Excluded. Bring one back with Undo and it stays in Missing, also when you tap Match again or import the next statement.</li></ul>
+<p>New statements use the rules. For one already open, change a rule and tap <strong>••• → Match again</strong>: it matches what's still Missing, including anything you've added since, and leaves your own matches alone.</p>
+<h2 id="set-change-the-opening-balance">Set / change the opening balance</h2>
+<ol><li>Open the account's settings (the gear on its ledger) → <strong>Balance</strong>.</li><li>Pick the month and tap the pencil next to <strong>Opening</strong>.</li><li>Enter the figure from your bank statement for that month-start.</li><li>Save. Arth counts forward from there, up to the next balance you gave.</li></ol>
+<h2 id="confirming-or-correcting-the-balance">Confirming or correcting the balance</h2>
+<p>If you can't find what's missing, give Arth the real figure:</p>
+<ol><li>Ledger → <strong>+</strong> → <strong>Correct balance</strong> (or <strong>Update balances</strong> on the Accounts screen for all accounts at once).</li><li>Enter what your bank or card shows right now, and a note if you like.</li><li>Save.</li></ol>
+<p><strong>Bank accounts and wallets:</strong> Arth takes the figure as true from that moment. The part it can't explain shows as an <strong>Unexplained difference</strong> on that day, and shrinks when you add a transaction from before it. Nothing from before can change the balance after it. If you add a transaction by hand on the same day, Arth asks whether your figure already included it. To take a confirmed balance back, tap it under <strong>Manage</strong> at the bottom of the ledger.</p>
+<p><strong>Credit cards:</strong> Arth adds a correction entry for the difference.</p>
+<p>Neither affects your budget.</p>
+<h2 id="tappable-rows-on-the-ledger">Tappable rows on the ledger</h2>
+<ul><li><strong>Expense rows</strong> - tap to open the expense detail.</li><li><strong>Credit rows</strong> - tap to edit, OR if the credit is a hisaab settlement, tap the <strong>HISAAB · [person]</strong> pill to jump straight to that person's hisaab ledger. Credits with a settlement link show the pill and the chevron.</li><li><strong>Transfer rows</strong> - if the transfer was reclassified from a bank SMS (e.g. &quot;Mark as CC Bill Payment&quot; on a detected credit), tap to open the <strong>Source SMS</strong> viewer. Shows the full original SMS body + sender ID so you can audit what triggered the transfer. A blue &quot;SMS&quot; pill indicates a transfer has this trace.</li><li><strong>Plain manual transfers</strong> - no chevron, no tap action. Delete only.</li></ul>
+<h2 id="common-situations">Common situations</h2>
+<p><strong>&quot;Bank says I have ₹X, Arth shows ₹Y. Where do I look?&quot;</strong> Check the <strong>Balance Source Card</strong> on the account-detail screen. If it says &quot;stale&quot; or shows a mismatch warning, Arth's calculated number is authoritative - a purchase or refund happened after the last balance SMS. Reconcile by scrolling the ledger for the missing row.</p>
+<p><strong>&quot;Credit card utilized keeps changing.&quot;</strong> The card's utilized changes every time you log an expense or credit on it. That's correct behavior - the &quot;stored&quot; utilized (in the SMS) is a point-in-time snapshot; the ledger utilized is live.</p>
+<p><strong>&quot;My auto-detected balance is marked stale but nothing happened on the card.&quot;</strong> Check if a <strong>transfer</strong> was recorded on the card after the last balance SMS (payments often flow as transfers from savings). Settings tab → Accounts → Credit Cards → tap the card → check recent transfer rows. Any transfer on the card after the last balance SMS flags the balance as stale - that's intentional.</p>
+<p><strong>&quot;Is there a history of adjustments?&quot;</strong> Yes - Settings tab → Accounts → scroll any account type's summary; the &quot;Drift&quot; column shows your total adjustments for the current month.</p>
+<h2 id="related">Related</h2>
+<ul><li>How pool (shared-limit) credit cards are handled: <a href="/help/accounts">Accounts and balances</a></li><li>Why SMS and ledger can disagree: <a href="/help/sms-detection">How SMS detection works</a></li><li>Restoring a mistakenly-deleted expense: <a href="/help/recycle-bin">Recycle bin</a></li><li>Statements that arrive by email, reconciled for you: <a href="/help/bank-emails">Bank emails</a></li></ul>
+<h2 id="questions-this-answers">Questions this answers</h2>
+<ul class="doc-q"><li>My bank balance doesn't match Arth</li><li>Reconcile an account</li><li>Running balance is off</li><li>Find missing transactions</li><li>Why does the ledger not tally?</li><li>Statement vs Arth</li><li>Check account ledger</li><li>Auto-detected balance is stale</li></ul>
+<p class="doc-back"><a href="/help">All help articles</a> · <a href="/faq">FAQ</a> · <a href="/contact">Ask a question</a></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="w">
+    <div class="mini-cta">
+      <div>
+        <h2>Ready to try it?</h2>
+        <p>Free on Google Play. iPhone is built and in testing.</p>
+      </div>
+      <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="play-badge"><img src="/brand/get-it-on-google-play.png" alt="Get it on Google Play" width="186" height="72"></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div class="ft-br">
+        <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+        <div>
+          <div class="ft-n">Arth</div>
+          <div class="ft-t">Your finances. Your way.</div>
+        </div>
+      </div>
+      <div class="ft-lk">
+        <a href="/">Home</a>
+        <a href="/features">Features</a>
+        <a href="/whats-new">What's new</a>
+        <a href="/faq">FAQ</a>
+        <a href="/help">Help</a>
+        <a href="/legal#privacy">Privacy Policy</a>
+        <a href="/legal#terms">Terms of Use</a>
+        <a href="/contact">Contact</a>
+        <a href="/design-system">Design System</a>
+      </div>
+    </div>
+    <p class="ft-cp">© 2026 Sourav Baid · Arth is a personal project and is not affiliated with any financial institution. App screens show sample data.</p>
+  </div>
+</footer>
+<script src="/site.js?v=4.45.0" defer></script>
+</body>
+</html>

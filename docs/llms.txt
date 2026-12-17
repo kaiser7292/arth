@@ -1,0 +1,109 @@
+# Arth
+
+> Arth, a private SMS expense tracker and money manager for India. A free Android app (iPhone in testing) that reads the bank, card and UPI transaction SMS you already get, on your phone, and keeps accounts, budgets, loans, goals and net worth up to date. No bank login, no sign-up, no ads; data stays on the phone. Made by Sourav Baid. Not the same as other apps or companies named Arth (loan, payment or finance-learning apps).
+
+Key facts:
+- Platform: Android, on Google Play (https://play.google.com/store/apps/details?id=com.souravbaid.arth). iPhone version built and in testing.
+- Price: free, no ads, no account to create.
+- How it tracks spending: reads transaction SMS from banks, card issuers, UPI apps and EPFO on the phone; personal chats and OTPs are skipped; nothing is uploaded. Optional: forwarded bank emails via the user's own Gmail, payment screenshots, voice, manual entry, Excel import.
+- Covers: savings accounts, credit cards, UPI, wallets, fixed deposits, loans (with prepayment planning), EPF, NPS, PPF, demat holdings (Zerodha Kite, Angel One, Upstox, Dhan, ZebPay, read-only, with the user's own keys).
+- Planning: monthly budgets with month-end projection, yearly plan for the Indian financial year (April to March), goals and life milestones, salary calculator, cash-flow simulator, net worth and balance sheet, Year in Review.
+- Money with people: Hisaab (a family ledger for money lent and borrowed, with splits) and Households (share spending with a partner or family, end-to-end encrypted).
+- Privacy: local-first; no analytics or tracking; app lock; encrypted Vault; encrypted backups the user keeps. Households sync through an end-to-end encrypted relay that stores only sealed data.
+- Not financial advice.
+
+## Main pages
+
+- [Home](https://souravbaid.com/): what Arth is and who it's for
+- [Features](https://souravbaid.com/features): everything Arth does
+- [FAQ](https://souravbaid.com/faq): free?, where data lives, why SMS permission, supported banks, backups
+- [What's new](https://souravbaid.com/whats-new): every release
+- [Help](https://souravbaid.com/help): every in-app guide, as web pages
+- [Privacy policy and terms](https://souravbaid.com/legal)
+- [Get Arth on Google Play](https://play.google.com/store/apps/details?id=com.souravbaid.arth)
+
+## Help: Getting started
+
+- [Getting started with Arth](https://souravbaid.com/help/getting-started): What Arth does, how the five tabs are organized, and what to do in your first week.
+- [Privacy and offline-first](https://souravbaid.com/help/privacy-offline): What Arth stores, where, and exactly when it uses the internet. No account, no telemetry, and no Arth server that can read your data.
+- [How SMS detection works](https://souravbaid.com/help/sms-detection): On-device parsing of bank SMS into expenses. Nothing leaves your phone. On iPhone, bank messages come in through a Shortcuts automation.
+- [Catch Up - review one card at a time](https://souravbaid.com/help/catch-up): Clear your review queue by swiping through it one card at a time - approve, file, or skip - with Undo on every action.
+- [The review queue](https://souravbaid.com/help/review-queue): One place to approve, reject, or clean up auto-detected expenses, forecasts, duplicates, and uncategorized items.
+- [Locking the app with Face / Fingerprint](https://souravbaid.com/help/biometric-lock): Optional biometric app-lock. Arth asks for Face / Fingerprint before opening, with a configurable timeout and device-passcode fallback.
+- [Backup and restore](https://souravbaid.com/help/backup-restore): Save an encrypted .arth backup, turn on automatic backups, and restore everything - data and settings - on any Android phone running Arth.
+- [Notifications and the home screen widget](https://souravbaid.com/help/notifications): Approve or reject new bank transactions straight from a notification or a home screen widget, get a daily digest of dues, and keep your budget on your home screen.
+- [Region - currency, date format, number format, fiscal year](https://souravbaid.com/help/preferences-region): Pick the currency symbol, number grouping (Indian lakh vs Western), date format, and fiscal-year start month. All display-only - no FX conversion.
+
+## Help: Tracking spending
+
+- [Transactions tab](https://souravbaid.com/help/transactions): Every expense, credit and transfer in one list - add, search, filter, sort, save views, and edit many at once.
+- [Categories and how they're decided](https://souravbaid.com/help/categories): How Arth auto-picks a category, how to correct it, and how smart rules make it stick.
+- [How Arth picks a category (and how to change it)](https://souravbaid.com/help/merchant-categories): Arth files transactions using built-in rules for 450+ Indian merchants and store brands. See them, change any of them, add your own, or override them with Smart Rules.
+- [Fixing merchant names](https://souravbaid.com/help/merchant-aliases): Rename cryptic SMS merchant strings into friendly names. Renaming once applies to future SMS and optionally to history.
+- [Auto-categorize with smart rules](https://souravbaid.com/help/smart-rules): Define IF/THEN rules that categorize, tag, split, link or auto-approve expenses and credits as they land. Runs before every other categorizer.
+- [Teach Arth to read any bank's SMS](https://souravbaid.com/help/smart-sms-templates): Paste an SMS, tap the amount / merchant / card / date to teach Arth any bank's format. Runs entirely on your device, no cloud.
+- [Transaction Messages → Scan history](https://souravbaid.com/help/sms-scan-runs): Review the history of every SMS scan Arth has run — what was found, what was skipped, and why.
+- [Payment modes](https://souravbaid.com/help/payment-modes): Track how you pay — UPI, cash, card, net banking — and see which payment methods you use most.
+- [Split-tender purchases](https://souravbaid.com/help/split-tender): One purchase paid across up to three payment methods. Arth keeps all legs linked as one purchase.
+- [Recording refunds](https://souravbaid.com/help/refunds): Log money that came back for a past expense. Refunds reduce the expense in your budget, insights, and totals.
+- [Recording transfers between accounts](https://souravbaid.com/help/transfers): Move money between your accounts. Transfers don't count as spending and don't affect your budget.
+- [Duplicate expenses](https://souravbaid.com/help/duplicate-detection): When two SMS land for the same transaction, Arth groups them and lets you resolve the group in one tap.
+- [Tags](https://souravbaid.com/help/tags): Add coloured labels to expenses for filtering and grouping beyond the built-in category system.
+- [Voice input](https://souravbaid.com/help/voice-input): Say an expense or a transfer out loud and Arth fills in the form - amount, merchant, category, payment mode, account and split. Also search transactions by voice.
+- [Importing from Excel](https://souravbaid.com/help/excel-import): Bulk-import expenses, committed payments, credits, transfers and hisaab entries from a spreadsheet using Arth's templates.
+- [Bank emails - checking Arth against your bank's emails](https://souravbaid.com/help/bank-emails): Forward bank emails to a separate Gmail and Arth reads them on your phone, read-only. It checks alerts against your SMS, offers fuller details, adds payments the SMS missed for review, and reconciles emailed statements.
+- [FDs, transfers to yourself and SIPs](https://souravbaid.com/help/money-events): Bank messages that aren't really spending or income - opening or closing an FD, moving money between your own accounts, and SIP auto-debits.
+- [The Recycle Bin - restore or permanently delete](https://souravbaid.com/help/recycle-bin): Deleted and rejected transactions, and deleted categories, accounts, people, rules, templates and vault entries, wait here until you restore them or delete them forever.
+- [Audit Log - see every action taken](https://souravbaid.com/help/audit-log): A single timeline of every action on detected and manual records - approved, rejected, deleted, marked as transfer, marked as settlement, reclassified by a rule, and more. Filter by source, action, type, or date range.
+
+## Help: Accounts and balances
+
+- [Accounts and balances](https://souravbaid.com/help/accounts): How to add, edit, close and read balances for savings, credit cards, wallets, loans, demat, pension and fixed deposit accounts.
+- [Reconciling a ledger](https://souravbaid.com/help/reconciliation): Match Arth's running balance against your bank statement and fix the first date where they diverge.
+- [Net Worth](https://souravbaid.com/help/balance-sheet): See your net worth - everything you own minus everything you owe - grouped into sections with subtotals, for today and for past financial years.
+- [Minimum balance alerts on savings accounts](https://souravbaid.com/help/min-balance-alert): Set a minimum balance for any savings account. Arth shows an alert on Home when the balance drops below. Fully opt-in, per-account.
+- [Loans and EMI tracking](https://souravbaid.com/help/loans): How Arth tracks your loans - EMIs, prepayments, manual corrections, and what happens when you pay extra.
+- [Investments and fixed deposits](https://souravbaid.com/help/investments): One place for every investment - demat, pension (EPF / NPS / PPF) and fixed deposits - with an allocation chart, idle cash, an FD ladder of when money comes back, and automatic FD closing when the payout arrives.
+- [Zerodha Kite](https://souravbaid.com/help/kite-connect): Connect Zerodha with your own Kite Connect API key to see your stocks, mutual funds, SIPs and orders, and save portfolio snapshots to your demat account.
+- [Angel One](https://souravbaid.com/help/angel-one): Connect Angel One with your own SmartAPI key to see holdings, positions, orders and funds, and save portfolio snapshots to your demat account.
+- [Upstox](https://souravbaid.com/help/upstox): Connect Upstox with your own API key, PIN and TOTP secret to see your holdings and funds, save daily snapshots and keep each day's trades.
+- [Dhan](https://souravbaid.com/help/dhan): Connect Dhan with your client ID, PIN and TOTP secret to see your holdings and funds, save daily snapshots and keep each day's trades.
+- [Zebpay](https://souravbaid.com/help/zebpay): Connect Zebpay with your own API key to see your crypto holdings and INR balance, and save them as a snapshot on an investment account.
+
+## Help: Budgets and insights
+
+- [Setting and tracking a budget](https://souravbaid.com/help/budget): Monthly caps per category with a progress bar. Refunds subtract from the actual.
+- [Insights and analytics](https://souravbaid.com/help/insights): Where spending patterns, YoY comparisons, pulse, forecast, and insight cards live, and what each one means.
+- [Reports](https://souravbaid.com/help/reports): Personal reports built from your own data - Financial Health, Retirement readiness, Loan payoff strategy and Spending personality - each downloadable as a PDF.
+- [Customise Arth](https://souravbaid.com/help/home-cards): Switch off features, tabs and cards you don't use, reorder your Home cards, and hide every amount with one tap at your screen.
+- [Financial Health grade explained](https://souravbaid.com/help/financial-health-grade): How Arth scores your financial plan from F to A+, what each factor means, and how to improve your grade.
+- [Year-over-Year comparison](https://souravbaid.com/help/yoy-comparison): Compare this fiscal year against last year across spending, savings, investments, milestones, and loan outflows.
+- [Check-ins](https://souravbaid.com/help/check-ins): Short swipe-through reviews that keep your data honest - month-end balance check, settle up with people who owe you, subscriptions, monthly bills, and smart rule suggestions.
+- [Month-end projection - how we forecast your spend](https://souravbaid.com/help/projection-math): How Arth projects where you'll land at the end of the month on the Budget and Insights screens, and why the two screens show the same numbers.
+- [Cash-flow Simulator - plan your cash flow](https://souravbaid.com/help/simulator): Layer planned outgoings and incomings onto today's balances to see where you'll land on any future date. Multiple scenarios, filled in from your reminders, card bills, EMIs and salary, hisaab-aware, never touches your real data.
+
+## Help: Planning
+
+- [Yearly Plan and budget](https://souravbaid.com/help/yearly-plan): Plan your annual income, spending, investments, and loan EMIs. The Reality Check card shows how your actual numbers compare to your plan mid-year.
+- [Goals, milestones, and investment buckets](https://souravbaid.com/help/goals-milestones): Save towards specific targets. Buckets track actual contributions; milestones are time-bound checkpoints.
+- [Income setup](https://souravbaid.com/help/salary-calculator): Set your salary or income profile so Arth can work out your take-home pay, taxes, and feed the Yearly Plan and Financial Health grade.
+- [Fiscal year explained](https://souravbaid.com/help/fiscal-year): Your fiscal year sets the boundary for yearly reports, salary, and YoY comparisons. Default April–March.
+- [Risk Coverage - insurance policies](https://souravbaid.com/help/risk-coverage): Keep your term, health, life, car and home insurance policies in one list and see whether your cover is enough.
+- [Reminders for recurring payments](https://souravbaid.com/help/reminders): Track bills, EMIs, and subscriptions that repeat. You confirm the real amount each cycle - no silent pre-filling.
+- [Calendar sync](https://souravbaid.com/help/calendar-sync): Put upcoming bills, card dues, EMIs, reminders and FD maturities into your phone's calendar - one way, no server.
+
+## Help: Money with people
+
+- [Hisaab - shared accounts with people](https://souravbaid.com/help/hisaab): Track who owes whom for splits, loans, and shared expenses. Separate from your bank accounts.
+- [Households - sharing with your partner or family](https://souravbaid.com/help/household): Share household spending with up to 4 others, split bills automatically, keep Hisaab in step on both phones, and plan a budget and goals together. End-to-end encrypted.
+
+## Help: AI and extras
+
+- [AI in Arth](https://souravbaid.com/help/ai-in-arth): Two kinds of AI, in Settings → AI. On this phone is private and automatic. With your AI assistant means sharing a file with ChatGPT, Gemini or Claude.
+- [On-device AI (Gemini Nano, Apple Intelligence)](https://souravbaid.com/help/on-device-ai): With Gemini Nano (Android) or Apple Intelligence (iPhone), the AI built into the phone reads the bank messages Arth doesn't know and helps with setup. Nothing leaves the phone.
+- [Ask your AI assistant and Export for AI Insights](https://souravbaid.com/help/export-for-ai): Make a clean copy of your finances to upload to an AI assistant like Claude, with no passwords, SMS text or full account numbers in it.
+- [Vault — storing credentials and passwords](https://souravbaid.com/help/vault): Save banking credentials, card PINs, UPI IDs, and other sensitive information securely on your device.
+
+## Optional
+
+- [All help articles in one file](https://souravbaid.com/llms-full.txt)

@@ -2,9 +2,71 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://souravbaid.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://souravbaid.com/features</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://souravbaid.com/help</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://souravbaid.com/whats-new</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://souravbaid.com/faq</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://souravbaid.com/gmail-filters</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://souravbaid.com/legal</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
   <url><loc>https://souravbaid.com/contact</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://souravbaid.com/help/accounts</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/ai-in-arth</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/angel-one</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/audit-log</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/backup-restore</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/balance-sheet</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/bank-emails</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/biometric-lock</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/budget</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/calendar-sync</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/catch-up</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/categories</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/check-ins</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/dhan</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/duplicate-detection</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/excel-import</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/export-for-ai</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/financial-health-grade</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/fiscal-year</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/getting-started</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/goals-milestones</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/hisaab</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/home-cards</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/household</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/insights</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/investments</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/kite-connect</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/loans</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/merchant-aliases</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/merchant-categories</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/min-balance-alert</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/money-events</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/notifications</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/on-device-ai</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/payment-modes</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/preferences-region</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/privacy-offline</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/projection-math</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/reconciliation</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/recycle-bin</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/refunds</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/reminders</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/reports</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/review-queue</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/risk-coverage</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/salary-calculator</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/simulator</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/smart-rules</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/smart-sms-templates</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/sms-detection</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/sms-scan-runs</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/split-tender</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/tags</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/transactions</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/transfers</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/upstox</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/vault</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/voice-input</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/yearly-plan</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/yoy-comparison</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://souravbaid.com/help/zebpay</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
 </urlset>

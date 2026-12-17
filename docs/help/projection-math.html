@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Month-end projection - how we forecast your spend · Arth help</title>
+<meta name="description" content="How Arth projects where you'll land at the end of the month on the Budget and Insights screens, and why the two screens show the same numbers.">
+<link rel="canonical" href="https://souravbaid.com/help/projection-math">
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta property="og:title" content="Month-end projection - how we forecast your spend · Arth help">
+<meta property="og:description" content="How Arth projects where you'll land at the end of the month on the Budget and Insights screens, and why the two screens show the same numbers.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://souravbaid.com/help/projection-math">
+<meta property="og:image" content="https://souravbaid.com/play/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap">
+<link rel="stylesheet" href="/site.css?v=5.15.5">
+<script>document.documentElement.classList.add('js')</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Month-end projection - how we forecast your spend","description":"How Arth projects where you'll land at the end of the month on the Budget and Insights screens, and why the two screens show the same numbers.","url":"https://souravbaid.com/help/projection-math","inLanguage":"en-IN","about":{"@type":"SoftwareApplication","name":"Arth","operatingSystem":"Android","applicationCategory":"FinanceApplication","url":"https://souravbaid.com","downloadUrl":"https://play.google.com/store/apps/details?id=com.souravbaid.arth"},"author":{"@type":"Person","name":"Sourav Baid"},"keywords":"projection, forecast, month-end, budget, insights, analytics, daily-pace, fixed, variable, confidence, spending"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Arth","item":"https://souravbaid.com/"},{"@type":"ListItem","position":2,"name":"Help","item":"https://souravbaid.com/help"},{"@type":"ListItem","position":3,"name":"Month-end projection - how we forecast your spend","item":"https://souravbaid.com/help/projection-math"}]}]}</script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="w nav-r">
+    <button class="ham-btn" id="ham-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
+      <span class="ham-icon"><span></span><span></span><span></span></span>
+    </button>
+    <a href="/" class="logo" aria-label="Arth home">
+      <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+      <span class="logo-n">Arth</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/features" class="nav-link">Features</a>
+      <a href="/whats-new" class="nav-link">What's new</a>
+      <a href="/faq" class="nav-link">FAQ</a>
+      <a href="/help" class="nav-link" aria-current="page">Help</a>
+      <a href="/contact" class="nav-link">Contact</a>
+    </div>
+    <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8a1 1 0 0 0 1.52.85l13.7-8.4a1 1 0 0 0 0-1.7L6.52 2.75A1 1 0 0 0 5 3.6z"/></svg>
+      Get Arth
+    </a>
+  </div>
+  <div class="mob-menu" id="mob-menu">
+    <div class="w">
+      <a href="/" class="mob-link">Home
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/features" class="mob-link">Features
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/whats-new" class="mob-link">What's new
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/faq" class="mob-link">FAQ
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/help" class="mob-link" aria-current="page">Help
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/contact" class="mob-link">Contact
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="w">
+    <div class="sec-lbl"><a href="/help">Help</a> · Budgets and insights</div>
+    <h1>Month-end projection - how we forecast your spend</h1>
+    <p>How Arth projects where you'll land at the end of the month on the Budget and Insights screens, and why the two screens show the same numbers.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:8px">
+  <div class="w">
+    <article class="doc">
+<p>Month-end projection answers one question: <strong>&quot;If I keep spending the way I've been spending, where will I land by the end of the month?&quot;</strong></p>
+<p>You see this number in two places - they use the same math and always show the same value.</p>
+<h2 id="where-to-find-it">Where to find it</h2>
+<ul><li><strong>Budget tab → Month-End Projection</strong> card (the widget with Fixed / Variable / Daily Pace / Confidence).</li><li><strong>Insights screen → Forecast Breakdown</strong> card at the top.</li></ul>
+<h2 id="the-short-version">The short version</h2>
+<p>Your projected total for the month is built from three pieces:</p>
+<p><strong>Projected total = Fixed done + Fixed pending + Variable projected</strong></p>
+<p>Where:</p>
+<ul><li><strong>Fixed done</strong> - predictable monthly costs you've already paid this month (rent, EMI, utility bills).</li><li><strong>Fixed pending</strong> - the same kind of costs, still due before month-end. Pulled from your <strong>Reminders</strong>.</li><li><strong>Variable projected</strong> - everything else, estimated by extrapolating your current pace to the end of the month.</li></ul>
+<p>Each piece is explained below, with a worked example.</p>
+<h2 id="fixed-spend-two-buckets">Fixed spend - two buckets</h2>
+<p>Fixed spend is anything predictable that repeats every month. Arth splits it into two buckets:</p>
+<ul><li><strong>Fixed done</strong> - the sum of fixed-category expenses <strong>already paid</strong> this month (in your expense list).</li><li><strong>Fixed pending</strong> - the sum of <strong>active reminders</strong> with a <code>next_due_date</code> falling in the current month that haven't been paid yet. Every active reminder counts exactly once.</li></ul>
+<p><strong>Example.</strong> Today is 15 April. You've already paid rent (₹25,000) and your electricity bill (₹2,400). Your HDFC credit card bill is due on 28 April, set up as a reminder for ₹18,000.</p>
+<ul><li>Fixed done = 25,000 + 2,400 = <strong>₹27,400</strong></li><li>Fixed pending = <strong>₹18,000</strong></li><li>Fixed total = <strong>₹45,400</strong></li></ul>
+<h2 id="variable-spend-daily-pace">Variable spend - daily pace</h2>
+<p>Everything that isn't &quot;fixed&quot; is variable. Arth doesn't predict specific future variable transactions - it simply averages your current pace.</p>
+<p>The math, step by step:</p>
+<ul><li><strong>Variable so far</strong> = sum of variable expenses this month, up to today.</li><li><strong>Daily pace</strong> = variable so far ÷ days elapsed.</li><li><strong>Variable for rest of month</strong> = daily pace × days left.</li><li><strong>Variable projected</strong> = variable so far + variable for rest of month.</li></ul>
+<p><strong>Example (continuing from above).</strong> Today is 15 April - 15 days elapsed, 15 days left in April. Your variable spend so far is ₹30,000.</p>
+<ul><li>Daily pace = 30,000 ÷ 15 = <strong>₹2,000 / day</strong></li><li>Variable for rest of month = 2,000 × 15 = <strong>₹30,000</strong></li><li>Variable projected = 30,000 + 30,000 = <strong>₹60,000</strong></li></ul>
+<h2 id="putting-it-all-together">Putting it all together</h2>
+<p><strong>Projected total = Fixed done + Fixed pending + Variable projected</strong></p>
+<p>Continuing the example:</p>
+<ul><li>Projected total = 27,400 + 18,000 + 60,000 = <strong>₹1,05,400</strong></li></ul>
+<p>If your monthly budget is ₹1,10,000, your <strong>breathing room</strong> is +₹4,600 (projected savings). If it's ₹95,000, your breathing room is −₹10,400 (projected deficit).</p>
+<h2 id="confidence-how-much-to-trust-the-projection">Confidence - how much to trust the projection</h2>
+<p>Arth labels every projection as <strong>Low</strong>, <strong>Medium</strong>, or <strong>High</strong> confidence:</p>
+<ul><li><strong>Low</strong> - first 7 days of the month, OR fewer than 5 variable transactions so far. Daily pace doesn't have enough signal yet.</li><li><strong>Medium</strong> - 8–15 days elapsed, OR under 15 transactions. Pace is reasonable but can still shift.</li><li><strong>High</strong> - 16+ days elapsed AND 15+ transactions. Pace is stable enough that the projection usually lands within ±10%.</li></ul>
+<p>The projection is shown even at low confidence - but that's your cue to not over-react to the number.</p>
+<h2 id="why-the-two-screens-always-match">Why the two screens always match</h2>
+<p>Both the Budget tab's projection widget and the Insights forecast card call the same engine (<code>getAnalyticsForecast</code>). Same inputs → same output. If you ever see them diverge, it's a bug - please report it.</p>
+<h2 id="common-situations">Common situations</h2>
+<p><strong>My projected spend shot up today.</strong> You either paid a big fixed cost (rent, EMI, CC bill) or had a high-variable day that raised the daily pace. Refresh tomorrow - one spike rarely persists.</p>
+<p><strong>Projection on day 1 of the month looks weird.</strong> It is. On day 1, daily pace either doesn't exist (no variable spend yet) or is based on a single data point. Confidence will say <strong>Low</strong>. Give it a week.</p>
+<p><strong>My reminders don't have the right amounts - does the projection use them?</strong> Yes - fixed pending reads each reminder's amount. Keep reminders accurate so the projection isn't thrown off.</p>
+<p><strong>I marked a reminder as paid. Is it still in fixed pending?</strong> No - once a reminder is fulfilled (linked to a real expense), it moves into fixed done automatically.</p>
+<p><strong>The projection says I'll save ₹5,000 but my gut says I'll overspend.</strong> Your gut might be counting a one-off (a trip, a gift) that Arth can't know about. Projections assume the rest of the month looks like the days elapsed so far.</p>
+<h2 id="related">Related</h2>
+<ul><li><a href="/help/budget">Setting and tracking a budget</a></li><li><a href="/help/reminders">Reminders for recurring payments</a></li></ul>
+<h2 id="questions-this-answers">Questions this answers</h2>
+<ul class="doc-q"><li>How is month-end projection calculated?</li><li>What does projected spend mean?</li><li>Why does the Budget tab show a different projected number?</li><li>Where does the daily pace come from?</li><li>How is the daily pace calculated?</li><li>What is fixed spend vs variable spend?</li><li>Why is there a confidence level on the forecast?</li><li>Why does the projection change every day?</li></ul>
+<p class="doc-back"><a href="/help">All help articles</a> · <a href="/faq">FAQ</a> · <a href="/contact">Ask a question</a></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="w">
+    <div class="mini-cta">
+      <div>
+        <h2>Ready to try it?</h2>
+        <p>Free on Google Play. iPhone is built and in testing.</p>
+      </div>
+      <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="play-badge"><img src="/brand/get-it-on-google-play.png" alt="Get it on Google Play" width="186" height="72"></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div class="ft-br">
+        <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+        <div>
+          <div class="ft-n">Arth</div>
+          <div class="ft-t">Your finances. Your way.</div>
+        </div>
+      </div>
+      <div class="ft-lk">
+        <a href="/">Home</a>
+        <a href="/features">Features</a>
+        <a href="/whats-new">What's new</a>
+        <a href="/faq">FAQ</a>
+        <a href="/help">Help</a>
+        <a href="/legal#privacy">Privacy Policy</a>
+        <a href="/legal#terms">Terms of Use</a>
+        <a href="/contact">Contact</a>
+        <a href="/design-system">Design System</a>
+      </div>
+    </div>
+    <p class="ft-cp">© 2026 Sourav Baid · Arth is a personal project and is not affiliated with any financial institution. App screens show sample data.</p>
+  </div>
+</footer>
+<script src="/site.js?v=4.45.0" defer></script>
+</body>
+</html>

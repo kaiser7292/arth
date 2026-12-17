@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Importing from Excel · Arth help</title>
+<meta name="description" content="Bulk-import expenses, committed payments, credits, transfers and hisaab entries from a spreadsheet using Arth's templates.">
+<link rel="canonical" href="https://souravbaid.com/help/excel-import">
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta property="og:title" content="Importing from Excel · Arth help">
+<meta property="og:description" content="Bulk-import expenses, committed payments, credits, transfers and hisaab entries from a spreadsheet using Arth's templates.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://souravbaid.com/help/excel-import">
+<meta property="og:image" content="https://souravbaid.com/play/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap">
+<link rel="stylesheet" href="/site.css?v=5.15.5">
+<script>document.documentElement.classList.add('js')</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Importing from Excel","description":"Bulk-import expenses, committed payments, credits, transfers and hisaab entries from a spreadsheet using Arth's templates.","url":"https://souravbaid.com/help/excel-import","inLanguage":"en-IN","about":{"@type":"SoftwareApplication","name":"Arth","operatingSystem":"Android","applicationCategory":"FinanceApplication","url":"https://souravbaid.com","downloadUrl":"https://play.google.com/store/apps/details?id=com.souravbaid.arth"},"author":{"@type":"Person","name":"Sourav Baid"},"keywords":"excel, import, bulk, spreadsheet, template, csv, migration"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Arth","item":"https://souravbaid.com/"},{"@type":"ListItem","position":2,"name":"Help","item":"https://souravbaid.com/help"},{"@type":"ListItem","position":3,"name":"Importing from Excel","item":"https://souravbaid.com/help/excel-import"}]}]}</script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="w nav-r">
+    <button class="ham-btn" id="ham-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
+      <span class="ham-icon"><span></span><span></span><span></span></span>
+    </button>
+    <a href="/" class="logo" aria-label="Arth home">
+      <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+      <span class="logo-n">Arth</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/features" class="nav-link">Features</a>
+      <a href="/whats-new" class="nav-link">What's new</a>
+      <a href="/faq" class="nav-link">FAQ</a>
+      <a href="/help" class="nav-link" aria-current="page">Help</a>
+      <a href="/contact" class="nav-link">Contact</a>
+    </div>
+    <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8a1 1 0 0 0 1.52.85l13.7-8.4a1 1 0 0 0 0-1.7L6.52 2.75A1 1 0 0 0 5 3.6z"/></svg>
+      Get Arth
+    </a>
+  </div>
+  <div class="mob-menu" id="mob-menu">
+    <div class="w">
+      <a href="/" class="mob-link">Home
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/features" class="mob-link">Features
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/whats-new" class="mob-link">What's new
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/faq" class="mob-link">FAQ
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/help" class="mob-link" aria-current="page">Help
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/contact" class="mob-link">Contact
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="w">
+    <div class="sec-lbl"><a href="/help">Help</a> · Tracking spending</div>
+    <h1>Importing from Excel</h1>
+    <p>Bulk-import expenses, committed payments, credits, transfers and hisaab entries from a spreadsheet using Arth's templates.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:8px">
+  <div class="w">
+    <article class="doc">
+<p>Bulk-load transactions (expenses, committed payments, credits and transfers) or hisaab entries from an Excel or CSV file. Useful when migrating from another tracker or bringing in historical data.</p>
+<h2 id="where-to-find-it">Where to find it</h2>
+<p><strong>Settings tab → Import &amp; Config → Import from Excel.</strong></p>
+<h2 id="supported-files">Supported files</h2>
+<ul><li><code>.xlsx</code>, <code>.xls</code>, <code>.csv</code></li><li>Google Sheets - download as Excel (<code>.xlsx</code>) first.</li><li>Multi-sheet files are fine - Arth asks which sheet to import.</li></ul>
+<h2 id="step-1-get-the-template">Step 1 - Get the template</h2>
+<p>At the top of the Import screen choose <strong>Transactions</strong> or <strong>Hisaab Ledger</strong>, then tap <strong>Download CSV Template</strong>. The template has sample rows showing each kind of entry.</p>
+<h2 id="transactions-template-columns">Transactions template - columns</h2>
+<p>One row per transaction. Only <strong>Date</strong> and <strong>Amount</strong> are required.</p>
+<ul><li><strong>Date</strong> <em>(required)</em> - <code>2026-05-15</code> or <code>15/05/2026</code>.</li><li><strong>Type</strong> - <code>Expense</code>, <code>Committed</code>, <code>Credit</code> or <code>Transfer</code>, the same four as the Transactions tab. Blank means Expense.</li><li><strong>Amount</strong> <em>(required)</em> - a positive number. The Type decides the direction, so don't put a minus sign.</li><li><strong>Description</strong>, <strong>Merchant</strong> <em>(optional)</em> - free text.</li><li><strong>Category</strong> <em>(optional)</em> - matched to your categories by name. A name Arth doesn't have is created.</li><li><strong>Payment Mode</strong> <em>(optional, spending only)</em> - matched by name; a new one is created.</li><li><strong>Account</strong> <em>(optional)</em> - the account the money left, or for a credit, arrived in. Use the account's name or its last 4 digits. Arth never creates accounts from an import: a row naming an account it can't find is left out.</li><li><strong>To Account</strong> <em>(transfers only, required)</em> - the account the money moved to.</li><li><strong>Credit Type</strong> <em>(credits only, optional)</em> - Salary, Interest, Refund, Cashback, Reimbursement, Gift, Investment gain or Other.</li><li><strong>Linked To</strong> <em>(committed only, required)</em> - the loan (for an EMI) or the investment bucket (for a SIP) the payment belongs to, by name.</li><li><strong>Right Spend</strong> <em>(spending only, optional)</em> - <code>Yes</code> or <code>No</code>.</li></ul>
+<h3 id="what-committed-means">What &quot;Committed&quot; means</h3>
+<p>Committed is spending that is tied to a loan or an investment bucket, as on the Transactions tab. On import the payment is saved as spending and then linked. An EMI links when the loan has an instalment of about that amount due around that date; a SIP links to the bucket of that financial year. If the link can't be made, the payment is still imported as an expense and the result screen tells you which rows weren't linked.</p>
+<h2 id="hisaab-template-columns">Hisaab template - columns</h2>
+<ul><li><strong>Person</strong> <em>(required)</em> - name of the hisaab person. New names are created.</li><li><strong>Date</strong> <em>(required, except for initial_balance)</em>.</li><li><strong>Amount</strong> <em>(required)</em>.</li><li><strong>Type</strong> <em>(required)</em> - <code>debit</code> (they owe you more), <code>credit</code> (they paid you back), <code>settlement</code>, or <code>initial_balance</code> (sets the person's opening balance; may be negative).</li><li><strong>Description</strong>, <strong>Category</strong>, <strong>Merchant</strong> <em>(optional)</em>. Files with only the first five columns still import.</li></ul>
+<h2 id="step-2-run-the-import">Step 2 - Run the import</h2>
+<ol><li>Tap <strong>Choose file</strong> and select your Excel / CSV.</li><li>If the file has multiple sheets, pick the sheet to import.</li><li>The <strong>Preview</strong> shows how many of each type will be imported with totals, and every row that will be left out with its reason (unreadable date, unknown account, transfer missing an account, and so on).</li><li>Fix the sheet and re-pick if needed, then tap <strong>Import</strong>.</li></ol>
+<h2 id="importing-the-same-file-twice">Importing the same file twice</h2>
+<p>Rows Arth already has are left out, so re-importing a file doesn't double anything. A transaction counts as the same when its type, date, amount and merchant (or description) match; a transfer when its date, amount and two accounts match. Hisaab entries are compared per person by date, amount and type.</p>
+<h2 id="what-happens-after-import">What happens after import</h2>
+<p>All imported rows are saved <strong>as approved transactions</strong> - they do <strong>not</strong> go through the Review Queue. They are saved the same way as ones you add by hand, so account balances update and your smart rules apply. They're marked as manually entered so they're distinguishable from SMS-detected ones.</p>
+<h2 id="undo">Undo</h2>
+<p>There's no one-click undo for a bulk import. Your options:</p>
+<ul><li>If the import is wildly wrong, use <strong>Settings tab → Backup and data → Permanently delete data → pick a date range</strong> to bulk-delete everything you just imported.</li><li>For individual rows, standard delete works - they go to the recycle bin.</li></ul>
+<h2 id="common-situations">Common situations</h2>
+<p><strong>My sheet says &quot;Food&quot; but my category is &quot;Food &amp; Groceries&quot;.</strong> Close names are matched for you: a name contained in an existing category's name (or differing only by a final &quot;s&quot;) uses that category. Anything else is created as a new category, which you can merge later via Settings tab → Categories.</p>
+<p><strong>I imported from Axio / Walnut / Money Manager.</strong> Export as CSV from the source app, then map columns to Arth's template. A few minutes of spreadsheet work.</p>
+<p><strong>Dates look weird after import.</strong> Almost always an Excel auto-formatting issue. Open the date column in Excel, format as <code>YYYY-MM-DD</code>, re-save.</p>
+<p><strong>Can I import 10,000 rows?</strong> One sheet is read up to 5,000 rows; split a bigger file into several. Large imports take a minute or two.</p>
+<h2 id="related">Related</h2>
+<ul><li><a href="/help/review-queue">The review queue</a> - Uncategorized filter helps clean up bulk-imported rows</li><li><a href="/help/smart-rules">Auto-categorize with smart rules</a> - rules catch future imports</li></ul>
+<h2 id="questions-this-answers">Questions this answers</h2>
+<ul class="doc-q"><li>Import from Excel</li><li>Upload expenses from spreadsheet</li><li>Migrate from another app</li><li>Bulk add expenses</li><li>Import template</li><li>I have my data in Google Sheets</li><li>CSV import</li><li>Can I import Axio data?</li></ul>
+<p class="doc-back"><a href="/help">All help articles</a> · <a href="/faq">FAQ</a> · <a href="/contact">Ask a question</a></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="w">
+    <div class="mini-cta">
+      <div>
+        <h2>Ready to try it?</h2>
+        <p>Free on Google Play. iPhone is built and in testing.</p>
+      </div>
+      <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="play-badge"><img src="/brand/get-it-on-google-play.png" alt="Get it on Google Play" width="186" height="72"></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div class="ft-br">
+        <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+        <div>
+          <div class="ft-n">Arth</div>
+          <div class="ft-t">Your finances. Your way.</div>
+        </div>
+      </div>
+      <div class="ft-lk">
+        <a href="/">Home</a>
+        <a href="/features">Features</a>
+        <a href="/whats-new">What's new</a>
+        <a href="/faq">FAQ</a>
+        <a href="/help">Help</a>
+        <a href="/legal#privacy">Privacy Policy</a>
+        <a href="/legal#terms">Terms of Use</a>
+        <a href="/contact">Contact</a>
+        <a href="/design-system">Design System</a>
+      </div>
+    </div>
+    <p class="ft-cp">© 2026 Sourav Baid · Arth is a personal project and is not affiliated with any financial institution. App screens show sample data.</p>
+  </div>
+</footer>
+<script src="/site.js?v=4.45.0" defer></script>
+</body>
+</html>

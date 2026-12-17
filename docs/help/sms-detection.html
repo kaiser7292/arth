@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How SMS detection works · Arth help</title>
+<meta name="description" content="On-device parsing of bank SMS into expenses. Nothing leaves your phone. On iPhone, bank messages come in through a Shortcuts automation.">
+<link rel="canonical" href="https://souravbaid.com/help/sms-detection">
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta property="og:title" content="How SMS detection works · Arth help">
+<meta property="og:description" content="On-device parsing of bank SMS into expenses. Nothing leaves your phone. On iPhone, bank messages come in through a Shortcuts automation.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://souravbaid.com/help/sms-detection">
+<meta property="og:image" content="https://souravbaid.com/play/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap">
+<link rel="stylesheet" href="/site.css?v=5.15.5">
+<script>document.documentElement.classList.add('js')</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"How SMS detection works","description":"On-device parsing of bank SMS into expenses. Nothing leaves your phone. On iPhone, bank messages come in through a Shortcuts automation.","url":"https://souravbaid.com/help/sms-detection","inLanguage":"en-IN","about":{"@type":"SoftwareApplication","name":"Arth","operatingSystem":"Android","applicationCategory":"FinanceApplication","url":"https://souravbaid.com","downloadUrl":"https://play.google.com/store/apps/details?id=com.souravbaid.arth"},"author":{"@type":"Person","name":"Sourav Baid"},"keywords":"sms, auto-detect, privacy, android, iphone, shortcuts, permission, banks"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Arth","item":"https://souravbaid.com/"},{"@type":"ListItem","position":2,"name":"Help","item":"https://souravbaid.com/help"},{"@type":"ListItem","position":3,"name":"How SMS detection works","item":"https://souravbaid.com/help/sms-detection"}]}]}</script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="w nav-r">
+    <button class="ham-btn" id="ham-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
+      <span class="ham-icon"><span></span><span></span><span></span></span>
+    </button>
+    <a href="/" class="logo" aria-label="Arth home">
+      <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+      <span class="logo-n">Arth</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/features" class="nav-link">Features</a>
+      <a href="/whats-new" class="nav-link">What's new</a>
+      <a href="/faq" class="nav-link">FAQ</a>
+      <a href="/help" class="nav-link" aria-current="page">Help</a>
+      <a href="/contact" class="nav-link">Contact</a>
+    </div>
+    <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8a1 1 0 0 0 1.52.85l13.7-8.4a1 1 0 0 0 0-1.7L6.52 2.75A1 1 0 0 0 5 3.6z"/></svg>
+      Get Arth
+    </a>
+  </div>
+  <div class="mob-menu" id="mob-menu">
+    <div class="w">
+      <a href="/" class="mob-link">Home
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/features" class="mob-link">Features
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/whats-new" class="mob-link">What's new
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/faq" class="mob-link">FAQ
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/help" class="mob-link" aria-current="page">Help
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/contact" class="mob-link">Contact
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="w">
+    <div class="sec-lbl"><a href="/help">Help</a> · Getting started</div>
+    <h1>How SMS detection works</h1>
+    <p>On-device parsing of bank SMS into expenses. Nothing leaves your phone. On iPhone, bank messages come in through a Shortcuts automation.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:8px">
+  <div class="w">
+    <article class="doc">
+<p>When you turn on SMS detection, Arth reads bank / UPI SMS on your phone and turns them into expense entries you can review. Everything happens on-device.</p>
+<h2 id="where-to-find-sms-settings">Where to find SMS settings</h2>
+<p><strong>Settings tab → Transactions → Transaction Messages.</strong></p>
+<p>The screen has:</p>
+<ul><li>A <strong>master toggle</strong> - on / off.</li><li><strong>Date range</strong> for scanning (default: last 180 days).</li><li><strong>Scan Now</strong> - rescans existing SMS.</li><li><strong>Test a Sample</strong> - paste any SMS to see how it would parse.</li></ul>
+<h2 id="turning-it-on">Turning it on</h2>
+<p>When you switch SMS detection on (during onboarding or in Settings), Arth first shows a screen explaining what it reads and why. Accept it, and then Android asks for SMS permission. Arth won't ask for the permission before you've seen that screen. On a new phone you'll see it again.</p>
+<h2 id="what-arth-reads">What Arth reads</h2>
+<p>Only SMS from <strong>registered bank / UPI senders</strong> (DLT transactional codes). Personal messages, OTPs, and promotional SMS are ignored by the sender-allowlist. The built-in allowlist covers:</p>
+<ul><li>25+ Indian banks - all PSU banks (SBI, PNB, Canara, BoB, Union, Indian Bank, etc.), major private banks (HDFC, ICICI, Axis, Kotak, Yes), small finance banks, and credit-card issuers.</li><li>UPI apps - PhonePe, GPay, Paytm, Amazon Pay, BHIM, Cred.</li><li>Wallet providers.</li></ul>
+<h2 id="what-happens-when-an-sms-is-parsed">What happens when an SMS is parsed</h2>
+<p>Step by step, what Arth does the moment a bank SMS arrives (or during a Scan Now run):</p>
+<ol><li><strong>Check the sender.</strong> Arth matches the sender code against the allowlist. If it's not a known bank or wallet, the SMS is ignored.</li><li><strong>Parse the message.</strong> For a recognised bank, Arth applies that bank's parsing rules to extract fields from the body - amount, merchant, card last-4, date, direction (debit / credit), and balance (when present).</li><li><strong>Save the raw SMS body.</strong> The original text is saved locally so you can later inspect &quot;Source SMS&quot; from the expense detail.</li><li><strong>Classify the transaction.</strong> Based on what was parsed:<ul><li><strong>Debit</strong> → a pending expense lands in the Review Queue (Auto-Detected filter).</li><li><strong>Credit</strong> → a pending credit lands in the Review Queue.</li><li><strong>Payment received on credit card</strong> → Arth tries three routes, in order: (1) match to a pending forecast for the CC bill, (2) reclassify as a transfer from savings if a matching debit exists there, (3) otherwise create a pending credit.</li><li><strong>Reminder / due-date SMS</strong> → creates or updates a forecast.</li><li><strong>Balance-only SMS</strong> (no transaction, just a balance update) → silently updates the account's <code>last_known_balance</code>. Nothing in Review Queue.</li></ul></li><li><strong>Wait for you.</strong> The parsed row sits in the Review Queue. Nothing enters your budget, ledger, or account balance until you approve it (unless a Smart Rule auto-approves it). Swipe through them with <a href="/help/catch-up">Catch Up</a>.</li></ol>
+<h2 id="background-checks-and-notifications">Background checks and notifications</h2>
+<p>With <strong>New Transactions</strong> turned on in Settings tab → Preferences &amp; Security → Notifications, Arth also checks your SMS in the background about every 30 minutes and sends a notification for anything new - with <strong>Approve</strong> and <strong>Reject</strong> buttons that work without opening the app. See <a href="/help/notifications">Notifications and the home screen widget</a>.</p>
+<h2 id="privacy">Privacy</h2>
+<ul><li><strong>Reading</strong> happens via the Android OS on your device. No network call.</li><li><strong>Parsing</strong> runs entirely within the app on your phone.</li><li><strong>Storage</strong> - the raw SMS body is kept locally on your device; it is never transmitted.</li><li>SMS detection never uses the internet. See <a href="/help/privacy-offline">Privacy and offline-first</a> for the optional features that do.</li></ul>
+<h2 id="improving-detection-over-time">Improving detection over time</h2>
+<ul><li><strong>3 category corrections for the same merchant</strong> → Arth learns and auto-applies that category to future SMS from that merchant.</li><li><strong>1 merchant rename</strong> → the alias applies to future (and optionally past) SMS from that source.</li><li><strong>Ships with ~200 merchant aliases + ~1500 bank patterns</strong> out of the box, so the very first scan already handles most common transactions.</li><li><strong>Smart rules</strong> (Settings tab → Automation → Smart Rules) are the explicit override - define your own IF / THEN conditions that run before auto-detection.</li></ul>
+<h2 id="common-situations">Common situations</h2>
+<p><strong>Some SMS from my bank are never picked up.</strong> A few possible reasons:</p>
+<ol><li>The sender code might not be in the allowlist. Paste the full SMS header into Settings tab → Transactions → Transaction Messages → Test a Sample to check.</li><li>The SMS body format is unusual (template changed). Teach Arth the new format using <a href="/help/smart-sms-templates">Message templates</a>, or add a smart rule as a workaround.</li><li>The SMS date is outside your scanning window (default: last 180 days).</li></ol>
+<p><strong>A parsed SMS got the merchant wrong.</strong> Open the pending expense in Review Queue → tap <strong>Merchant</strong> → rename → Save. Apply to past if you want history cleaned.</p>
+<p><strong>Turn off SMS entirely.</strong> Settings tab → Transactions → Transaction Messages → master toggle off. Everything still works manually. Existing pending SMS stay in Review Queue until you approve or reject.</p>
+<p><strong>My credit card balance is stale even though I made purchases.</strong> The purchase SMS may not have contained a balance. Arth flags the auto-detected balance as &quot;stale&quot; and uses the ledger-computed value instead. The Balance Source Card on the account-detail screen explains which number is in use.</p>
+<p><strong>I want to rescan old SMS after installing.</strong> Settings tab → Transactions → Transaction Messages → <strong>Scan Now</strong>. Scans within the configured date range.</p>
+<h2 id="my-bank-isn-t-being-detected">My bank isn't being detected</h2>
+<p>Arth ships parsers for ~30 Indian banks. If yours isn't on the list - or the format is unusual - you can teach Arth how to read it in a minute. See <a href="/help/smart-sms-templates">Teach Arth to read any bank's SMS</a>.</p>
+<p>You can also send the message to the developer so a future update reads it for everyone: <strong>Settings → Transaction Messages → Scan history</strong> (or <strong>Message templates → Unrecognised</strong>), tap the message, then <strong>Send to developer</strong>. Names, account numbers, balances and reference numbers are hidden first, you can edit the text, and it goes from your own email app - Arth sends nothing itself.</p>
+<h2 id="your-first-scan">Your first scan</h2>
+<p>When you turn SMS on during setup, Arth asks how far back to read (1, 3 or 6 months) and then shows <strong>Here's your money</strong>: accounts found, money in and out, top spend, the next due bill, FDs and transfers spotted, and how much is waiting for review. A phone with a lot of history keeps reading in the background, and the summary appears on Home when it's done.</p>
+<h2 id="on-iphone">On iPhone</h2>
+<p>iPhone doesn't let any app read your messages. Instead, a <strong>Shortcuts automation</strong> hands each bank message to Arth, which reads it on the phone the same way as on Android.</p>
+<p><strong>Set it up once</strong> (Settings → Transaction Messages → Bank messages on iPhone):</p>
+<ol><li>In the Shortcuts app, open <strong>Automation</strong>, tap <strong>+</strong> and choose <strong>Message</strong>.</li><li>Leave <strong>Sender</strong> and <strong>Message Contains</strong> empty. Arth ignores anything that isn't a transaction (chats, OTPs, offers) without saving it.</li><li>Choose <strong>Run Immediately</strong> and tap Next. If you see <strong>Notify When Run</strong>, turn it off (newer iOS doesn't have it). iOS may still show a short &quot;Running your automation&quot; notice: that comes from iOS, not Arth.</li><li>Tap <strong>New Blank Automation</strong> and add the action <strong>Add bank message to Arth</strong>. Tap the light-blue <strong>Message</strong> and pick <strong>Shortcut Input</strong>, then tap Done.</li></ol>
+<p>One automation covers money going out and coming in. Don't add more (one for &quot;Rs&quot;, one for &quot;INR&quot;): a message that matches two of them reaches Arth twice.</p>
+<p>The same steps are on <strong>Home</strong> until your first bank message arrives, and the <strong>scan</strong> button at the top of Home opens them any time.</p>
+<p><strong>What you see:</strong></p>
+<ul><li><strong>A notification</strong> for each message, like &quot;₹185 debited · ••8689&quot;. Tap it to open <strong>Just arrived</strong>: what Arth read, with Approve, Edit and Reject. Turn the notifications off on the same settings screen.</li><li><strong>A Home card</strong> (&quot;3 bank messages read · 2 to review&quot;) when you open Arth.</li><li><strong>If Arth can't read a message</strong>, Just arrived shows it with <strong>Teach Arth</strong>: show it the amount and shop once, and messages like it are read by themselves after that.</li></ul>
+<p><strong>Missed one?</strong> Copy the message in Messages, then tap the <strong>scan</strong> button at the top of Home → <strong>Paste bank message</strong>, or <strong>+ → Paste Bank Message</strong> in Transactions. The Shortcuts action <strong>Review bank message in Arth</strong> does the same from Shortcuts.</p>
+<p><strong>Is it working?</strong> The settings screen shows &quot;Working — last message 2 min ago&quot;. If it says &quot;Nothing received yet&quot;, check step 3.</p>
+<p><strong>Shortcuts asks you to paste the message every time?</strong> Step 4 was missed: open the automation, tap the action's <strong>Message</strong> and pick <strong>Shortcut Input</strong>.</p>
+<h2 id="related">Related</h2>
+<ul><li><a href="/help/review-queue">The review queue</a></li><li><a href="/help/money-events">FDs, transfers to yourself and SIPs</a></li><li><a href="/help/merchant-aliases">Fixing merchant names</a></li><li><a href="/help/privacy-offline">Privacy and offline-first</a></li><li><a href="/help/smart-rules">Auto-categorize with smart rules</a></li><li><a href="/help/smart-sms-templates">Message templates</a></li></ul>
+<h2 id="questions-this-answers">Questions this answers</h2>
+<ul class="doc-q"><li>How does SMS reading work?</li><li>Does Arth send my SMS anywhere?</li><li>Is reading my SMS safe?</li><li>Why does the app need SMS permission?</li><li>Can I use Arth without giving SMS access?</li><li>Bank messages on iPhone</li><li>Set up the Shortcuts automation</li><li>Why didn't my bank message show up on iPhone?</li></ul>
+<p class="doc-back"><a href="/help">All help articles</a> · <a href="/faq">FAQ</a> · <a href="/contact">Ask a question</a></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="w">
+    <div class="mini-cta">
+      <div>
+        <h2>Ready to try it?</h2>
+        <p>Free on Google Play. iPhone is built and in testing.</p>
+      </div>
+      <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="play-badge"><img src="/brand/get-it-on-google-play.png" alt="Get it on Google Play" width="186" height="72"></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div class="ft-br">
+        <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+        <div>
+          <div class="ft-n">Arth</div>
+          <div class="ft-t">Your finances. Your way.</div>
+        </div>
+      </div>
+      <div class="ft-lk">
+        <a href="/">Home</a>
+        <a href="/features">Features</a>
+        <a href="/whats-new">What's new</a>
+        <a href="/faq">FAQ</a>
+        <a href="/help">Help</a>
+        <a href="/legal#privacy">Privacy Policy</a>
+        <a href="/legal#terms">Terms of Use</a>
+        <a href="/contact">Contact</a>
+        <a href="/design-system">Design System</a>
+      </div>
+    </div>
+    <p class="ft-cp">© 2026 Sourav Baid · Arth is a personal project and is not affiliated with any financial institution. App screens show sample data.</p>
+  </div>
+</footer>
+<script src="/site.js?v=4.45.0" defer></script>
+</body>
+</html>
