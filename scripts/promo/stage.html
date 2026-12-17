@@ -2,7 +2,7 @@
 <!--
   The stage for Arth's promo video: the Year in Review preview (an invented year) in a phone,
   captions beside it, an end card. scripts/promo/record.mjs plays and records it; see there.
-  ?o=land (1920x1080) or ?o=port (1080x1920). Timings follow the music: 112 BPM, a bar is 2.143 s.
+  ?o=land (1920x1080) or ?o=port (1080x1920). Timings follow the music: 128 BPM, a bar is 1.875 s; 7 scenes of 2 bars, then the end card (30 s).
 -->
 <html lang="en">
 <head>
@@ -66,17 +66,15 @@
 <script>
   const o = new URLSearchParams(location.search).get('o') || 'land';
   document.body.classList.add(o);
-  const BAR = 60 / 112 * 4;
+  const BAR = 60 / 128 * 4;
   // [page in the story, bars on screen, eyebrow, headline, line under it]
   const SCENES = [
     [0, 2, 'Arth · Year in review', 'Your year,<br>one line a day.', 'Every day you spent, drawn round the year.'],
     [1, 2, 'Money', 'Every rupee,<br>counted for you.', 'Read from your bank and UPI SMS, right on your phone.'],
     [3, 2, 'Habits', 'Know your<br>money habits.', 'Your busiest hour, day and place to spend.'],
     [4, 2, 'Where it went', 'See where<br>it all went.', 'Categories, favourite shops, the biggest spend.'],
-    [6, 2, 'Where it went', 'The place you<br>kept going back to.', 'Counted the way a shopkeeper would.'],
     [9, 2, 'Habits', 'Celebrate the<br>quiet days.', 'Days you spent nothing, and your longest run.'],
     [13, 2, 'Goals', 'Goals met.<br>And missed.', 'Plans, milestones and net worth, all in one place.'],
-    [16, 2, 'Arth did the work', 'Hours of typing,<br>saved.', 'No bank login. Nothing leaves your phone.'],
     [17, 2, 'Share', 'Share your year.', 'One page to send. Amounts hidden unless you choose.'],
   ];
   const story = document.getElementById('story');
@@ -100,7 +98,7 @@
       at += bars * BAR;
     });
     setTimeout(() => document.getElementById('end').classList.add('on'), at * 1000);
-    return at + 4;
+    return at + 2 * BAR;
   };
 </script>
 </body>
