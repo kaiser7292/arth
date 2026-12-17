@@ -52,8 +52,10 @@ function seed() {
       merchant_name TEXT, raw_merchant_name TEXT, source TEXT DEFAULT 'manual',
       nature TEXT, status TEXT DEFAULT 'approved', deleted_at TEXT, reclassified_as_transfer INTEGER,
       refund_of_expense_id TEXT, credit_kind TEXT, money_event TEXT, date TEXT, created_at TEXT,
-      split_original_amount REAL
+      split_original_amount REAL, transaction_time TEXT, payment_mode_id TEXT, raw_source_text TEXT
     );
+    CREATE TABLE payment_modes (id TEXT PRIMARY KEY, user_id TEXT, name TEXT, type TEXT);
+    CREATE TABLE reconciliation_sessions (id TEXT, account_id TEXT, status TEXT, created_at TEXT, completed_at TEXT, deleted_at TEXT);
     CREATE TABLE expense_investment_links (id TEXT, expense_id TEXT, contribution_amount REAL);
     CREATE TABLE expense_loan_links (id TEXT, expense_id TEXT);
     CREATE TABLE account_transfers (id TEXT, from_account_id TEXT, to_account_id TEXT, amount REAL, date TEXT, deleted_at TEXT);
@@ -81,6 +83,12 @@ function seed() {
     -- previous FY: food only
     INSERT INTO expenses (id, user_id, account_id, amount, category_id, merchant_name, nature, date) VALUES
       ('p1', 'u1', 's1', 1000, 'food', 'Zomato', 'realized', '2024-06-01');
+
+    INSERT INTO payment_modes VALUES ('pm-upi', 'u1', 'UPI', 'upi');
+    UPDATE expenses SET payment_mode_id = 'pm-upi', transaction_time = '21:15:00' WHERE id IN ('e3', 'e4');
+    UPDATE expenses SET raw_source_text = 'Rs 400 debited via UPI', transaction_time = '00:00:00' WHERE id = 'e5';
+    INSERT INTO reconciliation_sessions VALUES ('rs1', 's1', 'completed', '2025-07-02 10:00:00', '2025-07-02 10:20:00', NULL),
+      ('rs2', 's1', 'in_progress', '2025-08-02 10:00:00', NULL, NULL);
 
     INSERT INTO account_transfers VALUES ('t1', 's1', 'd1', 10000, '2025-07-01', NULL);
     INSERT INTO hisaab_persons VALUES ('h1', 'u1');
@@ -129,6 +137,47 @@ describe("buildYearReview", () => {
     // Specific money figures never leak in another form either.
     const joined = hidden.map((l) => l.value).join(" ");
     for (const n of ["61,400", "61400", "150,000", "1,50,000", "50,000", "10,000"]) expect(joined).not.toContain(n);
+  });
+});
+
+describe("the story's day, hour and payment pictures", () => {
+  it("counts days, weekdays, the biggest purchase, no-spend runs and how it was paid", async () => {
+    seed();
+    const r = await buildYearReview("u1", 2025, "2026-05-01");
+    expect(r.daily.map((d) => d.date)).toEqual(["2025-04-05", "2025-05-05", "2025-05-10", "2025-06-11", "2025-06-20"]);
+    expect(r.daily[3].amount).toBe(500); // refund taken off
+    expect(r.biggestPurchase).toMatchObject({ amount: 30000, name: "Landlord", date: "2025-04-05" });
+    // 365 days in FY 2025-26, 5 with spending; the longest gap runs from 21 Jun to 31 Mar.
+    expect(r.noSpend.days).toBe(360);
+    expect(r.noSpend.longest).toBe(284);
+    // e3, e4 by UPI mode, e5 by the SMS saying UPI; the rent has no mode.
+    expect(r.paySplit).toEqual({ upi: 1400, card: 0, other: 60000 });
+    expect(r.weekdays.reduce((a, b) => a + b, 0)).toBe(61400);
+    // Only 2 transactions carry a real time: too few for an hour.
+    expect(r.hours).toBeNull();
+    expect(r.work).toEqual({ smsCount: 3, statements: 1, minutesSaved: 17 });
+  });
+
+  it("finds your hour once enough transactions carry a time", async () => {
+    seed();
+    for (let i = 0; i < 25; i++) {
+      mockSqlite.exec(`INSERT INTO expenses (id, user_id, account_id, amount, nature, date, transaction_time) VALUES ('t${i}', 'u1', 's1', 100, 'realized', '2025-09-0${(i % 9) + 1}', '${i < 20 ? "21" : "08"}:30:00');`);
+    }
+    const r = await buildYearReview("u1", 2025, "2026-05-01");
+    expect(r.hours?.indexOf(Math.max(...(r.hours ?? [])))).toBe(21);
+    expect(buildShareLines(r, true, String).find((l) => l.label === "Your hour")?.value).toBe("9 pm");
+  });
+
+  it("reviews a calendar year from January to December", async () => {
+    seed();
+    const r = await buildYearReview("u1", 2025, "2025-12-17", true);
+    expect(r.calendar).toBe(true);
+    expect(r.fyLabel).toBe("2025");
+    expect(r.startDate).toBe("2025-01-01");
+    expect(r.endDate).toBe("2025-12-17");
+    expect(r.isComplete).toBe(false);
+    expect(r.totals.spent).toBe(61400);
+    expect(r.months).toHaveLength(12);
   });
 });
 

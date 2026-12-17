@@ -9,7 +9,8 @@
  */
 
 import { getDatabase } from "@/database";
-import { getSpendingRows } from "@/services/analytics/spending-rows";
+import { getSpendingRows, SPENDING_WHERE } from "@/services/analytics/spending-rows";
+import { effectiveAmountSql } from "@/services/expense-effective-amount";
 import { MONEY_IN_FROM } from "@/services/money-in-sql";
 import { getSavingsSnapshot } from "@/services/savings-tracker";
 import { getNetWorthHistory, prevMonth, type NetWorthPoint } from "@/services/net-worth-history";
@@ -40,8 +41,18 @@ export interface YearReviewChange {
   changePct: number | null;
 }
 
+/** How a year's spending was paid. Amounts; "other" is cash, wallets, bank transfers and unknown. */
+export interface YearReviewPaySplit {
+  upi: number;
+  card: number;
+  other: number;
+}
+
 export interface YearReview {
+  /** The FY's starting year, or the calendar year when `calendar`. */
   fyYear: number;
+  /** Jan–Dec instead of the financial year. */
+  calendar: boolean;
   fyLabel: string;
   startDate: string;
   /** FY end, or today for the FY in progress. */
@@ -72,16 +83,30 @@ export interface YearReview {
   invested: { amount: number; fdsOpened: number } | null;
   hisaab: { peopleSettled: number; settledAmount: number; netAtEnd: number } | null;
   vsLastYear: { spentPrev: number; spentChangePct: number | null; changes: YearReviewChange[] } | null;
+  /** Spending per day that had any, oldest first: the cover's 365 lines. */
+  daily: { date: string; amount: number }[];
+  /** Spending by hour of day (0–23), from transactions that carry a time; null when too few do. */
+  hours: number[] | null;
+  /** Spending by weekday, Sunday first. */
+  weekdays: number[];
+  /** Share of spending on Saturdays and Sundays, 0–100. */
+  weekendPct: number;
+  biggestPurchase: { amount: number; name: string; date: string } | null;
+  /** Days in the year so far with no spending at all, and the longest run of them. */
+  noSpend: { days: number; longest: number };
+  paySplit: YearReviewPaySplit | null;
+  /** What Arth did on its own: transactions read from SMS, statements reconciled, the time that saved. */
+  work: { smsCount: number; statements: number; minutesSaved: number };
 }
 
 const OTHER_COLOR = "#94A3B8";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-function fyDates(fyYear: number, today: string) {
+function fyDates(fyYear: number, today: string, calendar = false) {
   const startMonth = getFYStartMonth();
   const range = getFYRange(fyYear, startMonth);
-  const startDate = formatLocalDate(range.start);
-  const fyEnd = formatLocalDate(range.end);
+  const startDate = calendar ? `${fyYear}-01-01` : formatLocalDate(range.start);
+  const fyEnd = calendar ? `${fyYear}-12-31` : formatLocalDate(range.end);
   const isComplete = fyEnd < today;
   return { startMonth, startDate, endDate: isComplete ? fyEnd : today, isComplete, fyEnd };
 }
@@ -99,6 +124,30 @@ export async function getReviewableFYs(userId: string): Promise<number[]> {
   const out: number[] = [];
   for (let fy = current; fy >= firstFY && out.length < 25; fy--) out.push(fy);
   return out;
+}
+
+/** Calendar years that have any spending, newest first, always including this one. */
+export async function getReviewableYears(userId: string, today: Date = new Date()): Promise<number[]> {
+  const row = await getDatabase().getFirstAsync<{ first: string | null }>(
+    `SELECT MIN(date) AS first FROM expenses WHERE user_id = ? AND deleted_at IS NULL AND status = 'approved';`,
+    userId,
+  );
+  const current = today.getFullYear();
+  const first = row?.first ? Number(row.first.slice(0, 4)) : current;
+  const out: number[] = [];
+  for (let y = current; y >= first && out.length < 25; y--) out.push(y);
+  return out;
+}
+
+/**
+ * Which review the story opens on when nothing asks for one: the calendar year in December and
+ * early January (year-end, when people look back), otherwise the last full financial year.
+ */
+export function defaultReviewPeriod(today: Date = new Date()): { year: number; calendar: boolean } {
+  const m = today.getMonth();
+  if (m === 11) return { year: today.getFullYear(), calendar: true };
+  if (m === 0 && today.getDate() <= 20) return { year: today.getFullYear() - 1, calendar: true };
+  return { year: getCurrentFY(getFYStartMonth(), today) - 1, calendar: false };
 }
 
 /** Which FY the April "your year is ready" card is about, or null outside its window (first 30 days of an FY). */
@@ -267,6 +316,108 @@ export async function summariseSpending(userId: string, startDate: string, endDa
   return s;
 }
 
+interface StoryRow {
+  date: string;
+  time: string | null;
+  amount: number;
+  mode: string | null;
+  account_type: string | null;
+  upi_hint: number;
+  name: string | null;
+}
+
+/** One pass over the year's spending for the story's day, hour, weekday and payment pictures. */
+async function storyRows(userId: string, startDate: string, endDate: string): Promise<StoryRow[]> {
+  return getDatabase().getAllAsync<StoryRow>(
+    `SELECT date, transaction_time AS time, ${effectiveAmountSql("expenses")} AS amount,
+        (SELECT pm.type FROM payment_modes pm WHERE pm.id = expenses.payment_mode_id) AS mode,
+        (SELECT fa.account_type FROM financial_accounts fa WHERE fa.id = expenses.account_id) AS account_type,
+        CASE WHEN raw_source_text LIKE '%UPI%' THEN 1 ELSE 0 END AS upi_hint,
+        COALESCE(merchant_name, raw_merchant_name) AS name
+      FROM expenses
+      WHERE user_id = ? AND date >= ? AND date <= ? AND ${SPENDING_WHERE};`,
+    userId,
+    startDate,
+    endDate,
+  );
+}
+
+/** Minutes Arth saves you: about half a minute per transaction it typed in, a quarter hour per statement it checked. */
+export const MINUTES_PER_SMS = 0.5;
+export const MINUTES_PER_STATEMENT = 15;
+
+function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return formatLocalDate(new Date(y, m - 1, d + n));
+}
+
+export function summariseStory(rows: StoryRow[], startDate: string, endDate: string) {
+  const byDay = new Map<string, number>();
+  const hours = new Array<number>(24).fill(0);
+  const weekdays = new Array<number>(7).fill(0);
+  const pay: YearReviewPaySplit = { upi: 0, card: 0, other: 0 };
+  let timed = 0;
+  let total = 0;
+  let biggest: YearReview["biggestPurchase"] = null;
+  for (const r of rows) {
+    const amt = r.amount;
+    if (!(amt > 0)) continue;
+    total += amt;
+    byDay.set(r.date, (byDay.get(r.date) ?? 0) + amt);
+    const [y, m, d] = r.date.split("-").map(Number);
+    weekdays[new Date(y, m - 1, d).getDay()] += amt;
+    // "00:00:00" is what an SMS without a time is saved with: not a real midnight purchase.
+    if (r.time && r.time !== "00:00:00") {
+      const h = Number(r.time.slice(0, 2));
+      if (h >= 0 && h < 24) {
+        hours[h] += amt;
+        timed += 1;
+      }
+    }
+    const mode = r.mode === "upi" || (!r.mode && r.upi_hint) ? "upi" : r.mode === "credit_card" || r.mode === "debit_card" || (!r.mode && r.account_type === "credit_card") ? "card" : "other";
+    pay[mode] += amt;
+    if (!biggest || amt > biggest.amount) biggest = { amount: round2(amt), name: (r.name ?? "").trim(), date: r.date };
+  }
+  const daily = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, amount]) => ({ date, amount: round2(amount) }));
+
+  // No-spend days: every day from the start to the end (today for a year in progress) with nothing spent.
+  let days = 0;
+  let longest = 0;
+  let run = 0;
+  if (daily.length > 0) {
+    for (let d = startDate; d <= endDate; d = addDays(d, 1)) {
+      if (byDay.has(d)) run = 0;
+      else {
+        days += 1;
+        run += 1;
+        if (run > longest) longest = run;
+      }
+    }
+  }
+  const weekendPct = total > 0 ? round2(((weekdays[0] + weekdays[6]) / total) * 100) : 0;
+  const known = pay.upi + pay.card;
+  return {
+    daily,
+    hours: timed >= 20 ? hours.map(round2) : null,
+    weekdays: weekdays.map(round2),
+    weekendPct,
+    biggestPurchase: biggest,
+    noSpend: { days, longest },
+    paySplit: known > 0 ? { upi: round2(pay.upi), card: round2(pay.card), other: round2(pay.other) } : null,
+  };
+}
+
+async function statementsReconciled(userId: string, startDate: string, endDate: string): Promise<number> {
+  const row = await getDatabase().getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM reconciliation_sessions s
+      JOIN financial_accounts fa ON fa.id = s.account_id
+      WHERE fa.user_id = ? AND s.status = 'completed' AND s.deleted_at IS NULL
+        AND substr(COALESCE(s.completed_at, s.created_at), 1, 10) BETWEEN ? AND ?;`,
+    userId, startDate, endDate,
+  );
+  return row?.n ?? 0;
+}
+
 function pointAt(points: NetWorthPoint[], month: string): NetWorthPoint | undefined {
   // The latest point at or before `month`.
   let found: NetWorthPoint | undefined;
@@ -281,10 +432,15 @@ export async function buildYearReview(
   userId: string,
   fyYear: number,
   today: string = formatLocalDate(new Date()),
+  calendar = false,
 ): Promise<YearReview> {
-  const { startMonth, startDate, endDate, isComplete } = fyDates(fyYear, today);
-  const prev = fyDates(fyYear - 1, today);
+  const { startMonth, startDate, endDate, isComplete } = fyDates(fyYear, today, calendar);
+  const prev = fyDates(fyYear - 1, today, calendar);
 
+  const [story, statements] = await Promise.all([
+    storyRows(userId, startDate, endDate).then((rows) => summariseStory(rows, startDate, endDate)),
+    statementsReconciled(userId, startDate, endDate).catch(() => 0),
+  ]);
   const [spend, prevSpend, cats, inTotal, inv, settle, history] = await Promise.all([
     summariseSpending(userId, startDate, endDate),
     summariseSpending(userId, prev.startDate, prev.endDate),
@@ -301,7 +457,8 @@ export async function buildYearReview(
     // The yearly plan's savings figures, read directly. (This used to run the whole Goals cockpit
     // - plan, forecasts, pattern learning - twice, which could leave Year in Review loading for
     // minutes on a phone with a lot of history.)
-    const [snap, prevSnap] = await Promise.all([getSavingsSnapshot(userId, fyYear), getSavingsSnapshot(userId, fyYear - 1)]);
+    // The plan is per financial year, so a calendar year uses money in vs spent.
+    const [snap, prevSnap] = calendar ? [null, null] : await Promise.all([getSavingsSnapshot(userId, fyYear), getSavingsSnapshot(userId, fyYear - 1)]);
     if (snap && snap.incomeReceived > 0) {
       savings = {
         ratePct: round2(snap.actualSavingsRatePct),
@@ -414,7 +571,8 @@ export async function buildYearReview(
 
   return {
     fyYear,
-    fyLabel: getFYLabel(fyYear, startMonth),
+    calendar,
+    fyLabel: calendar ? String(fyYear) : getFYLabel(fyYear, startMonth),
     startDate,
     endDate,
     isComplete,
@@ -435,6 +593,12 @@ export async function buildYearReview(
     invested: inv.amount > 0 || inv.fdsOpened > 0 ? { amount: round2(inv.amount), fdsOpened: inv.fdsOpened } : null,
     hisaab,
     vsLastYear,
+    ...story,
+    work: {
+      smsCount: spend.smsCount,
+      statements,
+      minutesSaved: Math.round(spend.smsCount * MINUTES_PER_SMS + statements * MINUTES_PER_STATEMENT),
+    },
   };
 }
 
@@ -443,17 +607,17 @@ export async function buildYearReview(
 const reviewCache = new Map<string, Promise<YearReview>>();
 let reviewCacheVersion = -1;
 
-export function getYearReview(userId: string, fyYear: number): Promise<YearReview> {
+export function getYearReview(userId: string, fyYear: number, calendar = false): Promise<YearReview> {
   const version = getDataVersion();
   if (version !== reviewCacheVersion) {
     reviewCache.clear();
     reviewCacheVersion = version;
   }
   const today = formatLocalDate(new Date());
-  const key = `${userId}|${fyYear}|${today}`;
+  const key = `${userId}|${calendar ? "cy" : "fy"}${fyYear}|${today}`;
   const hit = reviewCache.get(key);
   if (hit) return hit;
-  const value = buildYearReview(userId, fyYear, today);
+  const value = buildYearReview(userId, fyYear, today, calendar);
   reviewCache.set(key, value);
   value.catch(() => reviewCache.delete(key));
   return value;
@@ -471,6 +635,10 @@ export const monthName = (m: string) => {
   const [y, mo] = m.split("-").map(Number);
   return `${SHORT_MONTHS[mo - 1]} ${y}`;
 };
+/** "9 am", "12 pm", "11 pm". */
+export const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "am" : "pm"}`;
+/** The hour with the most spending, or null. */
+export const topHour = (hours: number[] | null) => (hours && hours.some((v) => v > 0) ? hours.indexOf(Math.max(...hours)) : null);
 const pct = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n)}%`;
 
 /**
@@ -522,6 +690,9 @@ export function buildShareLines(
     if (!hideAmounts && r.invested.amount > 0) lines.push({ label: "Invested", value: fmt(r.invested.amount) });
     else if (r.invested.fdsOpened > 0) lines.push({ label: "FDs opened", value: String(r.invested.fdsOpened) });
   }
+  const hour = topHour(r.hours);
+  if (hour != null) lines.push({ label: "Your hour", value: hourLabel(hour) });
+  if (r.noSpend.days > 0) lines.push({ label: "No-spend days", value: String(r.noSpend.days) });
   if (r.vsLastYear?.spentChangePct != null) {
     lines.push({ label: "Spending vs last year", value: pct(r.vsLastYear.spentChangePct) });
   }

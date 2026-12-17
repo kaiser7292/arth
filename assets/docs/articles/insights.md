@@ -56,6 +56,21 @@ Top to bottom:
 
 Budget vs actual for 3 or 6 months or the year is on the **Budget tab**: switch Month · 3M · 6M · FY at the top and the page changes in place. Tap a month's row for its exact figures. The reports moved too - see [Reports](reports).
 
+## Year in review
+
+Home → Insights → Explore → **Year in review** plays your year as a story, a page at a time, like a well-kept ledger. Tap the right side for the next page, the left for the one before, and hold to pause. The speaker button adds music.
+
+- **The cover** draws your year as one line per day round a circle. The longer the line, the more you spent that day.
+- **Money**: what you spent, the share you kept, and **your hour** (the hour of the day most money left; shown once enough payments carry a time from their SMS).
+- **Where it went**: your top categories, the place you kept going back to, and your biggest single spend.
+- **Habits**: your busiest day of the week, days you spent nothing (and your longest run of them), and how you paid: UPI, cards or everything else.
+- **Growth and people**: net worth, money put away, debt paid down, and Hisaab settled.
+- **Arth did the work**: payments read from your SMS and statements reconciled, with the typing time that saved (about half a minute a payment, a quarter hour a statement).
+
+A page with nothing to say is left out. Switch between **Jan–Dec** and **Financial year** with the button at the top, then pick the year. In December and early January it opens on the calendar year.
+
+The last page is a poster to share as an image or PDF. **Hide amounts** (on at first) shows only percentages, counts and names, and the year's picture shows only its shape, never an amount.
+
 ## The five insight types
 
 Each insight card summarises a pattern Arth detected for the current month. What each one means and when it appears:

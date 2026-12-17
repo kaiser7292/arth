@@ -1,42 +1,41 @@
 import { forwardRef } from "react";
 import { View } from "react-native";
 import { Text } from "@/components/ui";
-import { BRAND_RAMP } from "@/constants/brand";
+import { INKS } from "@/components/year-review/paper/Paper";
+import { YearMandala, type MandalaDay } from "@/components/year-review/paper/YearMandala";
 import type { ShareLine } from "@/services/reports/year-review";
 
 /**
- * The image that gets shared. Fixed brand colours (not the theme) so it looks
- * the same whether the sharer uses light or dark mode. Captured with
- * react-native-view-shot in app/insights/year-review.tsx.
+ * The image that gets shared: the year's mandala as a poster, with the headline lines under it.
+ * Fixed colours (not the theme) so it looks the same in light and dark mode. The mandala shows
+ * only the shape of the year, never an amount. Captured with react-native-view-shot in
+ * app/insights/year-review.tsx.
  */
-export const ShareCard = forwardRef<View, { fyLabel: string; lines: ShareLine[]; isComplete: boolean }>(
-  function ShareCard({ fyLabel, lines, isComplete }, ref) {
-    return (
-      <View
-        ref={ref}
-        collapsable={false}
-        style={{ backgroundColor: BRAND_RAMP[800], borderRadius: 20, padding: 22 }}
-      >
-        <Text style={{ color: BRAND_RAMP[200], fontSize: 12, fontWeight: "600", letterSpacing: 1.2 }}>
-          {isComplete ? "MY YEAR IN REVIEW" : "MY YEAR SO FAR"}
-        </Text>
-        <Text style={{ color: "#FFFFFF", fontSize: 26, fontWeight: "800", marginTop: 4 }}>{fyLabel}</Text>
-        <View style={{ marginTop: 16, flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5 }}>
-          {lines.map((l) => (
-            <View key={l.label} style={{ width: "50%", padding: 5 }}>
-              <View style={{ backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 12, padding: 12, minHeight: 64 }}>
-                <Text style={{ color: BRAND_RAMP[200], fontSize: 11 }}>{l.label}</Text>
-                <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700", marginTop: 2 }} numberOfLines={2}>
-                  {l.value}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-        <Text style={{ color: BRAND_RAMP[200], fontSize: 11, marginTop: 14 }}>
-          Tracked privately on my phone with Arth
-        </Text>
+export const ShareCard = forwardRef<
+  View,
+  { label: string; lines: ShareLine[]; isComplete: boolean; days: MandalaDay[]; start: string; year: string }
+>(function ShareCard({ label, lines, isComplete, days, start, year }, ref) {
+  const ink = INKS.cover;
+  return (
+    <View ref={ref} collapsable={false} style={{ backgroundColor: ink.bg, borderRadius: 20, padding: 22, borderWidth: 1, borderColor: "rgba(233,184,114,0.25)" }}>
+      <Text style={{ color: ink.soft, fontSize: 11, fontWeight: "700", letterSpacing: 2 }}>{isComplete ? "MY YEAR WITH ARTH" : "MY YEAR SO FAR"}</Text>
+      <Text style={{ color: ink.ink, fontSize: 26, fontWeight: "600", marginTop: 4, letterSpacing: -0.5 }}>{label}</Text>
+      <View style={{ alignItems: "center", marginVertical: 8 }}>
+        <YearMandala days={days} start={start} size={230} year={year} />
       </View>
-    );
-  },
-);
+      <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 }}>
+        {lines.map((l) => (
+          <View key={l.label} style={{ width: "50%", paddingHorizontal: 6, paddingVertical: 8 }}>
+            <View style={{ borderTopWidth: 1, borderTopColor: "rgba(233,184,114,0.3)", paddingTop: 8 }}>
+              <Text style={{ color: ink.soft, fontSize: 11 }}>{l.label}</Text>
+              <Text style={{ color: ink.accent, fontSize: 16, fontWeight: "700", marginTop: 2 }} numberOfLines={2}>
+                {l.value}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+      <Text style={{ color: ink.soft, fontSize: 11, marginTop: 12 }}>One line a day. Tracked privately on my phone with Arth.</Text>
+    </View>
+  );
+});
