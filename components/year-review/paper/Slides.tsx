@@ -128,7 +128,10 @@ export function SavingsSlide({ r }: { r: YearReview }) {
   const bits: string[] = [];
   if (s.targetPct != null) bits.push(pct >= s.targetPct ? `Above your ${Math.round(s.targetPct)}% target.` : `Your target was ${Math.round(s.targetPct)}%.`);
   if (s.prevRatePct != null) bits.push(`Last year: ${Math.round(s.prevRatePct)}%.`);
-  if (s.saved > 0) bits.unshift(`${money(s.saved)} stayed with you.`);
+  if (s.income > 0) {
+    const kept = s.saved >= 0 ? `kept ${money(s.saved)}` : `spent ${money(-s.saved)} more than that`;
+    bits.unshift(`${s.source === "plan" ? "You earned" : "In came"} ${money(s.income)} and you ${kept}.`);
+  }
   return (
     <Page ink={ink} eyebrow={`Money · ${yearName(r)}`} art={<SavedRing pct={pct} ink={ink} />}>
       <Statement
@@ -328,13 +331,22 @@ function Tally({ count, ink }: { count: number; ink: Ink }) {
   );
 }
 
+/** "New phone, at Croma, on 8 Nov." · "At Croma, on 8 Nov." · "One payment, on 8 Nov." */
+function biggestLine(b: NonNullable<YearReview["biggestPurchase"]>): string {
+  const on = `on ${dayLabel(b.date)}`;
+  if (b.item && b.name) return `${b.item}, at ${b.name}, ${on}.`;
+  if (b.item) return `${b.item}, ${on}.`;
+  if (b.name) return `At ${b.name}, ${on}.`;
+  return `One payment, ${on}.`;
+}
+
 export function BiggestSlide({ r }: { r: YearReview }) {
   const ink = INKS.spending;
   const b = r.biggestPurchase;
   if (!b) return null;
   return (
     <Page ink={ink} eyebrow={`Where it went · ${yearName(r)}`}>
-      <Statement ink={ink} headline="Your biggest single spend" hero={money(b.amount)} body={`${b.name || "One payment"}, on ${dayLabel(b.date)}.`} />
+      <Statement ink={ink} headline="Your biggest single spend" hero={money(b.amount)} body={biggestLine(b)} />
     </Page>
   );
 }
@@ -521,6 +533,62 @@ export function PutToWorkSlide({ r }: { r: YearReview }) {
   );
 }
 
+export function GoalsSlide({ r }: { r: YearReview }) {
+  const ink = INKS.growth;
+  const goals = r.goals;
+  if (goals.length === 0) return null;
+  const met = goals.filter((g) => g.status === "met").length;
+  const ended = goals.filter((g) => g.status !== "going").length;
+  const missedInk = INKS.spending.accent;
+  const shown = [...goals].sort((a, b) => order(a.status) - order(b.status)).slice(0, 6);
+  const headline = ended === 0 ? "Goals still on the way" : met === ended ? "You met every goal that came due" : "Goals you met";
+  const hero = ended === 0 ? plural(goals.length, "goal") : `${met} of ${ended}`;
+  return (
+    <Page ink={ink} eyebrow={`Goals & milestones · ${yearName(r)}`}>
+      <Statement
+        ink={ink}
+        headline={headline}
+        hero={hero}
+        body={ended === 0 ? "None came due yet. Where each one stands:" : ended < goals.length ? `${goals.length - ended} more still running.` : "Yearly goals and life milestones."}
+      />
+      <View style={{ marginTop: 22, gap: 14 }}>
+        {shown.map((g, i) => {
+          const colour = g.status === "met" ? ink.accent : g.status === "missed" ? missedInk : ink.soft;
+          const word = g.status === "met" ? "Met" : g.status === "missed" ? "Missed" : `${Math.round(Math.min(1, g.target > 0 ? g.done / g.target : 0) * 100)}%`;
+          return (
+            <Rise key={`${g.kind}-${g.name}-${i}`} delay={700 + i * 140}>
+              <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+                <Text style={{ flex: 1, color: ink.ink, fontSize: 15, fontWeight: "600" }} numberOfLines={1}>
+                  {g.name}
+                </Text>
+                <Text style={{ color: colour, fontSize: 13, fontWeight: "700" }}>{word}</Text>
+              </View>
+              <Fit height={8}>
+                {(w) => {
+                  const f = g.target > 0 ? Math.min(1, g.done / g.target) : g.status === "met" ? 1 : 0;
+                  const len = Math.max(2, f * (w - 4));
+                  return (
+                    <Svg width={w} height={8}>
+                      <DrawPath d={`M2 4L${w - 2} 4`} len={w} color={ink.line} width={1} opacity={0.6} delay={600} />
+                      <DrawPath d={`M2 4L${2 + len} 4`} len={len + 2} color={colour} width={4} delay={900 + i * 140} />
+                    </Svg>
+                  );
+                }}
+              </Fit>
+              <Text style={{ color: ink.soft, fontSize: 12, marginTop: 2 }}>
+                {money(g.done)} of {money(g.target)}
+                {g.kind === "milestone" && g.date ? ` · ${g.status === "met" ? "done" : "due"} ${dayLabel(g.date)} ${g.date.slice(0, 4)}` : g.kind === "goal" ? " · this year's goal" : ""}
+              </Text>
+            </Rise>
+          );
+        })}
+      </View>
+    </Page>
+  );
+}
+
+const order = (s: YearReview["goals"][number]["status"]) => (s === "met" ? 0 : s === "missed" ? 1 : 2);
+
 // ── Chapter five: people ──
 
 export function HisaabSlide({ r }: { r: YearReview }) {
@@ -670,6 +738,7 @@ export function storyPages(r: YearReview, persona: SpendingPersonalityReport | n
   add("pay", INKS.habits, r.paySplit, <PaySlide r={r} />);
   add("networth", INKS.growth, r.netWorth, <NetWorthSlide r={r} />);
   add("work-money", INKS.growth, (inv && (inv.amount > 0 || inv.fdsOpened > 0)) || (r.debt && r.debt.reduced !== 0), <PutToWorkSlide r={r} />);
+  add("goals", INKS.growth, r.goals.length > 0, <GoalsSlide r={r} />);
   add("hisaab", INKS.people, r.hisaab && (r.hisaab.settledAmount > 0 || r.hisaab.netAtEnd !== 0), <HisaabSlide r={r} />);
   add("vs", INKS.money, r.vsLastYear?.spentChangePct != null, <VsLastYearSlide r={r} />);
   add("arth", INKS.work, r.work.smsCount > 0 || r.work.statements > 0, <WorkSlide r={r} />);
