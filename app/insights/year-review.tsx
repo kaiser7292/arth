@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StatusBar, Switch, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
@@ -11,27 +10,19 @@ import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import Animated, { cancelAnimation, Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Button, Text } from "@/components/ui";
 import { ShareCard } from "@/components/year-review/ShareCard";
-import {
-  CategoriesSlide,
-  Confetti,
-  DebtSlide,
-  EmptySlide,
-  HisaabSlide,
-  IntroSlide,
-  InvestedSlide,
-  MerchantsSlide,
-  MonthsSlide,
-  NetWorthSlide,
-  PersonalitySlide,
-  Pop,
-  SavingsSlide,
-  SLIDE_COLORS,
-  VsLastYearSlide,
-} from "@/components/year-review/StoryCards";
+import { Eyebrow, INKS, isDark, Rise, type Ink } from "@/components/year-review/paper/Paper";
+import { EmptySlide, storyPages, yearName } from "@/components/year-review/paper/Slides";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { exportYearReviewPDF, sharePDF } from "@/services/reports/report-pdf-export";
-import { buildShareLines, getReviewableFYs, getYearReview, type YearReview } from "@/services/reports/year-review";
+import {
+  buildShareLines,
+  defaultReviewPeriod,
+  getReviewableFYs,
+  getReviewableYears,
+  getYearReview,
+  type YearReview,
+} from "@/services/reports/year-review";
 import { getFYStartMonth } from "@/services/settings";
 import { generateSpendingPersonalityReport, type SpendingPersonalityReport } from "@/services/reports/spending-personality-report";
 import { settingsStorage } from "@/services/storage";
@@ -58,13 +49,19 @@ export default function YearReviewScreen() {
   const alert = useAlert();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ fy?: string }>();
+  const params = useLocalSearchParams<{ fy?: string; year?: string }>();
   const startMonth = getFYStartMonth();
-  const [fy, setFy] = useState<number>(() => {
-    const p = Number(params.fy);
-    return Number.isFinite(p) && p > 0 ? p : getCurrentFY(startMonth) - 1;
+  // `fy` and `calendar` together name the period: a financial year by its first year, or Jan–Dec.
+  const [period, setPeriod] = useState<{ year: number; calendar: boolean }>(() => {
+    const f = Number(params.fy);
+    if (Number.isFinite(f) && f > 0) return { year: f, calendar: false };
+    const y = Number(params.year);
+    if (Number.isFinite(y) && y > 0) return { year: y, calendar: true };
+    return defaultReviewPeriod();
   });
-  const [fys, setFys] = useState<number[]>([]);
+  const fy = period.year;
+  const calendar = period.calendar;
+  const [years, setYears] = useState<number[]>([]);
   const [review, setReview] = useState<YearReview | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -83,16 +80,19 @@ export default function YearReviewScreen() {
     setLoading(true);
     setFailed(false);
     try {
-      const [list, r] = await Promise.all([getReviewableFYs(DEFAULT_USER_ID), getYearReview(DEFAULT_USER_ID, fy)]);
+      const [list, r] = await Promise.all([
+        calendar ? getReviewableYears(DEFAULT_USER_ID) : getReviewableFYs(DEFAULT_USER_ID),
+        getYearReview(DEFAULT_USER_ID, fy, calendar),
+      ]);
       if (seq !== loadSeq.current) return; // a newer year is already loading
-      setFys(list.includes(fy) ? list : [fy, ...list].sort((a, b) => b - a));
+      setYears(list.includes(fy) ? list : [fy, ...list].sort((a, b) => b - a));
       setReview(r);
     } catch {
       if (seq === loadSeq.current) setFailed(true);
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
-  }, [fy]);
+  }, [fy, calendar]);
   // Cached by data version inside getYearReview, so coming back with nothing changed is instant.
   useDataRefresh(load);
 
@@ -100,7 +100,7 @@ export default function YearReviewScreen() {
   // It reads recent months, so it belongs only to the year still running. Undefined while it loads:
   // the story waits, so no slide appears under someone mid-way through it.
   const [persona, setPersona] = useState<SpendingPersonalityReport | null | undefined>(undefined);
-  const isCurrentFy = fy === getCurrentFY(startMonth);
+  const isCurrentFy = calendar ? fy === new Date().getFullYear() : fy === getCurrentFY(startMonth);
   useEffect(() => {
     if (!isCurrentFy) {
       setPersona(null);
@@ -116,25 +116,10 @@ export default function YearReviewScreen() {
     };
   }, [isCurrentFy]);
 
-  // Slides with nothing to say are left out (no loans → no loans slide).
+  // Pages with nothing to say are left out (no loans → no loans page). The last is the share page.
   const slides = useMemo(() => {
     if (!review || review.totals.txCount === 0 || persona === undefined) return [];
-    const r = review;
-    const out: { key: string; colors: readonly [string, string]; node: React.ReactNode }[] = [];
-    const add = (key: keyof typeof SLIDE_COLORS, node: React.ReactNode) => out.push({ key, colors: SLIDE_COLORS[key], node });
-    add("intro", <IntroSlide r={r} />);
-    if (r.savings) add("savings", <SavingsSlide r={r} />);
-    if (r.categories.length > 0) add("categories", <CategoriesSlide r={r} />);
-    if (r.merchants.bySpend.length > 0 || r.merchants.byVisits.length > 0) add("merchants", <MerchantsSlide r={r} />);
-    if (r.biggestMonth) add("months", <MonthsSlide r={r} />);
-    if (r.netWorth) add("networth", <NetWorthSlide r={r} />);
-    if (r.debt && r.debt.reduced !== 0) add("debt", <DebtSlide r={r} />);
-    if (r.invested && r.invested.amount > 0) add("invested", <InvestedSlide r={r} />);
-    if (r.hisaab && (r.hisaab.settledAmount > 0 || r.hisaab.netAtEnd !== 0)) add("hisaab", <HisaabSlide r={r} />);
-    if (persona) add("persona", <PersonalitySlide p={persona} />);
-    if (r.vsLastYear && r.vsLastYear.changes.length > 0) add("vs", <VsLastYearSlide r={r} />);
-    add("wrap", null);
-    return out;
+    return [...storyPages(review, persona), { key: "wrap", ink: INKS.cover as Ink, node: null }];
   }, [review, persona]);
   const last = slides.length - 1;
   const onShareSlide = page === last && slides.length > 0;
@@ -184,12 +169,15 @@ export default function YearReviewScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paused]);
 
-  const pickFy = (next: number) => {
-    if (next === fy) return;
-    setFy(next);
+  const pick = (next: { year: number; calendar: boolean }) => {
+    if (next.year === fy && next.calendar === calendar) return;
+    setPeriod(next);
     setPage(0);
     setVisit((v) => v + 1);
   };
+  // Switching between Jan–Dec and the financial year keeps you near the same time: the latest year.
+  const switchKind = () =>
+    pick(calendar ? { year: getCurrentFY(startMonth) - 1, calendar: false } : { year: new Date().getFullYear(), calendar: true });
 
   // ── Music ──
   const [musicOn, setMusicOn] = useState(() => settingsStorage.getBoolean(MUSIC_KEY) ?? false);
@@ -252,37 +240,58 @@ export default function YearReviewScreen() {
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
-  // ── Top bar: progress, year, music, close ──
+  const current = slides[Math.min(page, Math.max(0, last))];
+  const ink: Ink = current?.ink ?? INKS.cover;
+  const dark = isDark(ink);
+  const mark = dark ? "#FFFFFF" : ink.ink;
+  const label = (y: number) => {
+    if (calendar) return y === new Date().getFullYear() ? `${y} so far` : String(y);
+    return y === getCurrentFY(startMonth) ? `${getFYLabel(y, startMonth)} so far` : getFYLabel(y, startMonth);
+  };
+
+  // ── Top bar: progress, period, music, close. Its marks are light on dark pages, ink on paper. ──
   const topBar = (
     <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0, paddingTop: insets.top + 8, paddingHorizontal: 12 }}>
       {slides.length > 0 && (
-        <View style={{ flexDirection: "row", gap: 4 }} accessibilityLabel={`Slide ${page + 1} of ${slides.length}`}>
+        <View style={{ flexDirection: "row", gap: 4 }} accessibilityLabel={`Page ${page + 1} of ${slides.length}`}>
           {slides.map((s, i) => (
-            <ProgressBar key={s.key} state={i < page ? "done" : i > page ? "todo" : "now"} progress={progress} />
+            <ProgressBar key={s.key} state={i < page ? "done" : i > page ? "todo" : "now"} progress={progress} color={mark} />
           ))}
         </View>
       )}
       <View style={{ flexDirection: "row", alignItems: "center", marginTop: 10 }} pointerEvents="box-none">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
-          {(fys.length > 1 ? fys : [fy]).map((y) => {
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
+          <Pressable
+            onPress={switchKind}
+            style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: dark ? "rgba(255,255,255,0.35)" : ink.line }}
+            accessibilityRole="button"
+            accessibilityLabel={calendar ? "Show financial years instead" : "Show calendar years instead"}
+          >
+            <Ionicons name="swap-horizontal" size={13} color={mark} />
+            <Text style={{ color: mark, fontSize: 12, fontWeight: "600" }}>{calendar ? "Jan–Dec" : "Financial year"}</Text>
+          </Pressable>
+          {(years.length > 1 ? years : [fy]).map((y) => {
             const active = y === fy;
             return (
               <Pressable
                 key={y}
-                onPress={() => pickFy(y)}
-                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: active ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.16)" }}
+                onPress={() => pick({ year: y, calendar })}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: active ? mark : dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)",
+                }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <Text style={{ color: active ? "#1B1640" : "#FFFFFF", fontSize: 12, fontWeight: "700" }}>
-                  {y === getCurrentFY(startMonth) ? `${getFYLabel(y, startMonth)} so far` : getFYLabel(y, startMonth)}
-                </Text>
+                <Text style={{ color: active ? ink.bg : mark, fontSize: 12, fontWeight: "700" }}>{label(y)}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
-        <RoundButton icon={musicOn ? "volume-high" : "volume-mute"} label={musicOn ? "Turn music off" : "Turn music on"} onPress={toggleMusic} glow={!musicOn && page === 0} />
-        <RoundButton icon="close" label="Close" onPress={close} />
+        <RoundButton icon={musicOn ? "volume-high" : "volume-mute"} label={musicOn ? "Turn music off" : "Turn music on"} onPress={toggleMusic} glow={!musicOn && page === 0} onDark={dark} color={mark} />
+        <RoundButton icon="close" label="Close" onPress={close} onDark={dark} color={mark} />
       </View>
     </View>
   );
@@ -290,9 +299,9 @@ export default function YearReviewScreen() {
   // ── Screens ──
   if (failed && !review) {
     return (
-      <Backdrop colors={SLIDE_COLORS.intro}>
+      <Backdrop>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", textAlign: "center" }}>Couldn't put your year together</Text>
+          <Text style={{ color: INKS.cover.ink, fontSize: 18, fontWeight: "600", textAlign: "center" }}>{"Couldn't put your year together"}</Text>
           <View style={{ marginTop: 16, width: 160 }}>
             <Button title="Try again" onPress={() => void load()} />
           </View>
@@ -304,11 +313,10 @@ export default function YearReviewScreen() {
 
   if (!review || ((loading || persona === undefined) && slides.length === 0)) {
     return (
-      <Backdrop colors={SLIDE_COLORS.intro}>
-        <Confetti count={14} />
+      <Backdrop>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <ActivityIndicator color="#FFFFFF" size="large" />
-          <Text style={{ color: "rgba(255,255,255,0.8)", marginTop: 14, fontSize: 15 }}>Putting your year together…</Text>
+          <ActivityIndicator color={INKS.cover.accent} size="large" />
+          <Text style={{ color: INKS.cover.soft, marginTop: 14, fontSize: 15 }}>Putting your year together…</Text>
         </View>
         {topBar}
       </Backdrop>
@@ -317,32 +325,38 @@ export default function YearReviewScreen() {
 
   if (slides.length === 0) {
     return (
-      <View style={{ flex: 1 }}>
-        <StatusBar barStyle="light-content" />
-        <EmptySlide fyLabel={getFYLabel(fy, startMonth)} />
+      <Backdrop>
+        <EmptySlide label={label(fy).replace(" so far", "")} />
         {topBar}
-      </View>
+      </Backdrop>
     );
   }
 
-  const current = slides[Math.min(page, last)];
   return (
-    <View style={{ flex: 1, backgroundColor: current.colors[1] }}>
-      <StatusBar barStyle="light-content" />
+    <View style={{ flex: 1, backgroundColor: ink.bg }}>
+      <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
       <View key={`${current.key}-${visit}`} style={{ flex: 1, opacity: loading ? 0.6 : 1 }}>
         {current.key === "wrap" ? (
-          <WrapSlide fyLabel={review.fyLabel} isComplete={review.isComplete}>
-            <ShareCard ref={shareRef} fyLabel={review.fyLabel} lines={shareLines} isComplete={review.isComplete} />
-            <Pop delay={500}>
-              <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 14, padding: 14, marginTop: 14 }}>
+          <WrapSlide review={review}>
+            <ShareCard
+              ref={shareRef}
+              label={yearName(review)}
+              lines={shareLines}
+              isComplete={review.isComplete}
+              days={review.daily}
+              start={review.startDate}
+              year={review.calendar ? review.fyLabel : yearName(review).replace("FY ", "")}
+            />
+            <Rise delay={500}>
+              <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "rgba(244,237,225,0.07)", borderRadius: 14, padding: 14, marginTop: 14 }}>
                 <View style={{ flex: 1, marginRight: 12 }}>
-                  <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "700" }}>Hide amounts</Text>
-                  <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, marginTop: 2 }}>Shows percentages, counts and names instead of rupees.</Text>
+                  <Text style={{ color: INKS.cover.ink, fontSize: 14, fontWeight: "600" }}>Hide amounts</Text>
+                  <Text style={{ color: INKS.cover.soft, fontSize: 12, marginTop: 2 }}>Shows percentages, counts and names instead of rupees.</Text>
                 </View>
                 <Switch value={hideAmounts} onValueChange={setHideAmounts} accessibilityLabel="Hide amounts" />
               </View>
-            </Pop>
-            <Pop delay={700}>
+            </Rise>
+            <Rise delay={700}>
               <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
                 <View style={{ flex: 1 }}>
                   <Button title="Share image" onPress={shareImage} loading={sharing === "image"} disabled={sharing != null} />
@@ -352,9 +366,9 @@ export default function YearReviewScreen() {
                 </View>
               </View>
               <Pressable onPress={() => goTo(0)} style={{ alignSelf: "center", marginTop: 16, padding: 8 }} accessibilityRole="button">
-                <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 14, fontWeight: "600" }}>Watch again</Text>
+                <Text style={{ color: INKS.cover.soft, fontSize: 14, fontWeight: "600" }}>Watch again</Text>
               </Pressable>
-            </Pop>
+            </Rise>
           </WrapSlide>
         ) : (
           current.node
@@ -362,7 +376,7 @@ export default function YearReviewScreen() {
       </View>
 
       {/* Tap zones: left third goes back, the rest goes forward; hold anywhere to pause. On the
-          share slide only the left edge is a zone, so its buttons stay tappable. */}
+          share page only the left edge is a zone, so its buttons stay tappable. */}
       <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 64, bottom: 0, left: 0, right: 0, flexDirection: "row" }}>
         <Pressable
           style={{ width: onShareSlide ? 28 : "33%" }}
@@ -371,7 +385,7 @@ export default function YearReviewScreen() {
           onPressOut={() => setPaused(false)}
           delayLongPress={220}
           accessibilityRole="button"
-          accessibilityLabel="Previous slide"
+          accessibilityLabel="Previous page"
         />
         {!onShareSlide && (
           <Pressable
@@ -381,14 +395,14 @@ export default function YearReviewScreen() {
             onPressOut={() => setPaused(false)}
             delayLongPress={220}
             accessibilityRole="button"
-            accessibilityLabel="Next slide"
+            accessibilityLabel="Next page"
           />
         )}
       </View>
 
       {paused && (
-        <View pointerEvents="none" style={{ position: "absolute", bottom: insets.bottom + 24, alignSelf: "center", backgroundColor: "rgba(0,0,0,0.35)", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "700" }}>Paused</Text>
+        <View pointerEvents="none" style={{ position: "absolute", bottom: insets.bottom + 24, alignSelf: "center", backgroundColor: dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+          <Text style={{ color: mark, fontSize: 12, fontWeight: "700" }}>Paused</Text>
         </View>
       )}
       {topBar}
@@ -396,55 +410,71 @@ export default function YearReviewScreen() {
   );
 }
 
-function Backdrop({ colors, children }: { colors: readonly [string, string]; children: React.ReactNode }) {
+function Backdrop({ children }: { children: React.ReactNode }) {
   return (
-    <LinearGradient colors={colors} style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: INKS.cover.bg }}>
       <StatusBar barStyle="light-content" />
       {children}
-    </LinearGradient>
-  );
-}
-
-/** The last slide: "That's a wrap", the share card and the share buttons. */
-function WrapSlide({ fyLabel, isComplete, children }: { fyLabel: string; isComplete: boolean; children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <LinearGradient colors={SLIDE_COLORS.wrap} style={{ flex: 1 }}>
-      <Confetti />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 84, paddingBottom: insets.bottom + 28 }}>
-        <Pop>
-          <Text style={{ color: "rgba(255,255,255,0.78)", fontSize: 12, fontWeight: "700", letterSpacing: 1.6, textTransform: "uppercase" }}>
-            {isComplete ? "That's a wrap" : "So far, so good"}
-          </Text>
-        </Pop>
-        <Pop delay={150} style={{ marginTop: 8, marginBottom: 18 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 30, fontWeight: "800", letterSpacing: -0.5 }}>{fyLabel}, in one card</Text>
-        </Pop>
-        <Pop delay={300}>{children}</Pop>
-      </ScrollView>
-    </LinearGradient>
-  );
-}
-
-function ProgressBar({ state, progress }: { state: "done" | "now" | "todo"; progress: { value: number } }) {
-  const a = useAnimatedStyle(() => ({ width: `${(state === "done" ? 1 : state === "todo" ? 0 : progress.value) * 100}%` }));
-  return (
-    <View style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.3)", overflow: "hidden" }}>
-      <Animated.View style={[{ height: "100%", backgroundColor: "#FFFFFF" }, a]} />
     </View>
   );
 }
 
-function RoundButton({ icon, label, onPress, glow }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; glow?: boolean }) {
+/** The last page: "That's the year", the poster and the share buttons. */
+function WrapSlide({ review, children }: { review: YearReview; children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const ink = INKS.cover;
+  return (
+    <View style={{ flex: 1, backgroundColor: ink.bg }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 92, paddingBottom: insets.bottom + 28 }}>
+        <Rise>
+          <Eyebrow color={ink.soft}>{review.isComplete ? "That's the year" : "So far, so good"}</Eyebrow>
+        </Rise>
+        <Rise delay={150}>
+          <Text style={{ color: ink.ink, fontSize: 30, lineHeight: 36, fontWeight: "600", letterSpacing: -0.6, marginTop: 8, marginBottom: 18 }}>
+            {yearName(review)}, on one page
+          </Text>
+        </Rise>
+        <Rise delay={300}>{children}</Rise>
+      </ScrollView>
+    </View>
+  );
+}
+
+function ProgressBar({ state, progress, color }: { state: "done" | "now" | "todo"; progress: { value: number }; color: string }) {
+  const a = useAnimatedStyle(() => ({ width: `${(state === "done" ? 1 : state === "todo" ? 0 : progress.value) * 100}%` }));
+  return (
+    <View style={{ flex: 1, height: 2.5, borderRadius: 2, overflow: "hidden" }}>
+      <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: color, opacity: 0.22 }} />
+      <Animated.View style={[{ height: "100%", backgroundColor: color }, a]} />
+    </View>
+  );
+}
+
+function RoundButton({
+  icon,
+  label,
+  onPress,
+  glow,
+  onDark,
+  color,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  glow?: boolean;
+  onDark: boolean;
+  color: string;
+}) {
+  const base = onDark ? "255,255,255" : "0,0,0";
   return (
     <Pressable
       onPress={onPress}
       hitSlop={8}
-      style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", marginLeft: 8, backgroundColor: glow ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.16)" }}
+      style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", marginLeft: 8, backgroundColor: `rgba(${base},${glow ? 0.24 : onDark ? 0.12 : 0.06})` }}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Ionicons name={icon} size={19} color="#FFFFFF" />
+      <Ionicons name={icon} size={19} color={color} />
     </Pressable>
   );
 }

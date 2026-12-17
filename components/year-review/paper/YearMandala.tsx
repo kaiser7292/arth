@@ -23,30 +23,36 @@ export interface MandalaDay {
  * what was spent that day. Months bloom out one after another, then the whole turns slowly. No
  * two years look alike, so it is the cover and the poster to share.
  */
-export function YearMandala({ days, size = 320, year }: { days: MandalaDay[]; size?: number; year: string }) {
+export function YearMandala({ days, start, size = 320, year }: { days: MandalaDay[]; start: string; size?: number; year: string }) {
   const c = size / 2;
   const inner = size * 0.15;
   const reach = size * 0.29;
+  // The year starts at the top (January, or April for a financial year) and runs clockwise.
+  const firstMonth = Number(start.slice(5, 7)) - 1;
 
   const { months, longest } = useMemo(() => {
     const max = Math.max(1, ...days.map((d) => d.amount));
-    const total = days.length || 1;
+    const t0 = Date.UTC(Number(start.slice(0, 4)), firstMonth, 1);
+    const span = (Date.UTC(Number(start.slice(0, 4)) + 1, firstMonth, 1) - t0) / 86_400_000;
     const paths: string[] = Array.from({ length: 12 }, () => "");
     let longest = 0;
-    days.forEach((d, i) => {
-      const a = -Math.PI / 2 + (i / total) * Math.PI * 2;
+    days.forEach((d) => {
+      if (!(d.amount > 0)) return;
+      const i = (Date.UTC(Number(d.date.slice(0, 4)), Number(d.date.slice(5, 7)) - 1, Number(d.date.slice(8, 10))) - t0) / 86_400_000;
+      if (i < 0 || i >= span) return;
+      const a = -Math.PI / 2 + ((i + 0.5) / span) * Math.PI * 2;
       // A gentle curve so a few huge days don't flatten the rest.
-      const len = d.amount > 0 ? 4 + Math.pow(d.amount / max, 0.5) * reach : 1.5;
+      const len = 4 + Math.pow(d.amount / max, 0.5) * reach;
       longest = Math.max(longest, len);
       const x1 = c + Math.cos(a) * inner;
       const y1 = c + Math.sin(a) * inner;
       const x2 = c + Math.cos(a) * (inner + len);
       const y2 = c + Math.sin(a) * (inner + len);
-      const m = Number(d.date.slice(5, 7)) - 1;
+      const m = (Number(d.date.slice(5, 7)) - 1 - firstMonth + 12) % 12;
       paths[m] += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
     });
     return { months: paths, longest };
-  }, [days, c, inner, reach]);
+  }, [days, start, firstMonth, c, inner, reach]);
 
   const labelR = Math.min(inner + reach + 14, c - 8);
 
@@ -57,7 +63,8 @@ export function YearMandala({ days, size = 320, year }: { days: MandalaDay[]; si
           <Circle cx={c} cy={c} r={inner - 8} stroke="#E9B872" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="2 5" fill="none" />
           {months.map((d, m) => (d ? <MonthLines key={m} d={d} color={MONTH_INKS[m]} len={longest} delay={m * 110} /> : null))}
           <G>
-            {MONTH_LETTERS.map((l, m) => {
+            {MONTH_LETTERS.map((_, m) => {
+              const l = MONTH_LETTERS[(m + firstMonth) % 12];
               const a = -Math.PI / 2 + ((m + 0.5) / 12) * Math.PI * 2;
               return (
                 <SvgText key={m} x={c + Math.cos(a) * labelR} y={c + Math.sin(a) * labelR + 3} fill="#F4EDE1" fillOpacity={0.4} fontSize={9} fontWeight="600" textAnchor="middle">
@@ -69,8 +76,8 @@ export function YearMandala({ days, size = 320, year }: { days: MandalaDay[]; si
         </Svg>
       </Drift>
       <View style={{ position: "absolute", left: 0, right: 0, top: c - 14, alignItems: "center" }} pointerEvents="none">
-        <Svg width={90} height={28}>
-          <SvgText x={45} y={21} fill="#E9B872" fontSize={20} fontWeight="700" textAnchor="middle" letterSpacing={1}>
+        <Svg width={120} height={28}>
+          <SvgText x={60} y={21} fill="#E9B872" fontSize={year.length > 5 ? 15 : 20} fontWeight="700" textAnchor="middle" letterSpacing={1}>
             {year}
           </SvgText>
         </Svg>
