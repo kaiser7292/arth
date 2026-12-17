@@ -11,6 +11,8 @@ import { DEFAULT_USER_ID } from "@/constants/app";
 import { getSessionsWithLeft, deleteSession, formatStmtRange, type ReconciliationSession, type SessionWithLeft } from "@/services/reconciliation/reconciliation-crud";
 import { useTheme, type Theme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
+import { LinkRow } from "@/components/ui/LinkRow";
+import { getMatchRules, isDefaultMatchRules } from "@/services/reconciliation/match-rules";
 import { tint } from "@/constants/brand";
 
 function statusLabel(status: string): string {
@@ -43,8 +45,10 @@ export default function ReconciliationHubScreen() {
   const [sessions, setSessions] = useState<SessionWithLeft[]>([]);
   const [accounts, setAccounts] = useState<Record<string, FinancialAccount>>({});
   const [loading, setLoading] = useState(true);
+  const [rulesSub, setRulesSub] = useState("Usual rules");
 
   const load = useCallback(async () => {
+    setRulesSub(isDefaultMatchRules(getMatchRules()) ? "Usual rules" : "Changed by you");
     try {
       const [sess, accs] = await Promise.all([
         getSessionsWithLeft(),
@@ -162,19 +166,16 @@ export default function ReconciliationHubScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <Pressable
-        onPress={() => router.push("/settings/reconciliation/rules")}
-        className="flex-row items-center mx-4 mt-3 px-4 py-3 rounded-card bg-card border border-border"
-        accessibilityRole="button"
-        accessibilityLabel="Matching rules"
-      >
-        <Ionicons name="options-outline" size={18} color={theme.primary} />
-        <View className="flex-1 ml-3">
-          <Text className="text-body font-medium text-foreground">Matching rules</Text>
-          <Text className="text-meta text-muted-foreground">How close a statement line and an entry must be</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={16} color={theme.faintForeground} />
-      </Pressable>
+      <View className="mx-4 mt-3 rounded-card bg-card border border-border overflow-hidden">
+        <LinkRow
+          divider={false}
+          icon="options-outline"
+          color={theme.primary}
+          title="Matching rules"
+          sub={rulesSub}
+          onPress={() => router.push("/settings/reconciliation/rules")}
+        />
+      </View>
       {loading ? (
         <LoadingState />
       ) : sessions.length === 0 ? (
