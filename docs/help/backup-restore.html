@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup and restore · Arth help</title>
+<meta name="description" content="Save an encrypted .arth backup, turn on automatic backups, and restore everything - data and settings - on any Android phone running Arth.">
+<link rel="canonical" href="https://souravbaid.com/help/backup-restore">
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta property="og:title" content="Backup and restore · Arth help">
+<meta property="og:description" content="Save an encrypted .arth backup, turn on automatic backups, and restore everything - data and settings - on any Android phone running Arth.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://souravbaid.com/help/backup-restore">
+<meta property="og:image" content="https://souravbaid.com/play/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap">
+<link rel="stylesheet" href="/site.css?v=5.15.5">
+<script>document.documentElement.classList.add('js')</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Backup and restore","description":"Save an encrypted .arth backup, turn on automatic backups, and restore everything - data and settings - on any Android phone running Arth.","url":"https://souravbaid.com/help/backup-restore","inLanguage":"en-IN","about":{"@type":"SoftwareApplication","name":"Arth","operatingSystem":"Android","applicationCategory":"FinanceApplication","url":"https://souravbaid.com","downloadUrl":"https://play.google.com/store/apps/details?id=com.souravbaid.arth"},"author":{"@type":"Person","name":"Sourav Baid"},"keywords":"backup, restore, auto backup, scheduled backup, settings, data, security, phone-transfer, migration, arth file, json"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Arth","item":"https://souravbaid.com/"},{"@type":"ListItem","position":2,"name":"Help","item":"https://souravbaid.com/help"},{"@type":"ListItem","position":3,"name":"Backup and restore","item":"https://souravbaid.com/help/backup-restore"}]}]}</script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="w nav-r">
+    <button class="ham-btn" id="ham-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
+      <span class="ham-icon"><span></span><span></span><span></span></span>
+    </button>
+    <a href="/" class="logo" aria-label="Arth home">
+      <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+      <span class="logo-n">Arth</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/features" class="nav-link">Features</a>
+      <a href="/whats-new" class="nav-link">What's new</a>
+      <a href="/faq" class="nav-link">FAQ</a>
+      <a href="/help" class="nav-link" aria-current="page">Help</a>
+      <a href="/contact" class="nav-link">Contact</a>
+    </div>
+    <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8a1 1 0 0 0 1.52.85l13.7-8.4a1 1 0 0 0 0-1.7L6.52 2.75A1 1 0 0 0 5 3.6z"/></svg>
+      Get Arth
+    </a>
+  </div>
+  <div class="mob-menu" id="mob-menu">
+    <div class="w">
+      <a href="/" class="mob-link">Home
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/features" class="mob-link">Features
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/whats-new" class="mob-link">What's new
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/faq" class="mob-link">FAQ
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/help" class="mob-link" aria-current="page">Help
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/contact" class="mob-link">Contact
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="w">
+    <div class="sec-lbl"><a href="/help">Help</a> · Getting started</div>
+    <h1>Backup and restore</h1>
+    <p>Save an encrypted .arth backup, turn on automatic backups, and restore everything - data and settings - on any Android phone running Arth.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:8px">
+  <div class="w">
+    <article class="doc">
+<p>Arth keeps your data on your phone - there is no cloud copy of it. (A household shares only what you choose with its members; it isn't a backup.) Moving to a new phone, or protecting yourself from losing your phone, means keeping a backup file yourself.</p>
+<h2 id="where-to-find-it">Where to find it</h2>
+<p><strong>Settings tab → Backup and data → Back up now.</strong></p>
+<h2 id="make-an-encrypted-backup">Make an encrypted backup</h2>
+<ol><li>Tap <strong>Create encrypted backup</strong>.</li><li>Enter a password (at least 8 characters). Pick something you'll remember - <strong>there is no reset</strong>. If you forget it, the file can't be opened.</li><li>Confirm the password.</li><li>Choose <strong>Save to phone</strong> (pick a folder) or <strong>Share</strong> (Google Drive, email, etc.). The file is named like <code>arth-backup-2026-09-27….arth</code>.</li></ol>
+<h2 id="what-s-in-a-backup">What's in a backup</h2>
+<ul><li><strong>All your data</strong> - every expense, account, investment, category, budget, reminder, smart rule, SMS template, hisaab entry, goal, yearly plan, loan, insurance policy, simulator scenario, Vault entry and tag.</li><li><strong>Your settings</strong> - theme and region, sorts and saved filter views, home card choices, notification and SMS settings, check-in decisions, dismissed duplicates and more.</li></ul>
+<p>What <strong>stays on each phone</strong> (not in the backup):</p>
+<ul><li><strong>App lock</strong> - you set it up again on the new phone, so a restore can't lock you out of a phone without fingerprint.</li><li><strong>Zerodha credentials</strong> and every broker's live session. Save your Zerodha API key and login to the <a href="/help/vault">Vault</a> (which is backed up), then use <strong>Fill from Vault</strong> to reconnect. Angel One and Zebpay credentials <em>are</em> in the backup (encrypted), so those reconnect on their own after a restore.</li><li><strong>Calendar sync</strong> choices, the <strong>downloaded AI model</strong>, and how far this phone's SMS inbox has been scanned.</li></ul>
+<h2 id="auto-backup">Auto backup</h2>
+<p>Turn on <strong>Auto backup</strong> in the Scheduled Backup section and choose how often: every 4, 6, 8, 12, 24 or 48 hours. Arth saves a backup at that interval, even when the app is closed.</p>
+<ul><li>Auto-backups don't need a password. They're kept <strong>inside Arth's private storage on this phone</strong>, and the latest 10 are kept.</li><li>Each one in the list has <strong>Restore</strong>, <strong>Share</strong> and <strong>Delete</strong>.</li><li>Turn on the <strong>Auto Backup</strong> notification (Settings → Notifications) to hear when one is saved.</li></ul>
+<blockquote><p>Auto-backups live on the phone itself, so they're lost if you uninstall Arth or lose the phone. Use <strong>Share</strong> now and then to copy one somewhere safe - or make an encrypted backup.</p></blockquote>
+<blockquote><p><strong>Moving to a new phone? Use an encrypted backup.</strong> Auto-backups don't include the key that unlocks your Vault's secret fields. Restoring one on the same phone is fine, but on a new phone your Vault passwords and PINs (and Angel One / Zebpay credentials) couldn't be read. An encrypted <code>.arth</code> backup carries that key safely.</p></blockquote>
+<h2 id="restore">Restore</h2>
+<ol><li>Install Arth, open it, complete onboarding (you can skip any step).</li><li><strong>Settings tab → Backup and data → Restore.</strong></li><li>Pick an <code>.arth</code> file (older <code>.artha</code> files work too) or an auto-backup <code>.json</code> file.</li><li>For an <code>.arth</code> file, enter its password.</li><li>Confirm. Arth <strong>replaces all your current data</strong> with the backup, then restores your settings.</li></ol>
+<blockquote><p>Restore replaces everything on the device. Anything you entered since installing is overwritten.</p></blockquote>
+<p>Older backups made before settings were included restore your data and leave the phone's current settings as they are.</p>
+<h2 id="what-if-i-forget-the-password">What if I forget the password?</h2>
+<p>There is no way to recover it. The file is encrypted with AES-256-GCM using your password; without it nothing can read the file. Save the password in a password manager.</p>
+<h2 id="common-situations">Common situations</h2>
+<p><strong>&quot;Does restore merge or replace?&quot;</strong> Replace. Always.</p>
+<p><strong>&quot;Backup file is huge.&quot;</strong> Expected for long-time users. Years of data can reach 20-50 MB.</p>
+<p><strong>&quot;Can I send the backup to someone else to restore?&quot;</strong> Yes, with your password. They'll see all your financial data and Vault entries - treat it like a password.</p>
+<p><strong>&quot;Zerodha isn't connected after restoring.&quot;</strong> Zerodha credentials aren't in backups. Open Settings → Connections → Zerodha and use <strong>Fill from Vault</strong>, or enter them again. Angel One and Zebpay just need a <strong>Sync</strong>. Upstox and Dhan details aren't in backups either: use <strong>Fill from Vault</strong> on their screens.</p>
+<p><strong>&quot;Moving Android → iPhone.&quot;</strong> Not supported - Arth is Android-only for now.</p>
+<h2 id="related">Related</h2>
+<ul><li><a href="/help/privacy-offline">Privacy and offline-first</a></li><li><a href="/help/vault">Vault - storing credentials and passwords</a></li><li><a href="/help/notifications">Notifications and the home screen widget</a></li><li><a href="/help/biometric-lock">Locking the app with Face / Fingerprint</a></li></ul>
+<h2 id="questions-this-answers">Questions this answers</h2>
+<ul class="doc-q"><li>How do I back up my data?</li><li>I got a new phone, how do I move Arth over?</li><li>Moving to a new device</li><li>Can I transfer my data to another phone?</li><li>My phone is dying, how do I save my data?</li><li>How do I restore from a backup?</li><li>What if I lose my phone?</li><li>Is my data safe if my phone is stolen?</li></ul>
+<p class="doc-back"><a href="/help">All help articles</a> · <a href="/faq">FAQ</a> · <a href="/contact">Ask a question</a></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="w">
+    <div class="mini-cta">
+      <div>
+        <h2>Ready to try it?</h2>
+        <p>Free on Google Play. iPhone is built and in testing.</p>
+      </div>
+      <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="play-badge"><img src="/brand/get-it-on-google-play.png" alt="Get it on Google Play" width="186" height="72"></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div class="ft-br">
+        <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+        <div>
+          <div class="ft-n">Arth</div>
+          <div class="ft-t">Your finances. Your way.</div>
+        </div>
+      </div>
+      <div class="ft-lk">
+        <a href="/">Home</a>
+        <a href="/features">Features</a>
+        <a href="/whats-new">What's new</a>
+        <a href="/faq">FAQ</a>
+        <a href="/help">Help</a>
+        <a href="/legal#privacy">Privacy Policy</a>
+        <a href="/legal#terms">Terms of Use</a>
+        <a href="/contact">Contact</a>
+        <a href="/design-system">Design System</a>
+      </div>
+    </div>
+    <p class="ft-cp">© 2026 Sourav Baid · Arth is a personal project and is not affiliated with any financial institution. App screens show sample data.</p>
+  </div>
+</footer>
+<script src="/site.js?v=4.45.0" defer></script>
+</body>
+</html>

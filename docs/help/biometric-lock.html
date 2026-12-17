@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locking the app with Face / Fingerprint · Arth help</title>
+<meta name="description" content="Optional biometric app-lock. Arth asks for Face / Fingerprint before opening, with a configurable timeout and device-passcode fallback.">
+<link rel="canonical" href="https://souravbaid.com/help/biometric-lock">
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta property="og:title" content="Locking the app with Face / Fingerprint · Arth help">
+<meta property="og:description" content="Optional biometric app-lock. Arth asks for Face / Fingerprint before opening, with a configurable timeout and device-passcode fallback.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://souravbaid.com/help/biometric-lock">
+<meta property="og:image" content="https://souravbaid.com/play/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap">
+<link rel="stylesheet" href="/site.css?v=5.15.5">
+<script>document.documentElement.classList.add('js')</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Locking the app with Face / Fingerprint","description":"Optional biometric app-lock. Arth asks for Face / Fingerprint before opening, with a configurable timeout and device-passcode fallback.","url":"https://souravbaid.com/help/biometric-lock","inLanguage":"en-IN","about":{"@type":"SoftwareApplication","name":"Arth","operatingSystem":"Android","applicationCategory":"FinanceApplication","url":"https://souravbaid.com","downloadUrl":"https://play.google.com/store/apps/details?id=com.souravbaid.arth"},"author":{"@type":"Person","name":"Sourav Baid"},"keywords":"security, privacy, biometric, fingerprint, face-id, face-unlock, lock, passcode, app-lock"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Arth","item":"https://souravbaid.com/"},{"@type":"ListItem","position":2,"name":"Help","item":"https://souravbaid.com/help"},{"@type":"ListItem","position":3,"name":"Locking the app with Face / Fingerprint","item":"https://souravbaid.com/help/biometric-lock"}]}]}</script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="w nav-r">
+    <button class="ham-btn" id="ham-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
+      <span class="ham-icon"><span></span><span></span><span></span></span>
+    </button>
+    <a href="/" class="logo" aria-label="Arth home">
+      <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+      <span class="logo-n">Arth</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/features" class="nav-link">Features</a>
+      <a href="/whats-new" class="nav-link">What's new</a>
+      <a href="/faq" class="nav-link">FAQ</a>
+      <a href="/help" class="nav-link" aria-current="page">Help</a>
+      <a href="/contact" class="nav-link">Contact</a>
+    </div>
+    <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8a1 1 0 0 0 1.52.85l13.7-8.4a1 1 0 0 0 0-1.7L6.52 2.75A1 1 0 0 0 5 3.6z"/></svg>
+      Get Arth
+    </a>
+  </div>
+  <div class="mob-menu" id="mob-menu">
+    <div class="w">
+      <a href="/" class="mob-link">Home
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/features" class="mob-link">Features
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/whats-new" class="mob-link">What's new
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/faq" class="mob-link">FAQ
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/help" class="mob-link" aria-current="page">Help
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/contact" class="mob-link">Contact
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="w">
+    <div class="sec-lbl"><a href="/help">Help</a> · Getting started</div>
+    <h1>Locking the app with Face / Fingerprint</h1>
+    <p>Optional biometric app-lock. Arth asks for Face / Fingerprint before opening, with a configurable timeout and device-passcode fallback.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:8px">
+  <div class="w">
+    <article class="doc">
+<p>Arth can require a biometric check (Face ID / fingerprint) before opening. This is an <strong>optional</strong> extra layer on top of the OS-level disk encryption. Off by default.</p>
+<h2 id="turn-it-on">Turn it on</h2>
+<ol><li>Open the <strong>Settings tab → Preferences &amp; Security → Security → App Lock</strong>.</li><li>Toggle <strong>App Lock</strong> on.</li><li>Arth asks for a biometric check right away - this proves you can authenticate on this device.</li><li>Pick a <strong>timeout</strong> - how long after you last unlocked before the app re-locks:<ul><li><strong>Immediately</strong> - every time you open the app.</li><li><strong>After 1 minute</strong> / <strong>After 5 minutes</strong> / <strong>After 15 minutes</strong> - a grace window after you last unlocked.</li><li><strong>Never</strong> - the app only re-locks on cold start (after a reboot or app-kill).</li></ul></li><li>Done. The next time the app launches, or comes back to the foreground after the timeout, you'll see the lock screen.</li></ol>
+<h2 id="turn-it-off">Turn it off</h2>
+<p>Same screen - toggle off. <strong>Turning off ALSO requires a biometric check</strong>, so someone with physical access to your unlocked phone can't silently disable the lock.</p>
+<h2 id="lock-now-button">Lock now button</h2>
+<p>On the same Security screen there's a <strong>Lock now</strong> button. Useful if you're handing your phone to someone for a second and want to force a re-auth on next open.</p>
+<h2 id="fallbacks">Fallbacks</h2>
+<ul><li><strong>Device passcode</strong> is always accepted as a fallback if biometric fails. So if your finger is wet, or a mask blocks Face ID, typing your phone's lock-screen PIN gets you in.</li><li>If you've disabled the device passcode entirely (not recommended), biometric is the only path. Failing biometric repeatedly locks you out briefly - follow your OS's standard recovery.</li></ul>
+<h2 id="what-data-the-lock-protects">What data the lock protects</h2>
+<p>Everything in the app. The lock screen blocks the entire UI until you authenticate. Arth <strong>never reads your biometric data itself</strong> - that stays in the secure enclave (Android StrongBox / iOS Secure Enclave). Arth just gets a yes / no from the OS.</p>
+<h2 id="lock-preferences-are-device-local">Lock preferences are device-local</h2>
+<p>The lock settings (toggle, timeout) are <strong>not</strong> included in encrypted backup files. On purpose:</p>
+<ul><li><strong>Portability</strong> - a backup file is meant to be restorable on any device; forcing a biometric config into it would be fragile.</li><li><strong>Security</strong> - if someone else restored your backup on their phone, they'd inherit your lock setup and could brute-force it.</li></ul>
+<p>Consequence: after restoring a backup on a new device, the lock is off by default. Turn it back on from Settings.</p>
+<h2 id="common-situations">Common situations</h2>
+<p><strong>App locks every time I switch to another app for 3 seconds.</strong> Your timeout is set to <strong>Immediately</strong>. Change it to 1 or 5 minutes in Preferences &amp; Security → Security → App Lock.</p>
+<p><strong>I'm travelling and don't have biometric set up on this loaner phone.</strong> Turn the lock off before handing the phone to someone. If you're locked out on a restore, the device-passcode fallback covers that.</p>
+<p><strong>I tried to turn the lock off but it's asking for biometric - I want out!</strong> Expected behavior - this is the anti-bypass guard. If biometric is broken, use the device-passcode fallback - same lock screen, just pick <strong>Use passcode</strong>.</p>
+<p><strong>What if I forget my password but have biometric?</strong> There's no Arth &quot;password&quot;. Biometric / device-passcode is the only auth. There's nothing to forget.</p>
+<p><strong>Does the lock work with the Android pattern lock?</strong> Yes - it uses whatever device credential the OS supports as fallback (PIN, pattern, passcode).</p>
+<h2 id="related">Related</h2>
+<ul><li><a href="/help/privacy-offline">Privacy and offline-first</a></li><li><a href="/help/backup-restore">Backup and restore</a></li></ul>
+<h2 id="questions-this-answers">Questions this answers</h2>
+<ul class="doc-q"><li>How do I lock the app with fingerprint?</li><li>Face unlock Arth</li><li>Biometric app lock</li><li>Can I require Face ID?</li><li>App lock timeout</li><li>Require fingerprint every time</li><li>How to turn off app lock</li><li>Biometric fallback to passcode</li></ul>
+<p class="doc-back"><a href="/help">All help articles</a> · <a href="/faq">FAQ</a> · <a href="/contact">Ask a question</a></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="w">
+    <div class="mini-cta">
+      <div>
+        <h2>Ready to try it?</h2>
+        <p>Free on Google Play. iPhone is built and in testing.</p>
+      </div>
+      <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="play-badge"><img src="/brand/get-it-on-google-play.png" alt="Get it on Google Play" width="186" height="72"></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div class="ft-br">
+        <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+        <div>
+          <div class="ft-n">Arth</div>
+          <div class="ft-t">Your finances. Your way.</div>
+        </div>
+      </div>
+      <div class="ft-lk">
+        <a href="/">Home</a>
+        <a href="/features">Features</a>
+        <a href="/whats-new">What's new</a>
+        <a href="/faq">FAQ</a>
+        <a href="/help">Help</a>
+        <a href="/legal#privacy">Privacy Policy</a>
+        <a href="/legal#terms">Terms of Use</a>
+        <a href="/contact">Contact</a>
+        <a href="/design-system">Design System</a>
+      </div>
+    </div>
+    <p class="ft-cp">© 2026 Sourav Baid · Arth is a personal project and is not affiliated with any financial institution. App screens show sample data.</p>
+  </div>
+</footer>
+<script src="/site.js?v=4.45.0" defer></script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zerodha Kite · Arth help</title>
+<meta name="description" content="Connect Zerodha with your own Kite Connect API key to see your stocks, mutual funds, SIPs and orders, and save portfolio snapshots to your demat account.">
+<link rel="canonical" href="https://souravbaid.com/help/kite-connect">
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta property="og:title" content="Zerodha Kite · Arth help">
+<meta property="og:description" content="Connect Zerodha with your own Kite Connect API key to see your stocks, mutual funds, SIPs and orders, and save portfolio snapshots to your demat account.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://souravbaid.com/help/kite-connect">
+<meta property="og:image" content="https://souravbaid.com/play/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap">
+<link rel="stylesheet" href="/site.css?v=5.15.5">
+<script>document.documentElement.classList.add('js')</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Zerodha Kite","description":"Connect Zerodha with your own Kite Connect API key to see your stocks, mutual funds, SIPs and orders, and save portfolio snapshots to your demat account.","url":"https://souravbaid.com/help/kite-connect","inLanguage":"en-IN","about":{"@type":"SoftwareApplication","name":"Arth","operatingSystem":"Android","applicationCategory":"FinanceApplication","url":"https://souravbaid.com","downloadUrl":"https://play.google.com/store/apps/details?id=com.souravbaid.arth"},"author":{"@type":"Person","name":"Sourav Baid"},"keywords":"Kite Connect, Zerodha, Kite, demat, portfolio, holdings, mutual fund, SIP, orders, positions, API key, API secret, TOTP, broker, integration, BYOK, snapshot"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Arth","item":"https://souravbaid.com/"},{"@type":"ListItem","position":2,"name":"Help","item":"https://souravbaid.com/help"},{"@type":"ListItem","position":3,"name":"Zerodha Kite","item":"https://souravbaid.com/help/kite-connect"}]}]}</script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="w nav-r">
+    <button class="ham-btn" id="ham-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
+      <span class="ham-icon"><span></span><span></span><span></span></span>
+    </button>
+    <a href="/" class="logo" aria-label="Arth home">
+      <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+      <span class="logo-n">Arth</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/features" class="nav-link">Features</a>
+      <a href="/whats-new" class="nav-link">What's new</a>
+      <a href="/faq" class="nav-link">FAQ</a>
+      <a href="/help" class="nav-link" aria-current="page">Help</a>
+      <a href="/contact" class="nav-link">Contact</a>
+    </div>
+    <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8a1 1 0 0 0 1.52.85l13.7-8.4a1 1 0 0 0 0-1.7L6.52 2.75A1 1 0 0 0 5 3.6z"/></svg>
+      Get Arth
+    </a>
+  </div>
+  <div class="mob-menu" id="mob-menu">
+    <div class="w">
+      <a href="/" class="mob-link">Home
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/features" class="mob-link">Features
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/whats-new" class="mob-link">What's new
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/faq" class="mob-link">FAQ
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/help" class="mob-link" aria-current="page">Help
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+      <a href="/contact" class="mob-link">Contact
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<section class="page-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="w">
+    <div class="sec-lbl"><a href="/help">Help</a> · Accounts and balances</div>
+    <h1>Zerodha Kite</h1>
+    <p>Connect Zerodha with your own Kite Connect API key to see your stocks, mutual funds, SIPs and orders, and save portfolio snapshots to your demat account.</p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:8px">
+  <div class="w">
+    <article class="doc">
+<p>Connect your Zerodha account to see your holdings inside Arth and save their value to your demat account. The connection is <strong>read-only</strong> - Arth can't place orders or move money.</p>
+<h2 id="set-it-up-step-by-step">Set it up, step by step</h2>
+<p>Arth connects with <strong>your own</strong> Kite Connect API key (&quot;bring your own key&quot;). There is no shared Arth server in between. The same steps are on the Zerodha connect screen, with Copy buttons.</p>
+<p><strong>Create your app</strong></p>
+<ol><li>Open <strong>developers.kite.trade/apps</strong> and sign up or log in. This login can be separate from your Zerodha trading login.</li><li>Choose a plan. Zerodha lists Personal as free, and it includes your holdings. Check their current pricing before you pay for anything.</li><li>Go to <strong>My Apps</strong> and tap <strong>Create New App</strong>. If the form asks for anything else, fill that in as it asks.<ul><li><strong>App Name:</strong> <code>Arth</code></li><li><strong>Zerodha Client ID:</strong> your Zerodha user ID, such as AB1234</li><li><strong>Redirect URL:</strong> <code>https://127.0.0.1</code>. Enter it exactly. Your login stays on your phone.</li><li><strong>Postback URL:</strong> leave blank</li></ul></li><li>Save the app, then copy its <strong>API Key</strong> and <strong>API Secret</strong>.</li></ol>
+<p><strong>Get your TOTP key (optional)</strong></p>
+<p>Only needed if you want Arth to fill in the 6-digit code at login. Otherwise skip this and type the code yourself.</p>
+<ol><li>In Kite, tap your Client ID, then <strong>My profile</strong> or <strong>Settings</strong>, then <strong>Password &amp; Security</strong>.</li><li>Tap <strong>Enable External TOTP</strong> and enter the OTP sent to your email.</li><li>Tap <strong>Can't scan?</strong> and copy the key. Save it in the <strong>TOTP key</strong> field in Arth, and add it to your authenticator app as a time-based key.</li><li>To finish, enter the 6-digit code from your authenticator app and your Kite password, then tap <strong>Enable</strong>.</li></ol>
+<p>Already using TOTP? Use the key you saved when you set it up. If you don't have it, leave <strong>TOTP key</strong> blank.</p>
+<p><strong>Connect</strong></p>
+<ol><li><strong>Settings tab → Connections → Zerodha.</strong> Enter your <strong>API Key</strong> and <strong>API Secret</strong>.</li><li>Optional: add your <strong>User ID</strong>, <strong>Password</strong> and <strong>TOTP key</strong> under <strong>Zerodha login</strong>. Arth fills them in on Zerodha's page, and you still tap Login yourself.</li><li>Read the card, tick the box and tap <strong>Connect</strong>. Zerodha's own login page opens, so log in there.</li><li>Link your demat account, then tap <strong>Update snapshot with these values</strong>.</li></ol>
+<p>Zerodha asks you to log in again each day. That's Zerodha's rule, and it applies to every app that connects to Kite.</p>
+<h2 id="where-your-credentials-go">Where your credentials go</h2>
+<ul><li>Your API key, API secret and login are stored <strong>encrypted on this phone</strong>.</li><li>You sign in on Zerodha's own page, and Arth talks <strong>directly to Zerodha</strong>. Your API secret itself is never sent - only a one-way checksum made from it.</li><li>The login fill only happens on kite.zerodha.com.</li><li>Credentials are <strong>not in backups</strong>. Tap <strong>Save to Vault</strong> so the <a href="/help/vault">Vault</a> (which is backed up) keeps a copy. After a restore, use <strong>Fill from Vault</strong> to reconnect.</li></ul>
+<h2 id="what-you-ll-see">What you'll see</h2>
+<p>After connecting, the Zerodha screen shows:</p>
+<ul><li><strong>Summary</strong> - current value, invested, P&amp;L and available funds.</li><li><strong>Stocks</strong> and <strong>Mutual funds</strong> - one row each with quantity, average price, latest price or NAV, value and P&amp;L. Mutual funds show the date of the NAV so you can spot a stale value.</li><li><strong>Open positions</strong>, <strong>Active SIPs</strong>, <strong>Recent stock orders</strong> and <strong>Recent MF orders</strong>.</li></ul>
+<p>Search by name or symbol, and sort by Value, P&amp;L, P&amp;L % or Name. Arth remembers your sort.</p>
+<h2 id="save-the-value-to-your-demat-account">Save the value to your demat account</h2>
+<ol><li>The first time, tap <strong>Link demat account</strong> and pick your Zerodha demat account. Arth tries to match it automatically by your BO number.</li><li>Tap <strong>Update snapshot with these values</strong>. Arth saves today's <strong>portfolio value</strong> and <strong>funds</strong> (idle cash) together to that demat account.</li></ol>
+<p>The snapshot feeds the Investments card, your demat account, and <a href="/help/balance-sheet">Net Worth</a>.</p>
+<h2 id="daily-login">Daily login</h2>
+<p>Zerodha ends every Kite Connect session at around <strong>6 AM</strong> each day. When the session has expired, the screen asks you to <strong>Reconnect</strong>. With your login saved, reconnecting is a couple of taps, and Arth syncs straight after.</p>
+<h2 id="disconnecting">Disconnecting</h2>
+<p>Tap <strong>Disconnect Kite</strong> at the bottom of the Zerodha screen. Arth removes the session. Your API key stays saved so reconnecting is quick; tap <strong>Clear</strong> on the credentials screen to remove it. To revoke Arth's access completely, delete the app in the Kite Connect developer console.</p>
+<h2 id="common-situations">Common situations</h2>
+<p><strong>&quot;Token is invalid or has expired.&quot;</strong> Your daily session has ended. Tap <strong>Reconnect</strong>.</p>
+<p><strong>&quot;Connect fails straight away.&quot;</strong> Check the API key and API secret are copied exactly, with no extra spaces, and that the redirect URL is set in your Kite Connect app.</p>
+<p><strong>&quot;My demat value didn't change.&quot;</strong> Syncing only shows the numbers. Tap <strong>Update snapshot with these values</strong> to save them to your demat account.</p>
+<p><strong>&quot;I don't have Kite Connect.&quot;</strong> You can still track the account - record a snapshot yourself on the demat account screen.</p>
+<h2 id="related">Related</h2>
+<ul><li><a href="/help/investments">Investments and fixed deposits</a></li><li><a href="/help/angel-one">Angel One</a></li><li><a href="/help/upstox">Upstox</a></li><li><a href="/help/dhan">Dhan</a></li><li><a href="/help/zebpay">Zebpay</a></li><li><a href="/help/vault">Vault - storing credentials and passwords</a></li><li><a href="/help/balance-sheet">Net Worth</a></li></ul>
+<h2 id="questions-this-answers">Questions this answers</h2>
+<ul class="doc-q"><li>How do I link Zerodha to Arth?</li><li>Kite Connect setup</li><li>Zerodha integration</li><li>Kite Connect API key</li><li>Where do I find the API secret?</li><li>Redirect URL for Kite Connect</li><li>Token is invalid or has expired</li><li>Failed to initiate Kite login</li></ul>
+<p class="doc-back"><a href="/help">All help articles</a> · <a href="/faq">FAQ</a> · <a href="/contact">Ask a question</a></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:0">
+  <div class="w">
+    <div class="mini-cta">
+      <div>
+        <h2>Ready to try it?</h2>
+        <p>Free on Google Play. iPhone is built and in testing.</p>
+      </div>
+      <a href="https://play.google.com/store/apps/details?id=com.souravbaid.arth" target="_blank" rel="noopener" class="play-badge"><img src="/brand/get-it-on-google-play.png" alt="Get it on Google Play" width="186" height="72"></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div class="ft-br">
+        <img src="/favicon.png" alt="" class="logo-m" width="34" height="34">
+        <div>
+          <div class="ft-n">Arth</div>
+          <div class="ft-t">Your finances. Your way.</div>
+        </div>
+      </div>
+      <div class="ft-lk">
+        <a href="/">Home</a>
+        <a href="/features">Features</a>
+        <a href="/whats-new">What's new</a>
+        <a href="/faq">FAQ</a>
+        <a href="/help">Help</a>
+        <a href="/legal#privacy">Privacy Policy</a>
+        <a href="/legal#terms">Terms of Use</a>
+        <a href="/contact">Contact</a>
+        <a href="/design-system">Design System</a>
+      </div>
+    </div>
+    <p class="ft-cp">© 2026 Sourav Baid · Arth is a personal project and is not affiliated with any financial institution. App screens show sample data.</p>
+  </div>
+</footer>
+<script src="/site.js?v=4.45.0" defer></script>
+</body>
+</html>

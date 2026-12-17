@@ -1,6 +1,11 @@
 # Play Store Listing — Arth
 
-Text for Play Console → Grow users → Store presence → Main store listing. Live text was last updated through the Play API on 9 December 2026. **The name, short description, first paragraph and Data safety line below are proposed (10 December 2026) and not yet live**: they put the words people search for ("SMS expense tracker", "expense tracker", "money manager") where Play reads them, and explain the Data safety label. Push them through the Play API once approved; keep the two in step.
+Text for Play Console → Grow users → Store presence → Main store listing (English, the default language). The Hindi listing is in `PLAY_STORE_LISTING.hi-IN.md`.
+
+**Push both with `node scripts/update-play-listing.mjs`** (add `--dry-run` first: it checks lengths and shows what would change). The script reads the App name, Short description and Full description sections below, so keep those three headings and put notes only in lines that start with "(".
+
+Status (17 December 2026): live title is "Arth: Spend & Earnings Tracker" and Play India shows 10+ downloads. Arth ranks #1–#3 for "arth", "arth money" and "arth finance", but is outside the top 12 for "sms expense tracker" and the top 30 for "expense tracker india". The text below (approved 17 Dec, the name stays Arth) puts the searched words where Play weighs them: the name, the short description and the first paragraph. Everywhere (Play, website, social posts) Arth is described the same way, "Arth, a private SMS expense tracker for India", so search engines and AI assistants tell it apart from the other apps called Arth.
+
 Play's Metadata policy: no "best/#1" claims, no keyword stuffing, no other companies' logos in graphics,
 and (SMS policy) the features that need SMS access must be prominent in the description.
 
@@ -8,15 +13,15 @@ and (SMS policy) the features that need SMS access must be prominent in the desc
 
 Arth: SMS Expense Tracker
 
-(Was "Arth - Your Finance, Your Way". On Play India, "sms expense tracker" is the one search where small apps rank: the #1 result had 5K+ installs on 10 Dec 2026, and Arth's old name held none of the searched words.)
+(Live now: "Arth: Spend & Earnings Tracker". Before that, "Arth - Your Finance, Your Way". On Play India, "sms expense tracker" is the one search where small apps rank: the #1 result had 5K+ installs on 10 Dec 2026. "Earnings tracker" is barely searched.)
 
 ## Short description (max 80)
 
-Expense tracker & money manager from bank SMS & screenshots. No login, no ads.
+Expense tracker & money manager from bank SMS & UPI alerts. No login, no ads.
 
 ## Full description (max 4,000)
 
-Arth is an SMS expense tracker and money manager that brings your financial life into one private app. It reads the transaction alerts your bank already sends you, on your phone, and turns them into accounts, budgets, loans, goals and net worth that stay up to date by themselves. No bank login, no account to create, no ads, and nothing leaves your phone unless you choose to share it.
+Arth is a private SMS expense tracker and money manager for India. It reads the bank, card and UPI transaction alerts you already get, on your phone, and turns them into accounts, budgets, loans, goals and net worth that stay up to date by themselves. No bank login, no account to create, no ads, and nothing leaves your phone unless you choose to share it.
 
 SPEND WITH INTENT
 • Every bank, card and UPI alert becomes a transaction. Catch Up lets you swipe through new ones: approve, fix the merchant or split it with someone, right on the card
@@ -32,6 +37,7 @@ SEE IT ALL IN ONE PLACE
 • A financial health grade with the key numbers behind it and a full report
 • Insights that flag overspending, rising costs and idle cash, with drill-downs by merchant, month and category
 • Year-over-year comparisons for your financial year (April to March)
+• Year in review: your year as a story, with a poster to share
 
 PLAN AHEAD
 • A yearly financial plan built from your income, expenses, investments and goals
@@ -55,7 +61,7 @@ INVESTMENTS (OPTIONAL)
 Connect your own Zerodha Kite, Angel One or Zebpay API key to see holdings beside everything else, synced daily, with value charts, projections and realised gains. Read-only: Arth never places orders or moves money. Arth is not affiliated with any broker.
 
 BANK EMAILS (OPTIONAL, ANDROID)
-Forward bank emails to a separate Gmail address and Arth reads them too: alerts are checked against your SMS, fuller details are offered in Catch Up, payments only the email shows are added for review, and statements are reconciled. Read-only, straight from Gmail to your phone.
+Forward bank emails to a separate Gmail address and Arth reads them too: alerts are checked against your SMS, payments only the email shows are added for review, and statements are reconciled. Read-only, straight from Gmail to your phone.
 
 PRIVATE BY DESIGN
 • No sign-up. Data lives on your phone; households sync end-to-end encrypted

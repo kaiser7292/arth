@@ -185,6 +185,14 @@ Key: `C:\Users\soura\.arth\play-service-account.json` (or the path in `ARTH_PLAY
 
 ---
 
+### Store listing text (name and descriptions)
+
+The listing text lives in `docs/PLAY_STORE_LISTING.md` (English, the default language) and `docs/PLAY_STORE_LISTING.hi-IN.md` (Hindi). After changing either, run `node scripts/update-play-listing.mjs --dry-run` (checks Play's 30/80/4,000 limits and shows what would change), then without `--dry-run` to publish. It uses the same service-account key as the upload. Screenshots and graphics are changed in Play Console.
+
+### Website help pages
+
+`souravbaid.com/help` is made from the in-app help articles. After editing an article in `assets/docs/articles/`, run `node scripts/build-docs-index.mjs && node scripts/build-help-site.mjs`: it rewrites `docs/help/`, `docs/llms.txt`, `docs/llms-full.txt` and `docs/sitemap.xml`.
+
 ## Demo build (store screenshots)
 
 A separate "Arth Demo" app (`com.souravbaid.arth.demo`) with **Settings → Demo build → Load sample data**, which fills a fresh install with fictional accounts, three months of transactions, budgets, a loan, goals and a Hisaab (`services/demo-data.ts`). It installs next to the real Arth and never touches its data. Never publish it.

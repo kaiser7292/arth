@@ -710,3 +710,31 @@ footer{background:var(--dark-bg);padding-block:24px}
 .grp-g:has(.phone.shot){grid-template-columns:1fr 320px}
 .grp:nth-of-type(even) .grp-g:has(.phone.shot){grid-template-columns:320px 1fr}
 @media(max-width:860px){.grp-g:has(.phone.shot),.grp:nth-of-type(even) .grp-g:has(.phone.shot){grid-template-columns:1fr}}
+
+/* ── Help articles (docs/help, made by scripts/build-help-site.mjs) ── */
+.sec-lbl a{color:inherit;text-decoration:none}
+.doc{max-width:760px;line-height:1.75;color:var(--text)}
+.doc h2{font-family:'Outfit',sans-serif;font-size:1.35rem;font-weight:600;letter-spacing:-.01em;margin:36px 0 10px;scroll-margin-top:90px}
+.doc h3,.doc h4{font-family:'Outfit',sans-serif;font-size:1.08rem;font-weight:600;margin:26px 0 8px;scroll-margin-top:90px}
+.doc p{margin:0 0 14px}
+.doc ul,.doc ol{margin:0 0 16px;padding-left:22px}
+.doc li{margin:4px 0}
+.doc li>ul,.doc li>ol{margin:4px 0 6px}
+.doc a{color:var(--brand)}
+.doc code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--brand-ghost);padding:1px 5px;border-radius:5px}
+.doc pre{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;overflow-x:auto;margin:0 0 16px}
+.doc pre code{background:none;padding:0;font-size:.85rem;line-height:1.6}
+.doc blockquote{margin:0 0 16px;padding:10px 16px;border-left:3px solid var(--brand);background:var(--surface2);border-radius:0 10px 10px 0}
+.doc blockquote p:last-child{margin-bottom:0}
+.doc-tbl{overflow-x:auto;margin:0 0 16px}
+.doc table{border-collapse:collapse;width:100%;font-size:.92rem}
+.doc th,.doc td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
+.doc th{background:var(--surface2);font-weight:600}
+.doc-q{color:var(--muted)}
+.doc-back{margin-top:32px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted)}
+.doc-idx>*{max-width:860px}
+.doc-idx ul{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:2px}
+.doc-idx li{padding:10px 0;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:2px}
+.doc-idx li a{font-weight:600;color:var(--text);text-decoration:none}
+.doc-idx li a:hover{color:var(--brand)}
+.doc-idx li span{color:var(--muted);font-size:.92rem;line-height:1.55}
