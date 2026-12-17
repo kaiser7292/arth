@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<!--
+  The stage for Arth's promo video: the Year in Review preview (an invented year) in a phone,
+  captions beside it, an end card. scripts/promo/record.mjs plays and records it; see there.
+  ?o=land (1920x1080) or ?o=port (1080x1920). Timings follow the music: 112 BPM, a bar is 2.143 s.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap">
+<style>
+  :root { --bg:#14110E; --ink:#F4EDE1; --soft:rgba(244,237,225,.66); --gold:#E9B872; }
+  * { box-sizing:border-box; margin:0; }
+  html, body { width:100%; height:100%; background:var(--bg); overflow:hidden; }
+  body { font-family:'DM Sans',sans-serif; color:var(--ink); }
+  .glow { position:absolute; inset:0; background:
+      radial-gradient(60% 70% at 30% 50%, rgba(233,184,114,.10), transparent 70%),
+      radial-gradient(50% 60% at 80% 30%, rgba(224,122,95,.08), transparent 70%); }
+  .phone { position:absolute; width:390px; height:844px; border-radius:54px; overflow:hidden;
+      box-shadow:0 0 0 10px #0B0A08, 0 0 0 11px rgba(244,237,225,.16), 0 40px 90px rgba(0,0,0,.6); transform-origin:top left; background:#14110E; }
+  .phone iframe { width:390px; height:844px; border:0; display:block; }
+  .cap { position:absolute; }
+  .eyebrow { font-family:'Outfit',sans-serif; font-weight:700; letter-spacing:.22em; font-size:11px; color:var(--gold); text-transform:uppercase; }
+  .head { font-family:'Outfit',sans-serif; font-weight:600; letter-spacing:-.02em; line-height:1.08; margin-top:12px; }
+  .sub { color:var(--soft); line-height:1.5; margin-top:12px; }
+  .line { transition:opacity .6s ease, transform .7s cubic-bezier(.2,.8,.2,1); opacity:0; transform:translateY(14px); }
+  .line.on { opacity:1; transform:none; }
+  .line.d1 { transition-delay:.12s } .line.d2 { transition-delay:.24s }
+  .end { position:absolute; inset:0; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+      opacity:0; transition:opacity .9s ease; }
+  .end.on { opacity:1; }
+  .end img.logo { width:96px; height:96px; border-radius:24px; }
+  .end .name { font-family:'Outfit',sans-serif; font-weight:700; font-size:54px; letter-spacing:-.03em; margin-top:18px; }
+  .end .what { font-family:'Outfit',sans-serif; font-weight:600; font-size:22px; color:var(--gold); margin-top:4px; }
+  .end .facts { color:var(--soft); font-size:16px; margin-top:16px; }
+  .end img.badge { height:52px; margin-top:26px; }
+
+  /* Landscape: 960x540 CSS px, recorded at 2x. */
+  body.land .phone { left:150px; top:36px; transform:scale(.555); }
+  body.land .cap { left:440px; top:0; bottom:0; width:440px; display:flex; flex-direction:column; justify-content:center; }
+  body.land .head { font-size:44px; }
+  body.land .sub { font-size:18px; max-width:380px; }
+
+  /* Portrait: 540x960 CSS px, recorded at 2x. */
+  body.port .phone { left:120px; top:300px; transform:scale(.77); }
+  body.port .cap { left:40px; right:40px; top:70px; height:210px; display:flex; flex-direction:column; justify-content:flex-end; text-align:center; align-items:center; }
+  body.port .head { font-size:38px; }
+  body.port .sub { font-size:17px; max-width:420px; }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="phone"><iframe id="story" src="http://localhost:8090/year-review-paper?page=0&clean=1"></iframe></div>
+<div class="cap">
+  <div class="eyebrow line" id="eb"></div>
+  <div class="head line d1" id="hd"></div>
+  <div class="sub line d2" id="sb"></div>
+</div>
+<div class="end" id="end">
+  <img class="logo" src="/docs/favicon.png" alt="">
+  <div class="name">Arth</div>
+  <div class="what">SMS Expense Tracker</div>
+  <div class="facts">Private &nbsp;·&nbsp; No bank login &nbsp;·&nbsp; No ads &nbsp;·&nbsp; Free</div>
+  <img class="badge" src="/docs/brand/get-it-on-google-play.png" alt="Get it on Google Play">
+</div>
+<script>
+  const o = new URLSearchParams(location.search).get('o') || 'land';
+  document.body.classList.add(o);
+  const BAR = 60 / 112 * 4;
+  // [page in the story, bars on screen, eyebrow, headline, line under it]
+  const SCENES = [
+    [0, 2, 'Arth · Year in review', 'Your year,<br>one line a day.', 'Every day you spent, drawn round the year.'],
+    [1, 2, 'Money', 'Every rupee,<br>counted for you.', 'Read from your bank and UPI SMS, right on your phone.'],
+    [3, 2, 'Habits', 'Know your<br>money habits.', 'Your busiest hour, day and place to spend.'],
+    [4, 2, 'Where it went', 'See where<br>it all went.', 'Categories, favourite shops, the biggest spend.'],
+    [6, 2, 'Where it went', 'The place you<br>kept going back to.', 'Counted the way a shopkeeper would.'],
+    [9, 2, 'Habits', 'Celebrate the<br>quiet days.', 'Days you spent nothing, and your longest run.'],
+    [13, 2, 'Goals', 'Goals met.<br>And missed.', 'Plans, milestones and net worth, all in one place.'],
+    [16, 2, 'Arth did the work', 'Hours of typing,<br>saved.', 'No bank login. Nothing leaves your phone.'],
+    [17, 2, 'Share', 'Share your year.', 'One page to send. Amounts hidden unless you choose.'],
+  ];
+  const story = document.getElementById('story');
+  window.ready = false;
+  addEventListener('message', (e) => { if (e.data && e.data.previewReady) window.ready = true; });
+  function caption(eb, hd, sb) {
+    const els = [document.getElementById('eb'), document.getElementById('hd'), document.getElementById('sb')];
+    els.forEach((el) => el.classList.remove('on'));
+    setTimeout(() => {
+      els[0].textContent = eb; els[1].innerHTML = hd; els[2].textContent = sb;
+      els.forEach((el) => el.classList.add('on'));
+    }, 380);
+  }
+  window.start = function () {
+    let at = 0;
+    SCENES.forEach(([page, bars, eb, hd, sb], k) => {
+      setTimeout(() => {
+        story.contentWindow.postMessage({ page }, '*');
+        caption(eb, hd, sb);
+      }, at * 1000);
+      at += bars * BAR;
+    });
+    setTimeout(() => document.getElementById('end').classList.add('on'), at * 1000);
+    return at + 4;
+  };
+</script>
+</body>
+</html>
