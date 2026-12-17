@@ -40,7 +40,7 @@ jest.mock("../../services/net-worth-history", () => ({
   }),
 }));
 
-import { buildShareLines, buildYearReview, getReadyReviewFY } from "../../services/reports/year-review";
+import { buildShareLines, buildYearReview, getReadyReviewFY, purchaseNote } from "../../services/reports/year-review";
 
 function seed() {
   mockSqlite = new DatabaseSync(":memory:");
@@ -52,8 +52,10 @@ function seed() {
       merchant_name TEXT, raw_merchant_name TEXT, source TEXT DEFAULT 'manual',
       nature TEXT, status TEXT DEFAULT 'approved', deleted_at TEXT, reclassified_as_transfer INTEGER,
       refund_of_expense_id TEXT, credit_kind TEXT, money_event TEXT, date TEXT, created_at TEXT,
-      split_original_amount REAL, transaction_time TEXT, payment_mode_id TEXT, raw_source_text TEXT
+      split_original_amount REAL, description TEXT, transaction_time TEXT, payment_mode_id TEXT, raw_source_text TEXT
     );
+    CREATE TABLE investment_buckets (id TEXT, user_id TEXT, name TEXT, annual_target REAL, current_contributed REAL, is_active INTEGER DEFAULT 1, financial_year TEXT, sort_order INTEGER DEFAULT 0);
+    CREATE TABLE life_milestones (id TEXT, user_id TEXT, name TEXT, target_amount REAL, current_saved REAL, target_date TEXT, monthly_contribution_planned REAL, is_completed INTEGER DEFAULT 0, completed_date TEXT, sort_order INTEGER DEFAULT 0, start_financial_year TEXT, duration_years INTEGER, duration_months INTEGER);
     CREATE TABLE payment_modes (id TEXT PRIMARY KEY, user_id TEXT, name TEXT, type TEXT);
     CREATE TABLE reconciliation_sessions (id TEXT, account_id TEXT, status TEXT, created_at TEXT, completed_at TEXT, deleted_at TEXT);
     CREATE TABLE expense_investment_links (id TEXT, expense_id TEXT, contribution_amount REAL);
@@ -110,6 +112,7 @@ describe("buildYearReview", () => {
 
     expect(r.savings?.source).toBe("flows");
     expect(r.savings?.ratePct).toBeCloseTo(38.6, 1);
+    expect(r.savings).toMatchObject({ income: 100000, saved: 38600 });
 
     expect(r.categories[0].name).toBe("Rent");
     expect(r.merchants.byVisits[0]).toMatchObject({ name: "Swiggy", count: 3 });
@@ -146,7 +149,7 @@ describe("the story's day, hour and payment pictures", () => {
     const r = await buildYearReview("u1", 2025, "2026-05-01");
     expect(r.daily.map((d) => d.date)).toEqual(["2025-04-05", "2025-05-05", "2025-05-10", "2025-06-11", "2025-06-20"]);
     expect(r.daily[3].amount).toBe(500); // refund taken off
-    expect(r.biggestPurchase).toMatchObject({ amount: 30000, name: "Landlord", date: "2025-04-05" });
+    expect(r.biggestPurchase).toMatchObject({ amount: 30000, name: "Landlord", item: null, date: "2025-04-05" });
     // 365 days in FY 2025-26, 5 with spending; the longest gap runs from 21 Jun to 31 Mar.
     expect(r.noSpend.days).toBe(360);
     expect(r.noSpend.longest).toBe(284);
@@ -178,6 +181,60 @@ describe("the story's day, hour and payment pictures", () => {
     expect(r.isComplete).toBe(false);
     expect(r.totals.spent).toBe(61400);
     expect(r.months).toHaveLength(12);
+  });
+});
+
+describe("goals and milestones", () => {
+  it("marks goals and milestones met, missed or still running", async () => {
+    seed();
+    mockSqlite.exec(`
+      INSERT INTO investment_buckets (id, user_id, name, annual_target, current_contributed, financial_year) VALUES
+        ('b1', 'u1', 'Emergency fund', 100000, 120000, '2025-26'),
+        ('b2', 'u1', 'Equity', 200000, 50000, '2025'),
+        ('b3', 'u1', 'Next year', 50000, 0, '2026-27');
+      INSERT INTO life_milestones (id, user_id, name, target_amount, current_saved, target_date, is_completed, completed_date) VALUES
+        ('m1', 'u1', 'Goa trip', 80000, 80000, '2026-06-01', 1, '2025-12-20'),
+        ('m2', 'u1', 'Laptop', 150000, 90000, '2025-09-30', 0, NULL),
+        ('m3', 'u1', 'House', 5000000, 100000, '2030-01-01', 0, NULL);
+    `);
+    const r = await buildYearReview("u1", 2025, "2026-05-01");
+    expect(r.goals.map((g) => [g.name, g.status])).toEqual([
+      ["Emergency fund", "met"],
+      ["Equity", "missed"],
+      ["Goa trip", "met"],
+      ["Laptop", "missed"],
+    ]);
+    expect(buildShareLines(r, true, String).find((l) => l.label === "Goals met")?.value).toBe("2 of 4");
+
+    // The same FY while it runs: a goal short of its target is still going.
+    const running = await buildYearReview("u1", 2025, "2025-11-01");
+    expect(running.goals.find((g) => g.name === "Equity")?.status).toBe("going");
+  });
+});
+
+describe("purchaseNote", () => {
+  it("keeps the user's own words about what was bought", () => {
+    seed();
+    expect(purchaseNote("New phone", "Croma")).toBe("New phone");
+    expect(purchaseNote("  Diwali   gifts ", null)).toBe("Diwali gifts");
+  });
+
+  it("leaves out the merchant again, Arth's SMS line and bank narrations", () => {
+    expect(purchaseNote("Croma", "Croma")).toBeNull();
+    expect(purchaseNote("Croma via HDFC (UPI Payment)", "Croma")).toBeNull();
+    expect(purchaseNote("Swiggy via ICICI", "Bundl Technologies")).toBeNull();
+    expect(purchaseNote("UPI/452100991/CROMA/okaxis", "Croma")).toBeNull();
+    expect(purchaseNote("NEFT-HDFC-RENT", null)).toBeNull();
+    expect(purchaseNote("CC bill payment", null)).toBeNull();
+    expect(purchaseNote("", "Croma")).toBeNull();
+    expect(purchaseNote(null, "Croma")).toBeNull();
+  });
+
+  it("names the purchase on the biggest spend when its description says it", async () => {
+    seed();
+    mockSqlite.exec(`UPDATE expenses SET description = 'Deposit for the new flat' WHERE id = 'e1';`);
+    const r = await buildYearReview("u1", 2025, "2026-05-01");
+    expect(r.biggestPurchase).toMatchObject({ item: "Deposit for the new flat", name: "Landlord" });
   });
 });
 

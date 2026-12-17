@@ -39,7 +39,7 @@ function inventedReview(): YearReview {
     endDate: "2026-12-17",
     isComplete: false,
     totals: { spent, moneyIn: 1640000, txCount: 2184, smsCount: 1911 },
-    savings: { ratePct: 31.4, targetPct: 30, saved: 515000, prevRatePct: 24, source: "plan" },
+    savings: { ratePct: 31.4, targetPct: 30, saved: 515000, income: 1640000, prevRatePct: 24, source: "plan" },
     netWorth: {
       start: 2400000,
       end: 3180000,
@@ -73,9 +73,15 @@ function inventedReview(): YearReview {
     hours: [2, 1, 0, 0, 0, 1, 3, 9, 22, 31, 26, 24, 38, 41, 29, 24, 27, 33, 46, 61, 88, 72, 39, 12],
     weekdays: [92, 51, 48, 55, 60, 74, 110].map((v) => v * 1000),
     weekendPct: 37,
-    biggestPurchase: { amount: 48200, name: "Croma", date: "2026-11-08" },
+    biggestPurchase: { amount: 48200, name: "Croma", item: "New phone", date: "2026-11-08" },
     noSpend: { days: 41, longest: 6 },
     paySplit: { upi: spent * 0.64, card: spent * 0.27, other: spent * 0.09 },
+    goals: [
+      { name: "Emergency fund", kind: "goal", target: 200000, done: 210000, status: "met", date: null },
+      { name: "Goa trip", kind: "milestone", target: 80000, done: 80000, status: "met", date: "2026-10-12" },
+      { name: "New laptop", kind: "milestone", target: 150000, done: 96000, status: "missed", date: "2026-09-30" },
+      { name: "Retirement SIP", kind: "goal", target: 360000, done: 270000, status: "going", date: null },
+    ],
     work: { smsCount: 1911, statements: 14, minutesSaved: 1166 },
   };
 }

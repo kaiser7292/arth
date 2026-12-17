@@ -61,10 +61,10 @@ Budget vs actual for 3 or 6 months or the year is on the **Budget tab**: switch 
 Home → Insights → Explore → **Year in review** plays your year as a story, a page at a time, like a well-kept ledger. Tap the right side for the next page, the left for the one before, and hold to pause. The speaker button adds music.
 
 - **The cover** draws your year as one line per day round a circle. The longer the line, the more you spent that day.
-- **Money**: what you spent, the share you kept, and **your hour** (the hour of the day most money left; shown once enough payments carry a time from their SMS).
-- **Where it went**: your top categories, the place you kept going back to, and your biggest single spend.
+- **Money**: what you spent, what you earned and kept (in rupees and as a share), and **your hour** (the hour of the day most money left; shown once enough payments carry a time from their SMS).
+- **Where it went**: your top categories, the place you kept going back to, and your biggest single spend (with what you bought, when the transaction's description says so, else the merchant).
 - **Habits**: your busiest day of the week, days you spent nothing (and your longest run of them), and how you paid: UPI, cards or everything else.
-- **Growth and people**: net worth, money put away, debt paid down, and Hisaab settled.
+- **Growth and people**: net worth, money put away, debt paid down, **goals and milestones** met, missed or still running, and Hisaab settled. A yearly goal is met once its contributions reach the target; a life milestone is met when you mark it done (or it is fully saved) and missed when its due date passes short. A calendar year shows the goals of the financial year it ends in.
 - **Arth did the work**: payments read from your SMS and statements reconciled, with the typing time that saved (about half a minute a payment, a quarter hour a statement).
 
 A page with nothing to say is left out. Switch between **Jan–Dec** and **Financial year** with the button at the top, then pick the year. In December and early January it opens on the calendar year.

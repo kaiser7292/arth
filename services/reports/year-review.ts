@@ -13,6 +13,7 @@ import { getSpendingRows, SPENDING_WHERE } from "@/services/analytics/spending-r
 import { effectiveAmountSql } from "@/services/expense-effective-amount";
 import { MONEY_IN_FROM } from "@/services/money-in-sql";
 import { getSavingsSnapshot } from "@/services/savings-tracker";
+import { getMilestoneEffectiveDueDate, type LifeMilestone } from "@/services/life-milestone";
 import { getNetWorthHistory, prevMonth, type NetWorthPoint } from "@/services/net-worth-history";
 import { bumpDataVersion, getDataVersion, getFYStartMonth } from "@/services/settings";
 import { settingsStorage } from "@/services/storage";
@@ -48,6 +49,18 @@ export interface YearReviewPaySplit {
   other: number;
 }
 
+/** A yearly goal (investment bucket) or a life milestone, and how the year left it. */
+export interface YearReviewGoal {
+  name: string;
+  kind: "goal" | "milestone";
+  target: number;
+  done: number;
+  /** met: reached (or completed) · missed: its year or due date passed short · going: still running. */
+  status: "met" | "missed" | "going";
+  /** A milestone's completion or due date. */
+  date: string | null;
+}
+
 export interface YearReview {
   /** The FY's starting year, or the calendar year when `calendar`. */
   fyYear: number;
@@ -69,6 +82,8 @@ export interface YearReview {
     ratePct: number;
     targetPct: number | null;
     saved: number;
+    /** What came in: the plan's income received, or money in for "flows". */
+    income: number;
     prevRatePct: number | null;
     /** "plan" = from the yearly plan's income; "flows" = money in − spent. */
     source: "plan" | "flows";
@@ -91,10 +106,13 @@ export interface YearReview {
   weekdays: number[];
   /** Share of spending on Saturdays and Sundays, 0–100. */
   weekendPct: number;
-  biggestPurchase: { amount: number; name: string; date: string } | null;
+  /** `item` is what was bought, when the description says so in the user's own words; `name` is the merchant. */
+  biggestPurchase: { amount: number; name: string; item: string | null; date: string } | null;
   /** Days in the year so far with no spending at all, and the longest run of them. */
   noSpend: { days: number; longest: number };
   paySplit: YearReviewPaySplit | null;
+  /** Yearly goals and life milestones that were due, reached or running in the period; empty when none. */
+  goals: YearReviewGoal[];
   /** What Arth did on its own: transactions read from SMS, statements reconciled, the time that saved. */
   work: { smsCount: number; statements: number; minutesSaved: number };
 }
@@ -324,6 +342,25 @@ interface StoryRow {
   account_type: string | null;
   upi_hint: number;
   name: string | null;
+  description: string | null;
+}
+
+/**
+ * What a payment's description says was bought, or null when it says nothing of the kind: empty,
+ * just the merchant again, the "Merchant via Bank (UPI Payment)" line Arth writes for an SMS, or a
+ * bank narration ("UPI/4521/..."). Only the user's own words ("New phone", "Diwali gifts") pass.
+ */
+export function purchaseNote(description: string | null | undefined, merchant: string | null | undefined): string | null {
+  const d = (description ?? "").trim().replace(/\s+/g, " ");
+  if (!d || d.length > 60) return null;
+  const m = (merchant ?? "").trim().toLowerCase();
+  const low = d.toLowerCase();
+  if (m && (low === m || low.startsWith(`${m} via `) || low.startsWith(`${m} (`))) return null;
+  if (/ via [a-z]/i.test(d) || /\((upi|nach|standing|upcoming|emi|amount due|refund|card|atm|neft|imps)[^)]*\)/i.test(d)) return null;
+  if (/^(upi|neft|imps|rtgs|pos|atm|ach|nach|ecom|bil|mmt|ib|to|by)\b[\s/:-]/i.test(d)) return null;
+  if (/\d{5,}/.test(d) || (d.match(/\//g) ?? []).length >= 2) return null;
+  if (/^(cc bill payment|credit card bill payment|payment|purchase|debit|transfer|expense)$/i.test(d)) return null;
+  return d;
 }
 
 /** One pass over the year's spending for the story's day, hour, weekday and payment pictures. */
@@ -333,7 +370,7 @@ async function storyRows(userId: string, startDate: string, endDate: string): Pr
         (SELECT pm.type FROM payment_modes pm WHERE pm.id = expenses.payment_mode_id) AS mode,
         (SELECT fa.account_type FROM financial_accounts fa WHERE fa.id = expenses.account_id) AS account_type,
         CASE WHEN raw_source_text LIKE '%UPI%' THEN 1 ELSE 0 END AS upi_hint,
-        COALESCE(merchant_name, raw_merchant_name) AS name
+        COALESCE(merchant_name, raw_merchant_name) AS name, description
       FROM expenses
       WHERE user_id = ? AND date >= ? AND date <= ? AND ${SPENDING_WHERE};`,
     userId,
@@ -376,7 +413,7 @@ export function summariseStory(rows: StoryRow[], startDate: string, endDate: str
     }
     const mode = r.mode === "upi" || (!r.mode && r.upi_hint) ? "upi" : r.mode === "credit_card" || r.mode === "debit_card" || (!r.mode && r.account_type === "credit_card") ? "card" : "other";
     pay[mode] += amt;
-    if (!biggest || amt > biggest.amount) biggest = { amount: round2(amt), name: (r.name ?? "").trim(), date: r.date };
+    if (!biggest || amt > biggest.amount) biggest = { amount: round2(amt), name: (r.name ?? "").trim(), item: purchaseNote(r.description, r.name), date: r.date };
   }
   const daily = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, amount]) => ({ date, amount: round2(amount) }));
 
@@ -418,6 +455,53 @@ async function statementsReconciled(userId: string, startDate: string, endDate: 
   return row?.n ?? 0;
 }
 
+/**
+ * Yearly goals of the FY the period ends in, and life milestones reached or due in the period.
+ * A goal is met once its contributions reach the target, missed if its FY ended short. A milestone
+ * is met when marked done (or fully saved) in the period, missed when its due date passed short.
+ */
+async function goalsForYear(userId: string, startDate: string, endDate: string, fyYear: number, fyComplete: boolean): Promise<YearReviewGoal[]> {
+  const db = getDatabase();
+  const fy = String(fyYear);
+  const [buckets, milestones] = await Promise.all([
+    db.getAllAsync<{ name: string; annual_target: number; current_contributed: number }>(
+      `SELECT name, annual_target, current_contributed FROM investment_buckets
+        WHERE user_id = ? AND is_active = 1 AND (financial_year = ? OR financial_year LIKE ?) AND annual_target > 0
+        ORDER BY sort_order ASC;`,
+      userId, fy, `${fy}-%`,
+    ),
+    db.getAllAsync<LifeMilestone>(`SELECT * FROM life_milestones WHERE user_id = ? ORDER BY sort_order ASC;`, userId),
+  ]);
+  const out: YearReviewGoal[] = [];
+  for (const b of buckets) {
+    const done = round2(b.current_contributed ?? 0);
+    out.push({
+      name: b.name,
+      kind: "goal",
+      target: round2(b.annual_target),
+      done,
+      status: done >= b.annual_target ? "met" : fyComplete ? "missed" : "going",
+      date: null,
+    });
+  }
+  for (const m of milestones) {
+    const due = getMilestoneEffectiveDueDate(m);
+    const saved = round2(m.current_saved ?? 0);
+    const reached = m.target_amount > 0 && saved >= m.target_amount;
+    const doneOn = m.is_completed ? m.completed_date?.slice(0, 10) ?? null : null;
+    let status: YearReviewGoal["status"] | null = null;
+    let date: string | null = due;
+    if (doneOn && doneOn >= startDate && doneOn <= endDate) {
+      status = "met";
+      date = doneOn;
+    } else if (!m.is_completed && due && due >= startDate && due <= endDate) {
+      status = reached ? "met" : due < endDate ? "missed" : "going";
+    }
+    if (status) out.push({ name: m.name, kind: "milestone", target: round2(m.target_amount), done: saved, status, date });
+  }
+  return out;
+}
+
 function pointAt(points: NetWorthPoint[], month: string): NetWorthPoint | undefined {
   // The latest point at or before `month`.
   let found: NetWorthPoint | undefined;
@@ -437,9 +521,13 @@ export async function buildYearReview(
   const { startMonth, startDate, endDate, isComplete } = fyDates(fyYear, today, calendar);
   const prev = fyDates(fyYear - 1, today, calendar);
 
-  const [story, statements] = await Promise.all([
+  // A calendar year's goals are the financial year it ends in.
+  const goalFY = calendar ? getCurrentFY(startMonth, new Date(endDate + "T00:00:00")) : fyYear;
+  const goalFYDone = calendar ? fyDates(goalFY, today).isComplete : isComplete;
+  const [story, statements, goals] = await Promise.all([
     storyRows(userId, startDate, endDate).then((rows) => summariseStory(rows, startDate, endDate)),
     statementsReconciled(userId, startDate, endDate).catch(() => 0),
+    goalsForYear(userId, startDate, endDate, goalFY, goalFYDone).catch(() => [] as YearReviewGoal[]),
   ]);
   const [spend, prevSpend, cats, inTotal, inv, settle, history] = await Promise.all([
     summariseSpending(userId, startDate, endDate),
@@ -464,6 +552,7 @@ export async function buildYearReview(
         ratePct: round2(snap.actualSavingsRatePct),
         targetPct: snap.targetSavingsRatePct > 0 ? snap.targetSavingsRatePct : null,
         saved: snap.actualSaved,
+        income: round2(snap.incomeReceived),
         prevRatePct: prevSnap && prevSnap.incomeReceived > 0 ? round2(prevSnap.actualSavingsRatePct) : null,
         source: "plan",
       };
@@ -477,6 +566,7 @@ export async function buildYearReview(
       ratePct: round2(((inTotal - spend.total) / inTotal) * 100),
       targetPct: null,
       saved: round2(inTotal - spend.total),
+      income: round2(inTotal),
       prevRatePct: prevIn > 0 ? round2(((prevIn - prevSpend.total) / prevIn) * 100) : null,
       source: "flows",
     };
@@ -594,6 +684,7 @@ export async function buildYearReview(
     hisaab,
     vsLastYear,
     ...story,
+    goals,
     work: {
       smsCount: spend.smsCount,
       statements,
@@ -690,6 +781,9 @@ export function buildShareLines(
     if (!hideAmounts && r.invested.amount > 0) lines.push({ label: "Invested", value: fmt(r.invested.amount) });
     else if (r.invested.fdsOpened > 0) lines.push({ label: "FDs opened", value: String(r.invested.fdsOpened) });
   }
+  const goalsMet = r.goals.filter((g) => g.status === "met").length;
+  const goalsEnded = r.goals.filter((g) => g.status !== "going").length;
+  if (goalsEnded > 0) lines.push({ label: "Goals met", value: `${goalsMet} of ${goalsEnded}` });
   const hour = topHour(r.hours);
   if (hour != null) lines.push({ label: "Your hour", value: hourLabel(hour) });
   if (r.noSpend.days > 0) lines.push({ label: "No-spend days", value: String(r.noSpend.days) });
