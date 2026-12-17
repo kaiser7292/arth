@@ -73,6 +73,7 @@ function excludeReasonLabel(reason: string | null): string {
     bank_charge: "Bank charge",
     reward_fee: "Reward / fee",
     refund: "Refund",
+    interest: "Interest",
     pre_arth: "Pre-Arth period",
     other: "Other",
   };

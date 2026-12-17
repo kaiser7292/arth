@@ -73,7 +73,7 @@ Import a statement (or let one arrive by email) and Arth pairs each line with yo
 - **Amount can differ by** - exact, ₹1 (usual), ₹5 or ₹10.
 - **Sure match within** - 1 to 5 days (usual 3). **Suggest a match within** - up to 15 days, for card lines that post late.
 - **Statements from email** - only clear pairs (usual), or matched like a statement you import yourself.
-- **Set aside without asking** - cashback, bank charges or interest lines Arth can't match go straight to Excluded.
+- **Set aside without asking** - cashback, bank charges or interest lines Arth can't match go straight to Excluded. Bring one back with Undo and it stays in Missing, also when you tap Match again or import the next statement.
 
 New statements use the rules. For one already open, change a rule and tap **••• → Match again**: it matches what's still Missing, including anything you've added since, and leaves your own matches alone.
 
