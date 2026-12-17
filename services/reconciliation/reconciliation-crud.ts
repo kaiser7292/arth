@@ -7,7 +7,11 @@ export type ReconStatus = "in_progress" | "completed" | "abandoned";
 export type ReconItemStatus = "matched" | "unmatched" | "excluded" | "added";
 export type MatchConfidence = "auto" | "suggested" | "manual";
 export type StmtDirection = "debit" | "credit";
-export type ExcludeReason = "cashback" | "bank_charge" | "reward_fee" | "refund" | "pre_arth" | "other";
+/**
+ * Why a line is set aside. "kept" is the one exception: the owner brought the line back from
+ * Excluded, so it stays unmatched and Match again never sets it aside again by the owner's rules.
+ */
+export type ExcludeReason = "cashback" | "bank_charge" | "reward_fee" | "refund" | "interest" | "pre_arth" | "other" | "kept";
 export type ImportFormat = "pdf" | "xls" | "xlsx";
 
 export type ReconOrigin = "manual" | "share" | "email";
@@ -498,6 +502,19 @@ export async function carryOverWork(fromSessionId: string, toSessionId: string):
     const list = free.get(lineKey(old));
     return list && list.length > 0 ? list.shift()! : null;
   };
+  // Lines the owner's rules set aside on import: a line the owner had brought back ("kept") goes
+  // back to Missing in the new statement too.
+  const ruleSkipped = new Map<string, ReconciliationItem[]>();
+  for (const i of newItems) {
+    if (i.status !== "excluded" || !i.exclude_reason || !["cashback", "bank_charge", "interest"].includes(i.exclude_reason)) continue;
+    const k = lineKey(i);
+    ruleSkipped.set(k, [...(ruleSkipped.get(k) ?? []), i]);
+  }
+  /** For the owner's own work (a match, a kept line): a line the rules set aside counts as free. */
+  const takeForOwner = (old: ReconciliationItem): ReconciliationItem | null => {
+    const list = ruleSkipped.get(lineKey(old));
+    return list && list.length > 0 ? list.shift()! : take(old);
+  };
 
   const used = new Set<string>();
   for (const i of newItems) {
@@ -524,13 +541,14 @@ export async function carryOverWork(fromSessionId: string, toSessionId: string):
     if (old.status === "matched" && (old.matched_expense_id || old.matched_transfer_id)) {
       const ref = old.matched_expense_id ? `expense:${old.matched_expense_id}` : `transfer:${old.matched_transfer_id}`;
       if (used.has(ref)) continue;
-      const target = take(old);
+      const target = takeForOwner(old);
       if (!target) continue;
       await updateItem(target.id, {
         matched_expense_id: old.matched_expense_id,
         matched_transfer_id: old.matched_transfer_id,
         match_confidence: old.match_confidence ?? "manual",
         status: "matched",
+        exclude_reason: null,
       });
       used.add(ref);
       carried++;
@@ -538,6 +556,11 @@ export async function carryOverWork(fromSessionId: string, toSessionId: string):
       const target = take(old);
       if (!target) continue;
       await updateItem(target.id, { status: "excluded", exclude_reason: old.exclude_reason });
+      carried++;
+    } else if (old.status === "unmatched" && old.exclude_reason === "kept") {
+      const target = takeForOwner(old);
+      if (!target) continue;
+      await updateItem(target.id, { status: "unmatched", exclude_reason: "kept" });
       carried++;
     }
   }
@@ -556,19 +579,30 @@ export async function carryOverWork(fromSessionId: string, toSessionId: string):
     if (entries.length === 0 || entries.some((e) => used.has(`${e.kind}:${e.id}`))) continue;
     const targets: ReconciliationItem[] = [];
     for (const l of lines) {
-      const t = take(l);
+      const t = takeForOwner(l);
       if (t) targets.push(t);
     }
+    const putBack = () => {
+      for (const t of targets) {
+        const pool = t.status === "excluded" ? ruleSkipped : free;
+        pool.set(lineKey(t), [t, ...(pool.get(lineKey(t)) ?? [])]);
+      }
+    };
     if (targets.length !== lines.length) {
-      for (const t of targets) free.set(lineKey(t), [t, ...(free.get(lineKey(t)) ?? [])]);
+      putBack();
       continue;
     }
+    // A group matches only Missing lines: lines the rules set aside go back to Missing first.
+    const setAside = targets.filter((t) => t.status === "excluded");
+    for (const t of setAside) await updateItem(t.id, { status: "unmatched", exclude_reason: null });
     try {
       await matchLinesToEntries({ sessionId: toSessionId, lineIds: targets.map((t) => t.id), entries, confidence: lines[0].match_confidence ?? "manual" });
       for (const e of entries) used.add(`${e.kind}:${e.id}`);
       carried += targets.length;
     } catch {
-      // An entry changed since: leave these lines for the owner.
+      // An entry changed since: leave these lines for the owner, as the import left them.
+      for (const t of setAside) await updateItem(t.id, { status: "excluded", exclude_reason: t.exclude_reason });
+      putBack();
     }
   }
 

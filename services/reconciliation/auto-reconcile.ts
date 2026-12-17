@@ -49,7 +49,7 @@ export function autoExcludeReason(narration: string | null, direction: StmtDirec
   const kind = readNarration(narration, direction)?.kind;
   if (kind === "cashback" && rules.skipCashback) return "cashback";
   if (kind === "charge" && rules.skipCharges) return "bank_charge";
-  if (kind === "interest" && rules.skipInterest) return "other";
+  if (kind === "interest" && rules.skipInterest) return "interest";
   return null;
 }
 
@@ -218,7 +218,8 @@ export async function matchAgain(sessionId: string): Promise<MatchAgainResult> {
     for (const r of results) {
       const line = missing[r.stmtIndex];
       if (!r.matched) {
-        const skip = autoExcludeReason(line.stmt_narration, line.stmt_direction, rules);
+        // A line the owner brought back from Excluded stays where they put it.
+        const skip = line.exclude_reason === "kept" ? null : autoExcludeReason(line.stmt_narration, line.stmt_direction, rules);
         if (skip) {
           await db.runAsync(`UPDATE reconciliation_items SET status = 'excluded', exclude_reason = ? WHERE id = ?`, [skip, line.id]);
           excluded++;

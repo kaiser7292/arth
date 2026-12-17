@@ -278,7 +278,7 @@ describe("card statements with no Dr/Cr and no balance", () => {
     ["20/11/2026| 11:00", "PAYMENT RECEIVED - THANK YOU", "+5,000.00"],
   ];
   it("reads payments and cashback as money in, a cashback taken back as money out", () => {
-    const { rows: out } = parseStructuredRows(rows);
+    const { rows: out } = parseStructuredRows([["Credit Card Statement", "Payment Due Date 05/12/2026"], ...rows]);
     expect(out.map((r) => [r.amount, r.direction])).toEqual([
       [3265, "debit"],
       [4117, "credit"],
@@ -287,6 +287,29 @@ describe("card statements with no Dr/Cr and no balance", () => {
       [43.9, "debit"],
       [5000, "credit"],
     ]);
+  });
+
+  it("leaves card-payment words as money out on a bank statement with no balance column", () => {
+    const bank = [
+      ["Date", "Narration", "Amount"],
+      ["10/11/2026", "BBPS ELECTRICITY BOARD", "1,200.00"],
+      ["11/11/2026", "UPI PYMT TO SOME SHOP", "500.00"],
+      ["12/11/2026", "SALARY CREDIT", "50,000.00 Cr"],
+      ["13/11/2026", "CREDIT CARD PAYMENT BBPS", "4,000.00"],
+    ];
+    expect(parseStructuredRows(bank).rows.map((r) => r.direction)).toEqual(["debit", "debit", "credit", "debit"]);
+  });
+  it("isn't taken for a card's by a credit card offer in the bank's footer", () => {
+    const bank = [
+      ["Date", "Narration", "Amount"],
+      ["10/11/2026", "BBPS ELECTRICITY BOARD", "1,200.00"],
+      ["Apply for a credit card today. Card No. on request."],
+    ];
+    expect(parseStructuredRows(bank).rows.map((r) => r.direction)).toEqual(["debit"]);
+  });
+  it("can be told the statement is a card's", () => {
+    const { rows: out } = parseStructuredRows([["Date", "Narration", "Amount"], ["10/11/2026", "BBPS PYMT RECEIVED", "1,200.00"]], { card: true });
+    expect(out.map((r) => r.direction)).toEqual(["credit"]);
   });
 
   it("leaves a card payment from a bank account as money out: its balance says so", () => {

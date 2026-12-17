@@ -178,10 +178,27 @@ function directionFromText(text: string): "debit" | "credit" | null {
  */
 const CARD_CREDIT = /\b(pymt|pmt|bbps|thank you)\b|\bpayment\s*(-\s*)?(received|recd|rcvd|thank)|\bcb\b/;
 
-function lineDirection(text: string): "debit" | "credit" {
+/**
+ * The statement is a credit card's: only then do CARD_CREDIT's words mean money in. A bank PDF with
+ * no balance column has lines like "BBPS ELECTRICITY" or "UPI PYMT TO SHOP" that are money out.
+ */
+// Only what a card statement's summary has. Not "credit card" or "card no" alone: a bank's footer
+// offers credit cards, and a debit card's POS lines say "card no".
+const CARD_STATEMENT = /minimum\s*((amount|payment)\s*)?due|total\s*((amount|payment)\s*)?due|payment\s*due\s*date|credit\s*limit/i;
+export function looksLikeCardStatement(text: string): boolean {
+  // Only the statement's own headings, not its transactions: a bank line "CREDIT CARD PAYMENT"
+  // doesn't make the bank's statement a card's.
+  const outside = text
+    .split("\n")
+    .filter((l) => !/^\s*\d{1,2}[-\/. ](\d{1,2}|[A-Za-z]{3})[-\/. ]\d{2,4}/.test(l))
+    .join("\n");
+  return CARD_STATEMENT.test(outside);
+}
+
+function lineDirection(text: string, card: boolean): "debit" | "credit" {
   const kw = directionFromText(text);
   if (kw) return kw;
-  return CARD_CREDIT.test(text.toLowerCase()) ? "credit" : "debit";
+  return card && CARD_CREDIT.test(text.toLowerCase()) ? "credit" : "debit";
 }
 
 // ─── Universal structured-row parser ─────────────────────────────────────────
@@ -218,9 +235,12 @@ export function splitGluedCells(cols: string[]): string[] {
 }
 
 export function parseStructuredRows(
-  rawRows: string[][]
+  rawRows: string[][],
+  /** A credit card's statement. Left out, the statement's own text says (looksLikeCardStatement). */
+  opts: { card?: boolean } = {},
 ): { rows: StatementRow[]; closing: number | null } {
   const allRows = rawRows.map(splitGluedCells);
+  const card = opts.card ?? looksLikeCardStatement(allRows.map((r) => r.join(" ")).join("\n"));
   const results: StatementRow[] = [];
   let prevBalance: number | null = null;
   let closing: number | null = null;
@@ -361,7 +381,7 @@ export function parseStructuredRows(
     } else if (balance !== null) {
       direction = balanceDelta(prevBalance, balance) ?? kwDirection ?? "debit";
     } else {
-      direction = lineDirection(rowText);
+      direction = lineDirection(rowText, card);
     }
 
     // ── 4. Narration ──
@@ -401,6 +421,7 @@ export function parseStructuredRows(
 function parseRawTextFallback(
   rawText: string
 ): { rows: StatementRow[]; closing: number | null } {
+  const card = looksLikeCardStatement(rawText);
   const rows: StatementRow[] = [];
   let prevBalance: number | null = null;
   let closing: number | null = null;
@@ -455,7 +476,7 @@ function parseRawTextFallback(
     else if (hasDR) direction = kwDir === "credit" ? "credit" : "debit";
     else if (hasPlus) direction = "credit";
     else if (balance !== null) direction = balanceDelta(prevBalance, balance) ?? kwDir ?? "debit";
-    else direction = lineDirection(narration);
+    else direction = lineDirection(narration, card);
 
     if (txAmt > 0) rows.push({ date, amount: txAmt, direction, narration });
     if (balance !== null) { prevBalance = balance; closing = balance; }

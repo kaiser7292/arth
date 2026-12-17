@@ -84,4 +84,7 @@ describe("setting lines aside", () => {
     expect(autoExcludeReason("SOME FOOD BANGALORE", "debit", rules)).toBeNull();
     expect(autoExcludeReason("5% FOOD CLUB CB", "credit", DEFAULT_MATCH_RULES)).toBeNull();
   });
+  it("names interest as interest, not other", () => {
+    expect(autoExcludeReason("INTEREST CREDIT", "credit", { ...DEFAULT_MATCH_RULES, skipInterest: true })).toBe("interest");
+  });
 });

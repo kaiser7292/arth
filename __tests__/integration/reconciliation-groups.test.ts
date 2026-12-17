@@ -283,6 +283,28 @@ describe("a reconciliation under way", () => {
     expect(items.find((i) => i.stmt_narration === "UPI-NEW")!.status).toBe("unmatched");
     expect(items.filter((i) => i.status === "added")).toHaveLength(0);
   });
+
+  it("carries a line the owner brought back, even when the rules set it aside in the new statement", async () => {
+    const line = { date: "2026-10-18", amount: 163.25, narration: "5% FOOD CLUB CB" };
+    const old = await session([line]);
+    await updateItem(old.lines[0].id, { status: "unmatched", exclude_reason: "kept" });
+    const fresh = await session([line], [], ["2026-10-01", "2026-11-20"]);
+    // As an import with "Set aside cashback" on leaves it.
+    await updateItem(fresh.lines[0].id, { status: "excluded", exclude_reason: "cashback" });
+    expect(await carryOverWork(old.id, fresh.id)).toBe(1);
+    expect((await getItems(fresh.id))[0]).toMatchObject({ status: "unmatched", exclude_reason: "kept" });
+  });
+
+  it("carries the owner's match onto a line the rules set aside in the new statement", async () => {
+    const cb = tx(163.25, "2026-10-18", { merchant_name: "Cashback" });
+    const line = { date: "2026-10-18", amount: 163.25, narration: "5% FOOD CLUB CB" };
+    const old = await session([line]);
+    await updateItem(old.lines[0].id, { matched_expense_id: cb, match_confidence: "manual", status: "matched" });
+    const fresh = await session([line], [], ["2026-10-01", "2026-11-20"]);
+    await updateItem(fresh.lines[0].id, { status: "excluded", exclude_reason: "cashback" });
+    expect(await carryOverWork(old.id, fresh.id)).toBe(1);
+    expect((await getItems(fresh.id))[0]).toMatchObject({ status: "matched", matched_expense_id: cb, exclude_reason: null });
+  });
 });
 
 describe("backup", () => {
@@ -363,5 +385,16 @@ describe("match again", () => {
     const items = await getItems(s.id);
     expect(items.find((i) => i.stmt_narration === "5% FOOD CLUB CB")).toMatchObject({ status: "excluded", exclude_reason: "cashback" });
     expect(items.find((i) => i.stmt_narration === "SHOP")).toMatchObject({ status: "matched", match_confidence: "suggested", matched_expense_id: late });
+  });
+
+  it("leaves a line the owner brought back from Excluded where they put it", async () => {
+    mockKv.set("recon_match_rules", JSON.stringify({ skipCashback: true }));
+    const s = await session([{ date: "2026-10-18", amount: 163.25, narration: "5% FOOD CLUB CB" }], []);
+    expect((await matchAgain(s.id)).excluded).toBe(1);
+    const line = (await getItems(s.id))[0];
+    // What Undo on the Excluded tab does.
+    await updateItem(line.id, { status: "unmatched", exclude_reason: "kept" });
+    expect(await matchAgain(s.id)).toEqual({ matched: 0, excluded: 0, newExtra: 0 });
+    expect((await getItems(s.id))[0]).toMatchObject({ status: "unmatched", exclude_reason: "kept" });
   });
 });

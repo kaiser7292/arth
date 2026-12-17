@@ -55,6 +55,7 @@ const EXCLUDE_REASONS: { value: ExcludeReason; label: string }[] = [
   { value: "bank_charge", label: "Bank charge" },
   { value: "reward_fee", label: "Reward / fee" },
   { value: "refund", label: "Refund" },
+  { value: "interest", label: "Interest" },
   { value: "other", label: "Other" },
 ];
 
@@ -432,7 +433,8 @@ export default function ReconciliationSessionScreen() {
   }, [alert, load, rowHints]);
 
   const handleUndoExclude = useCallback(async (item: ReconciliationItem) => {
-    await updateItem(item.id, { status: "unmatched", exclude_reason: null });
+    // Marked "kept", so Match again doesn't set it straight back aside by the owner's rules.
+    await updateItem(item.id, { status: "unmatched", exclude_reason: "kept" });
     load();
   }, [load]);
 
