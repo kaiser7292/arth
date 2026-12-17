@@ -1,0 +1,32 @@
+<!doctype html>
+<!--
+  One Play Store screenshot (1080x1920): a headline over the phone screen.
+  scripts/store-shots/make.mjs opens this with ?img=&eyebrow=&head=&sub= for each shot.
+-->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=swap">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1080px; height:1920px; overflow:hidden; }
+  body { background:radial-gradient(120% 80% at 50% 0%, #138A80 0%, #0F766E 38%, #0A4D48 100%); color:#fff; font-family:'DM Sans',sans-serif; position:relative; }
+  .cap { position:absolute; left:80px; right:80px; top:104px; text-align:center; }
+  .eyebrow { font-family:'Outfit',sans-serif; font-weight:700; font-size:26px; letter-spacing:.24em; text-transform:uppercase; color:#F2C46D; }
+  .head { font-family:'Outfit',sans-serif; font-weight:700; font-size:74px; line-height:1.05; letter-spacing:-.025em; margin-top:22px; }
+  .sub { font-size:34px; line-height:1.35; color:rgba(255,255,255,.82); margin-top:22px; }
+  .phone { position:absolute; left:50%; top:470px; width:672px; transform:translateX(-50%); padding:12px; border-radius:72px; background:#0B0F0E;
+           box-shadow:0 40px 90px rgba(0,0,0,.38), 0 0 0 2px rgba(255,255,255,.08); }
+  .phone img { display:block; width:648px; border-radius:60px; }
+</style></head>
+<body>
+  <div class="cap"><div class="eyebrow" id="eb"></div><div class="head" id="hd"></div><div class="sub" id="sb"></div></div>
+  <div class="phone"><img id="im"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById('eb').textContent = q.get('eyebrow') || '';
+  document.getElementById('hd').innerHTML = (q.get('head') || '').replace(/\|/g, '<br>');
+  document.getElementById('sb').textContent = q.get('sub') || '';
+  const im = document.getElementById('im');
+  im.onload = () => document.fonts.ready.then(() => { window.ready = true; });
+  im.src = q.get('img');
+</script>
+</body></html>

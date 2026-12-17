@@ -1,19 +1,24 @@
-// Updates Arth's Play Store listing text (name, short and full description) from the docs.
+// Updates Arth's Play Store listing text (name, short and full description) from the docs, and
+// with --screenshots the phone screenshots too.
 //
-//   node scripts/update-play-listing.mjs --dry-run   (checks lengths, shows what would change, changes nothing)
-//   node scripts/update-play-listing.mjs             (publishes the text)
+//   node scripts/update-play-listing.mjs --dry-run                  (checks lengths, shows what would change, changes nothing)
+//   node scripts/update-play-listing.mjs                            (publishes the text)
+//   node scripts/update-play-listing.mjs --screenshots [--dry-run]  (the text, plus store/screenshots/phone/*.jpg)
 //
 // Sources, one per language:
 //   docs/PLAY_STORE_LISTING.md        → the app's default language (English)
 //   docs/PLAY_STORE_LISTING.hi-IN.md  → hi-IN (Hindi)
 // Each file has "## App name", "## Short description" and "## Full description" sections. In the
 // first two, the first line that doesn't start with "(" is the value; the full description is the
-// whole section. Screenshots and graphics are not touched.
+// whole section. --screenshots replaces the default language's phone screenshots with the files in
+// store/screenshots/phone/ (made by scripts/store-shots/make.mjs), in file-name order; other
+// languages show those unless they have their own. Other graphics are not touched.
 //
 // Key: ~/.arth/play-service-account.json, or the path in ARTH_PLAY_KEY (same as upload-to-play.mjs).
 // Any failure discards the edit, so nothing is half-published.
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { Buffer } from "node:buffer";
 import { createSign } from "node:crypto";
 import { homedir } from "node:os";
 import { join, dirname, resolve } from "node:path";
@@ -22,6 +27,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE = "com.souravbaid.arth";
 const API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
+const UPLOAD_API = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications";
+const SHOTS_DIR = "store/screenshots/phone";
 const LIMITS = { title: 30, shortDescription: 80, fullDescription: 4000 };
 const SOURCES = [
   { file: "docs/PLAY_STORE_LISTING.md", language: null /* the app's default */ },
@@ -91,6 +98,25 @@ async function getAccessToken(key) {
   return body.access_token;
 }
 
+/** The phone screenshots to upload, checked against Play's rules (2-8 images, JPEG or PNG). */
+function readScreenshots() {
+  const dir = join(ROOT, SHOTS_DIR);
+  if (!existsSync(dir)) stop(`No ${SHOTS_DIR} folder. Make the screenshots with scripts/store-shots/make.mjs.`);
+  const files = readdirSync(dir).filter((f) => /\.(jpe?g|png)$/i.test(f)).sort();
+  if (files.length < 2 || files.length > 8) stop(`${SHOTS_DIR} has ${files.length} screenshots; Play takes 2 to 8.`);
+  return files.map((f) => ({ name: f, type: /\.png$/i.test(f) ? "image/png" : "image/jpeg", bytes: readFileSync(join(dir, f)) }));
+}
+
+async function uploadImage(token, path, shot) {
+  const res = await fetch(`${UPLOAD_API}/${PACKAGE}${path}?uploadType=media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": shot.type },
+    body: shot.bytes,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) stop(`Uploading ${shot.name}: ${data.error?.message || `HTTP ${res.status}`}`);
+}
+
 function makeApi(token) {
   return async (method, path, json) => {
     const res = await fetch(`${API}/${PACKAGE}${path}`, {
@@ -107,12 +133,16 @@ function makeApi(token) {
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
+  const withShots = process.argv.includes("--screenshots");
   const listings = SOURCES.map((s) => ({ ...s, listing: readListing(s.file) }));
+  const shots = withShots ? readScreenshots() : [];
+  if (withShots) console.log(green("  [ok]   ") + `${SHOTS_DIR}: ${shots.length} screenshots (${shots.map((s) => s.name).join(", ")})`);
   for (const l of listings) {
     console.log(green("  [ok]   ") + `${l.file}: name ${length(l.listing.title)}/30, short ${length(l.listing.shortDescription)}/80, full ${length(l.listing.fullDescription)}/4000`);
   }
 
-  const api = makeApi(await getAccessToken(loadKey()));
+  const token = await getAccessToken(loadKey());
+  const api = makeApi(token);
   const edit = await api("POST", "/edits");
   const editPath = `/edits/${edit.id}`;
   try {
@@ -128,13 +158,22 @@ async function main() {
       }
       if (!dryRun) await api("PUT", `${editPath}/listings/${language}`, { language, ...l.listing });
     }
+    if (withShots) {
+      const path = `${editPath}/listings/${defaultLanguage}/phoneScreenshots`;
+      const live = await api("GET", path);
+      console.log(`         ${defaultLanguage} phone screenshots: ${live.images?.length ?? 0} → ${shots.length}`);
+      if (!dryRun) {
+        await api("DELETE", path);
+        for (const shot of shots) await uploadImage(token, path, shot);
+      }
+    }
     if (dryRun) {
       await api("DELETE", editPath);
       console.log(green("\nDry run passed - nothing was changed."));
       return;
     }
     await api("POST", `${editPath}:commit`);
-    console.log(green("\nListing text published. Play may take a few hours to show it."));
+    console.log(green(`\nListing text${withShots ? " and screenshots" : ""} published. Play may take a few hours to show it.`));
   } catch (e) {
     await api("DELETE", editPath).catch(() => {});
     throw e;
