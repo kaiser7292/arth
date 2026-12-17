@@ -187,7 +187,7 @@ Key: `C:\Users\soura\.arth\play-service-account.json` (or the path in `ARTH_PLAY
 
 ### Store listing text (name and descriptions)
 
-The listing text lives in `docs/PLAY_STORE_LISTING.md` (English, the default language) and `docs/PLAY_STORE_LISTING.hi-IN.md` (Hindi). After changing either, run `node scripts/update-play-listing.mjs --dry-run` (checks Play's 30/80/4,000 limits and shows what would change), then without `--dry-run` to publish. It uses the same service-account key as the upload. Screenshots and graphics are changed in Play Console.
+The listing text lives in `docs/PLAY_STORE_LISTING.md` (English, the default language) and `docs/PLAY_STORE_LISTING.hi-IN.md` (Hindi). After changing either, run `node scripts/update-play-listing.mjs --dry-run` (checks Play's 30/80/4,000 limits and shows what would change), then without `--dry-run` to publish. It uses the same service-account key as the upload. Add `--screenshots` to also replace the phone screenshots with `store/screenshots/phone/*.jpg` (up to 8, uploaded in file-name order). Those are made from the preview harness's invented-data screens: start `npm run preview`, then `node scripts/store-shots/make.mjs` (headlines and order are in that script, the frame in `scripts/store-shots/frame.html`). Other graphics (icon, feature graphic, video) are changed in Play Console.
 
 ### Website help pages
 
