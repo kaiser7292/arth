@@ -1,19 +1,18 @@
 """
-Year in Review music - "Bahi", an original piece composed in code, so the app ships no
-third-party audio.
+Year in Review music - "Utsav", an original, festive piece composed in code, so the app ships
+no third-party audio.
 
     python scripts/make-year-review-music.py            the app's loop: assets/audio/year-review-loop.wav
     python scripts/make-year-review-music.py --promo    a version with an ending, for the promo video:
                                                         build-output/promo/year-review-promo-music.wav (stereo, 44.1 kHz)
 
-D minor, 112 BPM, 32 bars (about 69 seconds), in four sections of eight bars:
-  A  a tanpura-style drone, a santoor-like plucked figure with echoes, a soft pad
-  B  tabla-style percussion, shaker, sub bass; the pad breathes with the beat
-  C  a bansuri-style flute melody
-  D  the full band: kick on every beat, claps, the melody an octave up, a lift into the top
-Chords: Dm9 - Bbmaj7 - Fmaj7 - C(add9), with Gm9 opening the last section. The loop is made
-circularly (reverb and echoes wrap round the end), so it repeats without a seam. Everything is
-synthesised with numpy: no samples.
+D major, 128 BPM, 16 bars (30 seconds):
+  A  a drone, a bright santoor figure with echoes, a pad
+  B  a dhol in a bhangra-style chaal, claps, tambourine, bouncing octave bass
+  C  the bansuri-style hook over a steady kick
+  D  the full band: four on the floor, bells, the hook's answer an octave up
+Chords: D(add9) - A - Bm7 - G(add9). The loop is made circularly (reverb and echoes wrap round
+the end), so it repeats without a seam. Everything is synthesised with numpy: no samples.
 """
 
 import os
@@ -24,17 +23,18 @@ import numpy as np
 
 PROMO = "--promo" in sys.argv
 SR = 44100 if PROMO else 24000
-BPM = 112
+BPM = 128
 BEAT = 60 / BPM
 BAR = BEAT * 4
 rng = np.random.default_rng(2026)
 
-# Bar plan: one section letter per bar. The promo opens on the drone, builds fast, and ends.
+# Bar plan: one section letter per bar; 16 bars at 128 BPM is 30 seconds. The promo has a
+# two-bar ending in place of the last two bars.
 if PROMO:
-    PLAN = ["A"] * 2 + ["B"] * 4 + ["C"] * 8 + ["D"] * 4
-    TAIL = 4.0
+    PLAN = ["A"] * 1 + ["B"] * 1 + ["C"] * 8 + ["D"] * 4
+    TAIL = 2 * 60 / BPM * 4
 else:
-    PLAN = ["A"] * 8 + ["B"] * 8 + ["C"] * 8 + ["D"] * 8
+    PLAN = ["A"] * 2 + ["B"] * 2 + ["C"] * 8 + ["D"] * 4
     TAIL = 0.0
 BARS = len(PLAN)
 LENGTH = int(SR * (BAR * BARS + TAIL))
@@ -261,44 +261,73 @@ def riser(dur):
     return (dark * (1 - p) + brt * p) * p
 
 
+def dhol_dagga(dur=0.5):
+    """The dhol's bass side, hit with the bent stick: a boom that drops in pitch, with a slap."""
+    n = int(SR * dur)
+    t = t_of(n)
+    f = 68 + 70 * np.exp(-t * 22)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    slap = fft_filter(rng.standard_normal(n), lo=300, hi=2500, circular=False) * np.exp(-t * 120) * 0.5
+    return (np.sin(ph) + 0.3 * np.sin(2 * ph)) * np.exp(-t * 7) + slap
+
+
+def dhol_tilli(dur=0.18):
+    """The dhol's treble side, the thin cane: a dry, bright crack."""
+    n = int(SR * dur)
+    t = t_of(n)
+    crack = fft_filter(rng.standard_normal(n), lo=1200, hi=7000, circular=False) * np.exp(-t * 70)
+    tone = np.sin(2 * np.pi * 420 * t) * np.exp(-t * 45) * 0.6
+    return crack + tone
+
+
+def bell(note, dur=1.2):
+    """A small temple-style bell: inharmonic partials, long shimmer."""
+    n = int(SR * dur)
+    t = t_of(n)
+    f0 = midi(note)
+    sig = np.zeros(n)
+    for r, a, d in ((1, 1, 3), (2.76, 0.5, 5), (5.40, 0.3, 8), (8.93, 0.15, 12)):
+        if f0 * r < SR / 2.2:
+            sig += a * np.sin(2 * np.pi * f0 * r * t) * np.exp(-t * d)
+    return sig * np.minimum(1, t / 0.001)
+
+
 # ── Score ──
 
-D = 50  # D3
 CHORDS = {
-    "Dm9": ([50, 53, 57, 60, 64], 38),
-    "Bbmaj7": ([46, 50, 53, 57, 60], 34),
-    "Fmaj7": ([45, 48, 53, 57, 64], 41),
-    "Cadd9": ([48, 52, 55, 62, 64], 36),
-    "Gm9": ([43, 50, 53, 57, 58], 43),
+    "D": ([50, 54, 57, 62, 64], 38),
+    "A": ([45, 49, 52, 57, 61], 33),
+    "Bm7": ([47, 50, 54, 57, 62], 35),
+    "G": ([43, 50, 55, 57, 59], 31),
 }
-CYCLE = ["Dm9", "Bbmaj7", "Fmaj7", "Cadd9"]
+CYCLE = ["D", "A", "Bm7", "G"]
 
 
 def chord_for(bar):
-    sec = PLAN[bar]
-    first_d = PLAN.index("D") if "D" in PLAN else -1
-    if sec == "D" and (bar - first_d) % 8 == 0:
-        return "Gm9"
     return CYCLE[bar % 4]
 
 
-# The flute's eight bars, as (midi, beat in bar, beats); D minor pentatonic with the 9th and 6th.
+# The flute's eight bars, as (midi, beat in bar, beats): a bouncing D-major hook, then its answer.
 MELODY = [
-    [(81, 0, 1.5), (79, 1.5, 0.5), (77, 2, 1), (79, 3, 1)],
-    [(77, 0, 2), (74, 2, 1), (77, 3, 1)],
-    [(79, 0, 1), (81, 1, 1), (84, 2, 1.5), (81, 3.5, 0.5)],
-    [(79, 0, 3), (76, 3, 1)],
-    [(81, 0, 1.5), (79, 1.5, 0.5), (77, 2, 1), (81, 3, 1)],
-    [(86, 0, 3), (84, 3, 1)],
-    [(81, 0, 1), (79, 1, 1), (77, 2, 1), (79, 3, 1)],
-    [(76, 0, 2), (74, 2, 2)],
+    [(78, 0, 0.5), (81, 0.5, 0.5), (83, 1, 0.5), (81, 1.5, 0.5), (78, 2, 1), (76, 3, 0.5), (78, 3.5, 0.5)],
+    [(76, 0, 0.5), (73, 0.5, 0.5), (76, 1, 1), (81, 2, 1.5), (78, 3.5, 0.5)],
+    [(78, 0, 0.5), (81, 0.5, 0.5), (83, 1, 0.5), (86, 1.5, 0.5), (83, 2, 1), (81, 3, 1)],
+    [(79, 0, 1.5), (78, 1.5, 0.5), (76, 2, 2)],
+    [(86, 0, 0.5), (85, 0.5, 0.5), (83, 1, 0.5), (81, 1.5, 0.5), (83, 2, 1), (86, 3, 1)],
+    [(88, 0, 1.5), (85, 1.5, 0.5), (81, 2, 1), (85, 3, 1)],
+    [(83, 0, 0.5), (86, 0.5, 0.5), (83, 1, 0.5), (81, 1.5, 0.5), (78, 2, 1), (81, 3, 1)],
+    [(79, 0, 0.5), (81, 0.5, 0.5), (78, 1, 1), (74, 2, 2)],
 ]
 
 # Santoor figure per bar, as (index into the chord's upper notes, sixteenth step).
-FIGURE = [(4, 0), (2, 3), (3, 6), (1, 8), (4, 10), (2, 12), (3, 14)]
+FIGURE = [(4, 0), (2, 2), (3, 3), (1, 4), (4, 6), (2, 8), (3, 10), (4, 11), (1, 12), (2, 14)]
 
-# Tabla bol per bar on sixteenths: (step, sound). dha = ge + na together.
-BOL = [(0, "dha"), (3, "na"), (6, "ge"), (7, "na"), (8, "dha"), (10, "ge"), (11, "tin"), (14, "na"), (15, "na")]
+# Dhol chaal on sixteenths: the bass side in a 3-3-2 bounce, the cane in between.
+DAGGA = [(0, 1.0), (3, 0.7), (6, 0.8), (8, 1.0), (11, 0.7), (14, 0.8)]
+TILLI = [(2, 0.5), (5, 0.4), (7, 0.6), (10, 0.5), (12, 0.4), (13, 0.35), (15, 0.6)]
+
+C_START = PLAN.index("C")
+D_START = PLAN.index("D")
 
 drone, sant, pads, bas, fl, kik, tab, shk, clp, fx = (Bus() for _ in range(10))
 pads_r = Bus()
@@ -309,58 +338,50 @@ for bar, sec in enumerate(PLAN):
     notes, root = CHORDS[name]
     level = {"A": 0, "B": 1, "C": 2, "D": 3}[sec]
 
-    # Drone: pa - sa - sa - low sa, one cycle per bar, ringing over.
+    # Drone, lighter once the band is in.
     for k, nt in enumerate((45, 50, 50, 38)):
-        drone.add(tanpura(nt, BAR * 1.6), t0 + k * BEAT, 0.5 if k < 3 else 0.6)
+        drone.add(tanpura(nt, BAR * 1.4), t0 + k * BEAT, (0.5 if k < 3 else 0.6) * (1 if level == 0 else 0.6))
 
-    # Pad, two voicings a hair apart for width.
-    pads.add(pad(notes, BAR + 0.9, seed=bar), t0, 1.0)
-    pads_r.add(pad(notes, BAR + 0.9, detune=0.006, seed=bar + 100), t0, 1.0)
+    pads.add(pad(notes, BAR + 0.6, seed=bar), t0, 1.0)
+    pads_r.add(pad(notes, BAR + 0.6, detune=0.006, seed=bar + 100), t0, 1.0)
 
-    # Santoor figure from the chord's upper notes, an octave up; busier from section B.
+    # Santoor sparkle from the chord's upper notes, an octave up.
     upper = sorted(n + 12 for n in notes[1:]) + [notes[1] + 24]
     for idx, step in FIGURE:
-        if level == 0 and step % 4 not in (0, 2):
-            continue
         nt = upper[min(idx, len(upper) - 1)]
         vel = 0.9 if step % 4 == 0 else 0.6
-        sant.add(santoor(nt, 1.4, bright=0.8 + 0.1 * level), t0 + step * BEAT / 4, vel)
-    if level >= 3:
-        for step in (5, 13):
-            sant.add(santoor(upper[-1] + 2, 1.0, bright=1.2), t0 + step * BEAT / 4, 0.45)
+        sant.add(santoor(nt, 1.1, bright=1.0 + 0.1 * level), t0 + step * BEAT / 4, vel)
 
     if level >= 1:
-        # Bass: root on 1, a push before 3, the fifth leading back.
-        for beat, nt, ln in ((0, root, 1.4), (1.75, root, 0.6), (2.5, root + 7, 0.9), (3.5, root + 12 if bar % 2 else root, 0.45)):
-            bas.add(bass(nt - 12 if nt > 40 else nt, ln * BEAT), t0 + beat * BEAT, 0.9)
-        # Tabla.
-        for step, bol in BOL:
-            at = t0 + step * BEAT / 4
-            if bol in ("dha", "ge"):
-                tab.add(tabla_ge(), at, 0.9 if bol == "dha" else 0.7)
-            if bol in ("dha", "na"):
-                tab.add(tabla_na(62, bright=1.0), at, 0.5 if bol == "dha" else 0.35)
-            if bol == "tin":
-                tab.add(tabla_na(69, bright=0.6), at, 0.3)
-        # Shaker on sixteenths, swung.
-        for step in range(16):
-            swing = 0.08 * BEAT / 4 if step % 2 else 0
-            shk.add(shaker(), t0 + step * BEAT / 4 + swing, 0.35 if step % 4 == 2 else 0.18)
+        # Bouncing octave bass.
+        for beat, nt, ln in ((0, root, 0.45), (0.5, root + 12, 0.4), (1.5, root, 0.45), (2, root + 7, 0.45), (2.5, root + 12, 0.4), (3.5, root + 7, 0.4)):
+            bas.add(bass(nt, ln * BEAT), t0 + beat * BEAT, 0.9)
+        for step, v in DAGGA:
+            tab.add(dhol_dagga(), t0 + step * BEAT / 4, v)
+        for step, v in TILLI:
+            tab.add(dhol_tilli(), t0 + step * BEAT / 4, v * 0.8)
+        # Tambourine on eighths, the off-beats bright.
+        for step in range(0, 16, 2):
+            shk.add(shaker(0.12), t0 + step * BEAT / 4, 0.5 if step % 4 == 2 else 0.25)
+        for b in (1, 3):
+            clp.add(clap(), t0 + b * BEAT, 0.7)
 
     if level >= 2:
-        phrase = MELODY[bar % 8]
-        up = 12 if level == 3 and bar % 8 >= 4 else 0
+        if level == 2:
+            phrase, up = MELODY[(bar - C_START) % 8], 0
+        else:
+            phrase, up = MELODY[4 + (bar - D_START) % 4], 12 if (bar - D_START) % 4 < 2 else 0
         line, _ = flute([(n + up, b, l) for n, b, l in phrase])
         fl.add(line, t0 + phrase[0][1] * BEAT, 0.55)
 
     if level >= 3:
         for b in range(4):
             kik.add(kick(), t0 + b * BEAT, 1.0)
-        for b in (1, 3):
-            clp.add(clap(), t0 + b * BEAT, 0.5)
-    elif level >= 1:
-        kik.add(kick(), t0, 0.8)
-        kik.add(kick(), t0 + 2.5 * BEAT, 0.5)
+        for b in (0, 2):
+            sant.add(bell(86 if b == 0 else 93, 1.4), t0 + b * BEAT, 0.35)
+    elif level == 2:
+        for b in (0, 2):
+            kik.add(kick(), t0 + b * BEAT, 0.85)
 
     # A lift into each new section.
     nxt = PLAN[(bar + 1) % BARS] if (LOOP or bar + 1 < BARS) else None
@@ -368,16 +389,19 @@ for bar, sec in enumerate(PLAN):
         fx.add(riser(BAR), t0, 0.16)
 
 if PROMO:
-    # The ending: the home chord and drone ring out under one last santoor note.
+    # The ending: one big hit on the home chord, then it rings out under bells.
     t_end = BARS * BAR
-    notes, root = CHORDS["Dm9"]
+    notes, root = CHORDS["D"]
     pads.add(pad(notes, TAIL, seed=999), t_end, 1.1)
     pads_r.add(pad(notes, TAIL, detune=0.006, seed=998), t_end, 1.1)
-    drone.add(tanpura(38, TAIL), t_end, 0.7)
-    bas.add(bass(26, 1.2), t_end, 0.9)
-    sant.add(santoor(86, 3.5), t_end, 0.9)
-    sant.add(santoor(74, 3.5), t_end + 0.01, 0.6)
-    kik.add(kick(), t_end, 0.9)
+    drone.add(tanpura(38, TAIL), t_end, 0.6)
+    bas.add(bass(38, 1.0), t_end, 0.9)
+    sant.add(santoor(86, 3.0), t_end, 0.9)
+    sant.add(santoor(78, 3.0), t_end + 0.01, 0.6)
+    sant.add(bell(98, 2.5), t_end, 0.4)
+    kik.add(kick(), t_end, 1.0)
+    tab.add(dhol_dagga(), t_end, 1.0)
+    clp.add(clap(), t_end, 0.8)
 
 # ── Mix ──
 
@@ -420,7 +444,7 @@ env = np.zeros(LENGTH)
 for bar, sec in enumerate(PLAN):
     if sec == "A":
         continue
-    beats = range(4) if sec == "D" else (0, 2.5)
+    beats = range(4) if sec == "D" else ((0, 2) if sec == "C" else ())
     for b in beats:
         i = int((bar * BAR + b * BEAT) * SR) % LENGTH
         n = int(0.32 * SR)
@@ -445,13 +469,13 @@ fxn = norm(fx.x) if np.any(fx.x) else fx.x
 # (left, right) gains per part.
 # Balanced by measured level per bar: bass and kick at the bottom, santoor and flute on top, the
 # percussion between, the shaker just audible.
-dry_l = 0.30 * pad_l + 0.16 * pad_r + 0.22 * drn + 0.21 * bs + 0.46 * sn + 0.27 * fln + 0.60 * kk + 0.48 * tb + 0.30 * sh + 0.16 * cl + 0.12 * fxn
-dry_r = 0.16 * pad_l + 0.30 * pad_r + 0.22 * drn + 0.21 * bs + 0.58 * sn + 0.24 * fln + 0.60 * kk + 0.42 * tb + 0.39 * sh + 0.16 * cl + 0.12 * fxn
+dry_l = 0.24 * pad_l + 0.12 * pad_r + 0.22 * drn + 0.21 * bs + 0.46 * sn + 0.27 * fln + 0.60 * kk + 0.48 * tb + 0.36 * sh + 0.42 * cl + 0.12 * fxn
+dry_r = 0.12 * pad_l + 0.24 * pad_r + 0.22 * drn + 0.21 * bs + 0.58 * sn + 0.24 * fln + 0.60 * kk + 0.42 * tb + 0.44 * sh + 0.42 * cl + 0.12 * fxn
 send = 0.5 * sn + 0.45 * fln + 0.25 * (pad_l + pad_r) + 0.18 * tb + 0.12 * cl + 0.2 * drn
 wet_l = reverb(send, seed=1)
 wet_r = reverb(send, seed=2)
-L = dry_l + 0.32 * wet_l
-R = dry_r + 0.32 * wet_r
+L = dry_l + 0.24 * wet_l
+R = dry_r + 0.24 * wet_r
 
 # Gentle glue: soft saturation, then level to -1 dBFS.
 L = np.tanh(1.3 * L)
