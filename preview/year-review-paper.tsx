@@ -90,10 +90,19 @@ export default function YearReviewPaper() {
   const r = useMemo(inventedReview, []);
   const pages = useMemo(() => storyPages(r, null), [r]);
   const [i, setI] = useState(0);
+  const [clean, setClean] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const m = window.location.search.match(/page=(\d+)/);
     if (m) setI(Number(m[1]));
+    setClean(/clean=1/.test(window.location.search));
+    // The promo video's stage page (scripts/promo) moves the story along by message.
+    const onMessage = (e: MessageEvent) => {
+      if (e.data && typeof e.data.page === "number") setI(e.data.page);
+    };
+    window.addEventListener("message", onMessage);
+    window.parent?.postMessage({ previewReady: true }, "*");
+    return () => window.removeEventListener("message", onMessage);
   }, []);
   const total = pages.length + 1;
   const page = pages[i];
@@ -116,7 +125,7 @@ export default function YearReviewPaper() {
             <View key={k} style={{ flex: 1, height: 2.5, borderRadius: 2, backgroundColor: mark, opacity: k <= i ? 0.9 : 0.22 }} />
           ))}
         </View>
-        <Text style={{ position: "absolute", top: 24, left: 12, color: mark, fontSize: 11, opacity: 0.6 }}>{page?.key ?? "wrap"}</Text>
+        {!clean && <Text style={{ position: "absolute", top: 24, left: 12, color: mark, fontSize: 11, opacity: 0.6 }}>{page?.key ?? "wrap"}</Text>}
       </Pressable>
     </View>
   );
