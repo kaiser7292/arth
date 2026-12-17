@@ -2,7 +2,7 @@
 title: Voice input
 slug: voice-input
 summary: Say an expense or a transfer out loud and Arth fills in the form - amount, merchant, category, payment mode, account and split. Also search transactions by voice.
-tags: [voice, speech, mic, microphone, speak, voice entry, add expense by voice, voice transfer, voice search, speak back, text to speech]
+tags: [voice, speech, mic, microphone, speak, voice entry, add expense by voice, voice transfer, voice search, offline voice, speech recognition, listening]
 contextKeys: [voice-input, settings-voice, home]
 phrasings:
   - Add an expense by voice
@@ -12,13 +12,13 @@ phrasings:
   - Record a transfer by voice
   - Split an expense by voice
   - Search transactions by voice
-  - Stop Arth talking back
-  - Change the voice
-  - Voice assistant questions
+  - Does Arth talk back?
+  - Use voice offline
+  - Does my voice leave the phone?
   - Voice not understanding me
 ---
 
-Tap the **microphone** and say what you spent. Arth picks out the amount, merchant and other details, asks about anything missing, and fills in the form for you.
+Tap the **microphone** and say what you spent. Arth picks out the amount, merchant and other details and shows them on one card for you to check.
 
 ## Add an expense by voice
 
@@ -27,8 +27,9 @@ Tap the **microphone** and say what you spent. Arth picks out the amount, mercha
    - "Spent 450 at Swiggy for lunch"
    - "Groceries at DMart 1200"
    - "Paid 850 for electricity yesterday"
-3. Arth asks follow-up questions for anything it couldn't work out - **category**, **how you paid** (UPI, cash or card) and **which account** (say the bank name or last 4 digits). Say **skip** to leave any of them blank.
-4. Arth opens the expense form, already filled in. Check it and tap **Save**.
+3. If it didn't hear an amount, Arth shows **How much?** and listens again. Just say the number.
+4. Arth shows one card with everything it picked out. Tap any line to change it - category, paid with, account, date. **Say it again** starts over.
+5. Tap **Looks right**. The expense form opens, already filled in. Check it and tap **Save**.
 
 Arth matches what you say against your own categories, accounts, payment modes and Hisaab people, so "HDFC" or "4521" finds your account. "Yesterday" and "day before yesterday" set the date; otherwise it's today.
 
@@ -36,7 +37,7 @@ Arth matches what you say against your own categories, accounts, payment modes a
 
 ## Record a transfer by voice
 
-Say the word **transfer**, for example "Transfer 5000 from HDFC to ICICI". Arth asks for anything missing (amount, from, to), reads the transfer back, and saves it when you say **yes**. Say **no** to cancel.
+Say the word **transfer**, for example "Transfer 5000 from HDFC to ICICI". Arth shows the transfer on a card. Tap **from** or **to** to pick an account if it missed one, then tap **Save transfer**.
 
 ## Search by voice
 
@@ -44,18 +45,20 @@ On the **Transactions** tab, tap the mic in the search bar and say what you're l
 
 ## Voice settings
 
-**Settings tab → Automation → Voice Input.**
+**Settings tab → AI → Voice.**
 
-- **Voice Sound** - pick the voice Arth speaks with. Tap **Preview** to hear each one.
-- **Behaviour** - turn speak-back on, so Arth reads its follow-up questions aloud, or off for silent mode, where questions only appear as text.
+- **Listening: Online** - Google's online speech. Usually the most accurate; needs a connection.
+- **Listening: On this phone** - works offline and nothing leaves the phone. Needs English (India) installed for offline speech in the phone's settings.
+
+The choice covers both mics: Home and Transactions search. Arth doesn't speak back - questions and answers show on screen only.
 
 ## Common situations
 
-**"It keeps asking which account."** More than one account matched what you said. Say the last 4 digits to pick one.
+**"It picked the wrong account."** More than one account matched what you said. Tap **Account** on the card to pick the right one, or say the last 4 digits next time.
 
 **"It didn't catch the amount."** Say the number clearly near the start - "450 at Swiggy" works better than a long sentence. You can always correct the form before saving.
 
-**"The mic does nothing."** Allow Arth's microphone permission in Android settings. Speech recognition uses your phone's built-in speech service.
+**"The mic does nothing."** Allow Arth's microphone permission in Android settings. If you chose **On this phone**, check that English (India) is installed for offline speech.
 
 ## Related
 

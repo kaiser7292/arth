@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Chip, ChipWrap, Sheet, Text } from "@/components/ui";
 import { Animated, Pressable, ScrollView, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import * as Speech from "expo-speech";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -23,7 +22,6 @@ import { getPersonsWithBalances } from "@/services/hisaab";
 import { createTransfer } from "@/services/account-transfer";
 import { getDistinctMerchantNames } from "@/services/merchant-alias";
 import { bumpDataVersion } from "@/services/settings";
-import { getVoiceSettings } from "@/services/voice-settings";
 import { useTheme } from "@/hooks/use-theme";
 import { isoDate, todayIso } from "@/utils/local-date";
 import { formatExactAmount } from "@/utils/format";
@@ -38,7 +36,7 @@ import { readVoiceWithNano } from "@/services/ai/tasks/read-voice";
  *   1. Listen: your words show large as you speak (hooks/use-voice-capture.ts).
  *   2. Read: plain rules first (utils/voice-parser.ts); of the engine's guesses, the one that makes
  *      most sense wins. On-device AI only fills what the rules left empty, never holding up the card.
- *   3. One spoken follow-up at most, only when no amount was heard.
+ *   3. One follow-up at most ("How much?", on screen; Arth doesn't speak), only when no amount was heard.
  *   4. The card: every field tappable to change. Looks right opens the Add screen filled in.
  *      A transfer saves from the card.
  */
@@ -248,15 +246,6 @@ export function VoiceEntrySheet({ visible, onClose }: Props) {
     ];
   };
 
-  const speak = (text: string, then: () => void) => {
-    const settings = getVoiceSettings();
-    if (!settings.speakBack) {
-      then();
-      return;
-    }
-    Speech.speak(text, { voice: settings.voiceIdentifier ?? undefined, language: "en-IN", onDone: then, onError: then });
-  };
-
   /** On-device AI for what the rules left empty: fills the card when it answers, 3 s at most. */
   const fillWithAi = (said: string, s: VoiceSession) => {
     const needs = !s.merchant || !s.categoryId || !s.paymentModeId;
@@ -285,7 +274,6 @@ export function VoiceEntrySheet({ visible, onClose }: Props) {
   const openForm = (s: VoiceSession) => {
     aiAskRef.current++;
     capture.abort();
-    Speech.stop();
     onClose();
     const p: Record<string, string> = {};
     if (s.amount != null) p.prefillAmount = String(s.amount);
@@ -332,9 +320,11 @@ export function VoiceEntrySheet({ visible, onClose }: Props) {
       if (best.s.amount == null && !askedAmountRef.current) {
         askedAmountRef.current = true;
         go("amount");
-        speak("How much?", () => {
+        // "How much?" shows on screen (Arth no longer speaks it), then the mic listens again. The
+        // short wait lets the engine finish the last session first (it used to be the spoken question).
+        setTimeout(() => {
           if (openRef.current && phaseRef.current === "amount") void capture.start(AMOUNT_HINTS);
-        });
+        }, 350);
         return;
       }
       go("card");
@@ -358,7 +348,6 @@ export function VoiceEntrySheet({ visible, onClose }: Props) {
       const timer = setTimeout(() => void capture.start(hints()), 350);
       return () => clearTimeout(timer);
     }
-    Speech.stop();
     capture.abort();
     phaseRef.current = "listen";
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -413,14 +402,12 @@ export function VoiceEntrySheet({ visible, onClose }: Props) {
     openRef.current = false;
     phaseRef.current = "listen";
     aiAskRef.current++;
-    Speech.stop();
     capture.abort();
     onClose();
   };
 
   const startOver = () => {
     aiAskRef.current++;
-    Speech.stop();
     update({ sessionType: "expense" });
     setHeard("");
     setEditing(null);
@@ -432,7 +419,6 @@ export function VoiceEntrySheet({ visible, onClose }: Props) {
 
   /** Say just this field again. */
   const reListen = (field: "amount" | "merchant") => {
-    Speech.stop();
     setEditing(null);
     go(field);
     void capture.start(field === "amount" ? AMOUNT_HINTS : dataRef.current.merchants.slice(0, 80));

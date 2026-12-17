@@ -27,7 +27,6 @@ describe("Settings home", () => {
       "/settings/recurring-rules",
       "/settings/ai",
       "/settings/fix-my-data",
-      "/settings/voice-input",
       "/settings/household",
       "/settings/audit-log",
       "/settings/backup-data",

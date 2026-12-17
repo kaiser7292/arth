@@ -93,7 +93,6 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="reconciliation/manual-link" options={{ title: "Link Transaction" }} />
       <Stack.Screen name="help/index" options={{ title: "Help Center" }} />
       <Stack.Screen name="help/[slug]" options={{ title: "" }} />
-      <Stack.Screen name="voice-input" options={{ title: "Voice Input" }} />
     </Stack>
   );
 }

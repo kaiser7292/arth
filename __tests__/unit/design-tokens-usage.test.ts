@@ -199,7 +199,6 @@ const FILES = [
   "app/settings/transaction-messages.tsx",
   "app/settings/transfer-review.tsx",
   "app/settings/update-balances.tsx",
-  "app/settings/voice-input.tsx",
   "app/settings/zebpay-connect.tsx",
   "components/settings/AppUpdateRow.tsx",
   "app/demat/snapshots/[id].tsx",

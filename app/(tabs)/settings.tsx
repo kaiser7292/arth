@@ -169,7 +169,6 @@ export default function SettingsScreen() {
           onPress: go("/settings/ai"),
         },
         { key: "fix", icon: "medkit-outline", label: "Data health", subtitle: "What looks wrong, and how to fix it", keywords: "fix my data duplicates transfers balance", onPress: go("/settings/fix-my-data") },
-        { key: "voice", icon: "mic-outline", label: "Voice input", onPress: go("/settings/voice-input") },
         ...(getFlag("household") && isPartOn("together")
           ? [{ key: "household", icon: "people-outline" as const, label: "Household", subtitle: "Share spending with family", onPress: go("/settings/household") }]
           : []),
