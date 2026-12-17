@@ -1,7 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ScreenContainer, StatusPill, Text } from "@/components/ui";
+import { ScreenContainer, Segmented, StatusPill, Text } from "@/components/ui";
+import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 import { Toggle } from "@/components/ui/Toggle";
 import { GroupLabel, LinkRow } from "@/components/ui/LinkRow";
 import { LearnMoreChip } from "@/components/ui/LearnMoreChip";
@@ -13,6 +14,7 @@ import { aiReadingBuilt, isAiReadingSwitchOn, setAiReadingSwitch } from "@/servi
 import { getNanoStatus, getOnDeviceReason, ON_DEVICE_MODEL_NAME, onDeviceReasonText, type NanoStatus, type OnDeviceReason } from "@/services/ai/nano";
 import { countQueued, stopAiQueue } from "@/services/ai/reading-queue";
 import { countAiItems, loadCatchUpAiItems } from "@/services/catch-up-ai";
+import { getVoiceSettings, saveVoiceSettings, type VoiceEngine } from "@/services/voice-settings";
 
 const STATUS: Record<NanoStatus, { label: string; tone: "success" | "warning" | "mutedForeground" }> = {
   available: { label: "Ready", tone: "success" },
@@ -27,6 +29,8 @@ const STATUS: Record<NanoStatus, { label: string; tone: "success" | "warning" | 
  * everywhere in the app. On this phone is Gemini Nano: private and automatic, on some phones
  * only. With your AI assistant is ChatGPT, Gemini or Claude: you share a file and paste the reply
  * back. Settings only: what waits for a decision is in Catch Up, and this screen points there.
+ * Voice: which speech engine the mics use, online or on this phone (it had its own Voice Input
+ * page until the speak-back options went).
  */
 export default function AiScreen() {
   const router = useRouter();
@@ -40,6 +44,13 @@ export default function AiScreen() {
   const [waiting, setWaiting] = useState(0);
   const [replyWaiting, setReplyWaiting] = useState(isAiSetupPending);
   const { history, undoable, undoing, undo } = useFixUndo();
+  const scrollRef = useRef<ScrollView>(null);
+  const [engine, setEngine] = useState<VoiceEngine>(() => getVoiceSettings().engine);
+
+  const changeEngine = (v: VoiceEngine) => {
+    setEngine(v);
+    saveVoiceSettings({ engine: v });
+  };
 
   useDataRefresh(
     useCallback(async () => {
@@ -73,7 +84,8 @@ export default function AiScreen() {
 
   return (
     <ScreenContainer padTop={false}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 20 }}>
+      <FocusScope scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 20 }}>
         {waiting > 0 && (
           <View className="rounded-card bg-card border border-border overflow-hidden">
             <LinkRow
@@ -224,10 +236,37 @@ export default function AiScreen() {
             )}
           </View>
         </View>
+
+        <FocusTarget id="voice">
+          <View>
+            <GroupLabel>Voice</GroupLabel>
+            <View className="rounded-card bg-card border border-border p-4">
+              <Text className="text-body font-semibold text-foreground mb-2">Listening</Text>
+              <Segmented
+                value={engine}
+                options={[
+                  { value: "online", label: "Online" },
+                  { value: "device", label: "On this phone" },
+                ]}
+                onChange={changeEngine}
+              />
+              <Text className="text-label text-muted-foreground mt-2 leading-5">
+                {engine === "online"
+                  ? "Google's online speech: usually the most accurate. Needs a connection."
+                  : "Speech on the phone: works offline and nothing leaves the phone. Needs English (India) installed for offline speech in the phone's settings."}
+              </Text>
+            </View>
+            <Text className="text-meta text-muted-foreground mt-2 px-1 leading-5">
+              For the mic on Home and in Transactions search.
+            </Text>
+          </View>
+        </FocusTarget>
+
         <View className="items-start">
           <LearnMoreChip contextKey="ai" label="How AI works in Arth" />
         </View>
       </ScrollView>
+      </FocusScope>
     </ScreenContainer>
   );
 }

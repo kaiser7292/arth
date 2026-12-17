@@ -186,7 +186,7 @@ describe("settings in search", () => {
     expect(firstSetting("my name in sms")).toBe("Your name in messages");
     expect(firstSetting("overdue alerts")).toBe("Overdue payment alerts");
     expect(firstSetting("lock timeout")).toBe("Lock when you leave Arth");
-    expect(firstSetting("voice sound")).toBe("Voice sound");
+    expect(firstSetting("offline voice")).toBe("Voice input: online or on this phone");
     expect(firstSetting("disconnect email")).toBe("Disconnect bank email");
     expect(top("dark mode")[0]?.title).toBe("Change theme");
     expect(top("fingerprint").map((r) => r.title)).toContain("Turn on app lock");

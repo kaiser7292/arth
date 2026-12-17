@@ -7,7 +7,7 @@
  *   A4  on Android 13+ it keeps listening through short pauses and stops 2.5 s after you finish
  *       (or when you tap Done)
  *   A5  what went wrong is said in words (`error`)
- *   A6  the engine chosen in Settings → Voice input
+ *   A6  the engine chosen in Settings → AI → Voice
  *
  * Every screen with a mic shares one speech engine, so each capture only handles events while it
  * is the one listening (`activeRef`).
@@ -58,11 +58,11 @@ export function voiceErrorMessage(code: string, engine: "online" | "device" = "o
       return "The microphone stopped. Tap the mic to try again.";
     case "network":
       return engine === "online"
-        ? "Speech needs a connection right now. Try again, or switch to “On this phone” in Settings → Voice input."
+        ? "Speech needs a connection right now. Try again, or switch to “On this phone” in Settings → AI → Voice."
         : "Speech couldn't reach the network. Try again.";
     case "language-not-supported":
       return engine === "device"
-        ? "Offline speech for English (India) isn't installed. Install it in the phone's settings (Speech → Offline speech), or switch to Online in Settings → Voice input."
+        ? "Offline speech for English (India) isn't installed. Install it in the phone's settings (Speech → Offline speech), or switch to Online in Settings → AI → Voice."
         : "This phone's speech service doesn't support English (India).";
     case "not-allowed":
     case "service-not-allowed":
