@@ -1,5 +1,6 @@
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
+import { myMerchantNames } from "@/services/merchant-alias";
 import { permanentlyDeleteExpense } from "@/services/expense-crud";
 import { hisaabExcludeDeletedLinkSql } from "@/services/hisaab";
 import { generateUUID } from "@/utils/uuid";
@@ -106,6 +107,8 @@ interface DesiredEntry {
   description: string;
   merchant: string | null;
   categoryName: string | null;
+  /** The merchant as their phone named it (merchant is my name for it). */
+  sentMerchant?: string | null;
   /** Money that changed hands between us (a settle-up), which either phone may have recorded too. */
   payment?: boolean;
 }
@@ -119,6 +122,8 @@ interface DesiredExpense {
   date: string;
   time: string;
   merchant: string | null;
+  /** The merchant as their phone named it (merchant is my name for it). */
+  sentMerchant: string | null;
   categoryName: string | null;
   ownCategory: string | null;
   description: string;
@@ -131,6 +136,8 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
   const names = new Map((await getMembers(h.id, true)).map((m) => [m.id, m.name]));
   const myName = names.get(h.my_member_id) ?? null;
   const items = (await getItems(h.id)).filter((i) => i.member_id !== h.my_member_id);
+  // Their merchant, under my name for it: each phone shows a shared bill its own way.
+  const myMerchant = await myMerchantNames(userId);
 
   const entries: DesiredEntry[] = [];
   const expenses: DesiredExpense[] = [];
@@ -144,8 +151,9 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
     if (paid) {
       // Their bill, but the money was mine: they owe me their part. No "Paid by" expense - the
       // spend is on my account already, or I'll say which (paid-bills.ts).
-      const what = i.merchant || i.category_name || "Shared";
-      entries.push({ ref: ref(h.id, i.id), personId, type: "debit", amount: paid.owed, date, description: what, merchant: i.merchant, categoryName: i.category_name });
+      const merchant = myMerchant(i.merchant);
+      const what = merchant || i.category_name || "Shared";
+      entries.push({ ref: ref(h.id, i.id), personId, type: "debit", amount: paid.owed, date, description: what, merchant, categoryName: i.category_name, sentMerchant: i.merchant });
     } else if (i.kind === "tx" && x.paidBy) {
       continue; // paid by a third member: between those two
     } else if (i.kind === "tx") {
@@ -167,9 +175,10 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
         });
         continue;
       }
-      const what = i.merchant || i.category_name || "Shared";
+      const merchant = myMerchant(i.merchant);
+      const what = merchant || i.category_name || "Shared";
       // The ledger is already theirs and shows the amount: the description is just what it was for.
-      entries.push({ ref: ref(h.id, i.id), personId, type: "credit", amount: mine, date, description: what, merchant: i.merchant, categoryName: i.category_name });
+      entries.push({ ref: ref(h.id, i.id), personId, type: "credit", amount: mine, date, description: what, merchant, categoryName: i.category_name, sentMerchant: i.merchant });
       const bill = round2(i.paid ?? mine);
       expenses.push({
         ref: ref(h.id, i.id),
@@ -177,7 +186,8 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
         bill: Math.max(bill, mine),
         date,
         time: typeof x.time === "string" && /^\d{2}:\d{2}/.test(x.time) ? x.time : "00:00:00",
-        merchant: i.merchant,
+        merchant,
+        sentMerchant: i.merchant,
         categoryName: i.category_name,
         ownCategory: typeof x.ownCategory === "string" ? x.ownCategory : null,
         description: note ? `${note} · paid by ${who}` : `Paid by ${who}`,
@@ -200,7 +210,7 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
         amount: round2(x.amount as number),
         date,
         description: what,
-        merchant: x.merchant ?? null,
+        merchant: myMerchant(x.merchant ?? null),
         categoryName: x.category ?? null,
         // A settle-up, or money they gave me by hand (no bill behind it).
         // "Settle-up…": one they put in their account from my copy; the bank's merchant may be a UPI id.
@@ -319,8 +329,8 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
     if (!have) {
       await db.runAsync(
         `INSERT INTO expenses (id, user_id, amount, split_original_amount, split_pct, description, category_id, date, transaction_time,
-           source, status, nature, merchant_name, household_ref, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', 'approved', 'realized', ?, ?, datetime('now'), datetime('now'));`,
+           source, status, nature, merchant_name, raw_merchant_name, household_ref, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', 'approved', 'realized', ?, ?, ?, datetime('now'), datetime('now'));`,
         generateUUID(),
         userId,
         d.amount,
@@ -331,6 +341,7 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
         d.date,
         d.time,
         d.merchant,
+        d.sentMerchant,
         d.ref,
       );
       changed = true;
@@ -345,13 +356,14 @@ export async function reconcileMirrors(h: Household, userId: string = DEFAULT_US
       // The category is left as it is: you may have changed it.
       await db.runAsync(
         `UPDATE expenses SET amount = ?, split_original_amount = ?, split_pct = ?, date = ?, transaction_time = ?, merchant_name = ?,
-           description = ?, updated_at = datetime('now') WHERE id = ?;`,
+           raw_merchant_name = ?, description = ?, updated_at = datetime('now') WHERE id = ?;`,
         d.amount,
         d.bill > d.amount ? d.bill : null,
         d.bill > d.amount ? Math.round((d.amount / d.bill) * 100) : null,
         d.date,
         d.time,
         d.merchant,
+        d.sentMerchant,
         d.description,
         have.id,
       );

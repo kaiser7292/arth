@@ -1,6 +1,7 @@
 import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { bumpDataVersion } from "@/services/settings";
+import { myMerchantNames } from "@/services/merchant-alias";
 import { settingsStorage } from "@/services/storage";
 import { generateUUID } from "@/utils/uuid";
 import { getMemberLinks } from "./shares";
@@ -107,6 +108,8 @@ export async function getPaidBills(h: Household): Promise<PaidBill[]> {
     `${h.id}:%`,
   );
   const entryByRef = new Map(entries.map((e) => [e.household_ref, e]));
+  // Their merchant under my name for it, as on my other screens.
+  const myMerchant = await myMerchantNames(DEFAULT_USER_ID);
   const out: PaidBill[] = [];
   for (const i of await getItems(h.id)) {
     const p = paidByMe(h, i);
@@ -126,7 +129,7 @@ export async function getPaidBills(h: Household): Promise<PaidBill[]> {
       owed: p.owed,
       date: (i.date ?? i.updated_at).slice(0, 10),
       time: typeof p.extra.time === "string" ? p.extra.time : null,
-      merchant: i.merchant,
+      merchant: myMerchant(i.merchant),
       category: i.category_name,
       ownCategory:
         typeof p.extra.ownCategory === "string" ? p.extra.ownCategory : null,

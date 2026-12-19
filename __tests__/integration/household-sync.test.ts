@@ -336,6 +336,44 @@ test("household spending is shown; bills split by hand are shared; each phone ke
   expect(ab.theirs).toBe(-13100);
 });
 
+test("each phone shows a shared bill's merchant under its own name for it", async () => {
+  const { getStatement } = require("../../services/household/statement");
+  // Aastha calls Sourav's landlord by name in her merchant list; Sourav doesn't.
+  aastha.db
+    .prepare("INSERT INTO merchant_aliases (id, user_id, sms_name, canonical_name, category_id) VALUES ('al-1', 'default-user', 'Landlord', 'Mr Sharma (rent)', NULL)")
+    .run();
+  const aliasesBefore = (aastha.db.prepare("SELECT COUNT(*) AS n FROM merchant_aliases").get() as { n: number }).n;
+  await sync(sourav);
+  await sync(aastha);
+
+  on(aastha);
+  // Her copy of his bill: her name for the merchant, his name kept as where it came from.
+  expect(aastha.db.prepare("SELECT merchant_name, raw_merchant_name FROM expenses WHERE household_ref IS NOT NULL AND amount = 12500").get()).toEqual({
+    merchant_name: "Mr Sharma (rent)",
+    raw_merchant_name: "Landlord",
+  });
+  const merchants = (await getStatement(today().slice(0, 7))).rows.map((r: { merchant: string | null }) => r.merchant);
+  expect(merchants).toContain("Mr Sharma (rent)");
+  expect(merchants).not.toContain("Landlord");
+  // Reading his names teaches her phone nothing: her merchant list stays hers.
+  expect((aastha.db.prepare("SELECT COUNT(*) AS n FROM merchant_aliases").get() as { n: number }).n).toBe(aliasesBefore);
+
+  // His phone still says Landlord.
+  on(sourav);
+  expect((await getStatement(today().slice(0, 7))).rows.map((r: { merchant: string | null }) => r.merchant)).toContain("Landlord");
+
+  // She renames her copy: the next sync keeps her name, and the statement follows it.
+  const { updateExpense } = require("../../services/expense-crud");
+  on(aastha);
+  const copy = aastha.db.prepare("SELECT id FROM expenses WHERE household_ref IS NOT NULL AND amount = 12500").get() as { id: string };
+  await updateExpense(copy.id, { merchant_name: "Flat rent" });
+  await sync(sourav);
+  await sync(aastha);
+  on(aastha);
+  expect((aastha.db.prepare("SELECT merchant_name FROM expenses WHERE id = ?").get(copy.id) as { merchant_name: string }).merchant_name).toBe("Flat rent");
+  expect((await getStatement(today().slice(0, 7))).rows.map((r: { merchant: string | null }) => r.merchant)).toContain("Flat rent");
+});
+
 test("settling up moves both Hisaabs to zero", async () => {
   const { recordSettleUp, getBalances } = require("../../services/household/settle");
   on(aastha);

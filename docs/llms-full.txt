@@ -3384,7 +3384,7 @@ Insights is **not** a bottom tab - Arth has five tabs (Home / Transactions / Bud
 
 Top to bottom:
 
-- **Your month** - a badge for the month, up to three headlines that take turns (your pace, the category behind the difference, and a single payment that stood out; often just the first), your spending so far against last month by the same day (with a dotted line to where the month is likely to end - tap it for the forecast), and three small facts. Tap the card to play the month as a story.
+- **Your month** - a badge for the month, up to three headlines that take turns (your pace, the category behind the difference, and a single payment that stood out; often just the first), your spending so far against last month by the same day (with a dotted line to where the month is likely to end - tap it for the forecast), and three small facts. Tap the card to play the month as a story, in the same look as Year in review: a cover with one line for every day, then what you spent, the race against last month, what you kept of what came in, where it went, the place you kept going back to, your biggest spend (named after what you bought when the note says), your no-spend days and what moved. Pick last month or this month so far at the top; the speaker button adds music. The last page is a poster to share, with amounts hidden if you like.
 - **Worth a look** - the top three findings for the current month. Tap one for its breakdown. **Not now** hides it for this month; **Don't show these** switches that kind off.
 - **Explore** - **Money in and out** (what came in, what went out and the share you kept), **Compare**, **Where it goes** (merchants, regulars and bills), **Year in review** and **Ask your AI assistant**. Year over year is on the Yearly plan (the swap icon at the top).
 
@@ -4860,6 +4860,8 @@ It's counted once, however their own copy arrives. A Catch Up card for that paym
 ## Together
 
 Home shows your household's month: spent together, each person's part, who owes whom and the latest shared spends. Tap it for **Together**: every shared transaction from everyone, newest first, with what it means between you ("you owe ₹1,150"). Personal spending only shows if its owner shares every transaction. **All transactions** looks like your Transactions list: each day with its total, a summary you can break down by category, person or merchant, search by name or amount, and a **Filter** where you can pick several people, categories or merchants at once. Tap your own transaction to open it, or anyone else's to see what was shared: who paid, the split and who owes what.
+
+Merchants show under your own names for them. If you renamed "BigBasket" to "Groceries - BB" in Settings → Merchants, a BigBasket bill from someone else shows as "Groceries - BB" on your phone, while theirs keeps their name. Rename the merchant on your copy of their bill and Arth remembers it for their next ones too.
 
 Whoever started the household can rename it: tap the pencil beside its name in Settings. The new name reaches everyone.
 
