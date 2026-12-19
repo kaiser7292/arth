@@ -736,7 +736,7 @@ export default function ExpenseDetailScreen() {
       if (alwaysFile) {
         const { keyword, categoryName } = alwaysFile;
         const label = keyword.replace(/\b\w/g, (c) => c.toUpperCase());
-        alert(`Always file ${label} as ${categoryName}?`, `Future transactions from merchants matching "${keyword}" will go straight to ${categoryName}. You can change it any time in Settings → Merchant Categories.`, [
+        alert(`Always file ${label} as ${categoryName}?`, `Future transactions from merchants matching "${keyword}" will go straight to ${categoryName}. You can change it any time in Settings → Merchant categories.`, [
           { text: "Not now", style: "cancel" },
           {
             text: "Always",
@@ -823,7 +823,7 @@ export default function ExpenseDetailScreen() {
       "Delete expense",
       isSplit
         ? "This is a split expense. Deleting it will also remove the linked hisaab entry. Continue?"
-        : "This expense will be moved to the Recycle Bin. You can restore it from Settings.",
+        : "This expense will be moved to the Recycle bin. You can restore it from Settings.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -838,7 +838,7 @@ export default function ExpenseDetailScreen() {
               }
               router.back();
 
-              // Soft delete, so it is recoverable - but the Recycle Bin is buried in Settings.
+              // Soft delete, so it is recoverable - but the Recycle bin is buried in Settings.
               // Split expenses are excluded: restoreExpense does not put the hisaab entry back,
               // so an Undo there would restore half the record.
               if (!isSplit) {

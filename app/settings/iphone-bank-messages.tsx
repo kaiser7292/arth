@@ -1,5 +1,7 @@
+import { Toggle } from "@/components/ui/Toggle";
+import { GroupLabel } from "@/components/ui/LinkRow";
 import { useCallback, useState } from "react";
-import { Linking, ScrollView, Switch, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ShortcutSetupSteps } from "@/components/sms/ShortcutSetupSteps";
@@ -102,8 +104,9 @@ export default function IphoneBankMessagesScreen() {
           </Text>
         </Card>
 
-        <Card className="mb-3">
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">Set it up once</Text>
+        <View className="mb-3">
+          <GroupLabel>Set it up once</GroupLabel>
+        <Card>
           <Text className="text-label text-muted-foreground mb-2 leading-4">
             iPhone doesn&apos;t let apps read your messages, and only you can create an automation, so this takes two
             minutes in the Shortcuts app.
@@ -111,6 +114,7 @@ export default function IphoneBankMessagesScreen() {
           <ShortcutSetupSteps />
           <Button title="Open Shortcuts" variant="outline" onPress={() => void Linking.openURL("shortcuts://")} className="mt-2" />
         </Card>
+        </View>
 
         <Card>
           <View className="flex-row items-center">
@@ -120,14 +124,10 @@ export default function IphoneBankMessagesScreen() {
                 A notification for each message the Shortcut hands over, like &quot;₹185 debited · ••8689&quot;. Tap it to review.
               </Text>
             </View>
-            <Switch
-              value={notify}
-              onValueChange={(on) => {
+            <Toggle value={notify} onValueChange={(on) => {
                 setNotify(on);
                 setArrivalNotify(on);
-              }}
-              accessibilityLabel="Notify me about bank messages"
-            />
+              }} accessibilityLabel="Notify me about bank messages" />
           </View>
         </Card>
       </ScrollView>

@@ -488,9 +488,9 @@ export default function TransactionMessagesScreen() {
               />
             ))}
           </ScrollView>
-          <Pressable onPress={() => setAccountSheet(false)} className="items-center py-3 mt-3 rounded-control" style={{ backgroundColor: theme.primary }}>
-            <Text className="text-body font-medium text-primary-foreground">Done</Text>
-          </Pressable>
+          <View className="mt-3">
+            <Button title="Done" onPress={() => setAccountSheet(false)} />
+          </View>
         </View>
       </Sheet>
     </ScreenContainer>

@@ -1,3 +1,5 @@
+import { LinkRow, RowGroup } from "@/components/ui/LinkRow";
+import { Toggle } from "@/components/ui/Toggle";
 /**
  * Notification Preferences Screen
  *
@@ -8,14 +10,13 @@
 import { useState, useCallback, useRef } from "react";
 import { emailReadingAvailable, getConnectedAddress } from "@/services/email/settings";
 
-import { View, Switch, ScrollView } from "react-native";
+import { View, ScrollView } from "react-native";
 import { isBrokerHistoryOn } from "@/services/broker-history/enabled";
 import { isBrokerReminderOn, setBrokerReminderOn, syncBrokerReminders } from "@/services/broker-history/reminders";
 import type { ApiBroker } from "@/services/broker-history/types";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAlert } from "@/hooks/use-alert";
-import { Card, ScreenContainer, Text } from "@/components/ui";
-import { useColorScheme } from "@/hooks/use-color-scheme";
+import { ScreenContainer, Text } from "@/components/ui";
 
 import { DEFAULT_USER_ID } from "@/constants/app";
 import {
@@ -31,8 +32,6 @@ import {
 } from "@/services/notification-scheduler";
 import { useTheme } from "@/hooks/use-theme";
 import { syncTransactionAlertTasks } from "@/services/transaction-alerts";
-import { drawsOwnDivider } from "@/components/ui/Rows";
-import { tint } from "@/constants/brand";
 import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 interface NotifToggleProps {
@@ -45,34 +44,16 @@ interface NotifToggleProps {
   onToggle: (category: NotificationCategory, value: boolean) => void;
 }
 
-function NotifToggle({ icon, iconColor, title, subtitle, category, enabled, onToggle, lastRow }: NotifToggleProps & { lastRow?: boolean }) {
-  const { colors } = useColorScheme();
-  const theme = useTheme();
+function NotifToggle({ icon, iconColor, title, subtitle, category, enabled, onToggle, first }: NotifToggleProps & { first?: boolean }) {
   return (
-    <View className={`flex-row items-center justify-between py-3 ${lastRow ? "" : "border-b border-border"}`}>
-      <View className="flex-row items-center flex-1 mr-3">
-        <View
-          className="w-7 h-7 rounded-full items-center justify-center mr-3"
-          style={{ backgroundColor: tint(iconColor, 0.08) }}
-        >
-          <Ionicons name={icon} size={16} color={iconColor} />
-        </View>
-        <View className="flex-1">
-          <Text className="text-body font-medium text-foreground">
-            {title}
-          </Text>
-          <Text className="text-label text-muted-foreground mt-0.5">
-            {subtitle}
-          </Text>
-        </View>
-      </View>
-      <Switch
-        value={enabled}
-        onValueChange={(val) => onToggle(category, val)}
-        trackColor={{ false: theme.border, true: theme.data.series[3] }}
-        thumbColor={enabled ? "#FFFFFF" : theme.faintForeground}
-      />
-    </View>
+    <LinkRow
+      divider={!first}
+      icon={icon}
+      color={iconColor}
+      title={title}
+      sub={subtitle}
+      right={<Toggle value={enabled} onValueChange={(val) => onToggle(category, val)} accessibilityLabel={title} />}
+    />
   );
 }
 
@@ -164,8 +145,8 @@ export default function NotificationPreferencesScreen() {
           </View>
         )}
 
-        <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mx-4 mb-2">Money</Text>
-        <Card className="mx-4 mb-3">
+        <View className="mx-4 mb-4">
+        <RowGroup label="Money">
           <FocusTarget id="new-tx" also={emailConnected ? undefined : ["email"]}>
             <NotifToggle
               icon="chatbubble-ellipses-outline"
@@ -175,6 +156,7 @@ export default function NotificationPreferencesScreen() {
               category="new_transaction"
               enabled={newTransaction}
               onToggle={handleToggle}
+              first
             />
           </FocusTarget>
 
@@ -216,21 +198,23 @@ export default function NotificationPreferencesScreen() {
             />
           </FocusTarget>
 
-        </Card>
+        </RowGroup>
+        </View>
 
         {isBrokerHistoryOn() && (
           <>
-            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mx-4 mb-2">Brokers · save today's trades</Text>
-            <Card className="mx-4 mb-3">
+            <View className="mx-4 mb-4">
+            <RowGroup label="Brokers · save today's trades">
               {BROKER_REMINDERS.map((b, i) => (
-                <BrokerReminderRow key={b.broker} broker={b.broker} title={b.title} subtitle={b.subtitle} lastRow={i === BROKER_REMINDERS.length - 1} />
+                <BrokerReminderRow key={b.broker} broker={b.broker} title={b.title} subtitle={b.subtitle} first={i === 0} />
               ))}
-            </Card>
+            </RowGroup>
+            </View>
           </>
         )}
 
-        <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mx-4 mb-2">App</Text>
-        <Card className="mx-4 mb-3">
+        <View className="mx-4 mb-4">
+        <RowGroup label="App">
           <FocusTarget id="backup">
             <NotifToggle
               icon="cloud-upload-outline"
@@ -240,9 +224,11 @@ export default function NotificationPreferencesScreen() {
               category="scheduled_backup"
               enabled={scheduledBackup}
               onToggle={handleToggle}
+              first
             />
           </FocusTarget>
-        </Card>
+        </RowGroup>
+        </View>
 
         <View className="mx-4 px-3 py-2.5 rounded-card" style={{ backgroundColor: theme.alpha("warning", 0.08) }}>
           <Text className="text-label text-muted-foreground">
@@ -255,7 +241,6 @@ export default function NotificationPreferencesScreen() {
   );
 }
 
-drawsOwnDivider(NotifToggle);
 
 const BROKER_REMINDERS: { broker: ApiBroker; title: string; subtitle: string }[] = [
   { broker: "kite", title: "Zerodha", subtitle: "5 PM on weekdays if today isn't saved. Zerodha needs a login each day" },
@@ -266,24 +251,26 @@ const BROKER_REMINDERS: { broker: ApiBroker; title: string; subtitle: string }[]
 ];
 
 /** Each broker's reminder has its own switch: turning one off leaves the others alone. */
-function BrokerReminderRow({ broker, title, subtitle, lastRow }: { broker: ApiBroker; title: string; subtitle: string; lastRow: boolean }) {
+function BrokerReminderRow({ broker, title, subtitle, first }: { broker: ApiBroker; title: string; subtitle: string; first: boolean }) {
   const [on, setOn] = useState(() => isBrokerReminderOn(broker));
   return (
-    <View className={`flex-row items-center py-3 ${lastRow ? "" : "border-b border-border"}`}>
-      <View className="flex-1 mr-3">
-        <Text className="text-body font-semibold text-foreground">{title}</Text>
-        <Text className="text-label text-muted-foreground mt-0.5">{subtitle}</Text>
-      </View>
-      <Switch
-        value={on}
-        onValueChange={(v) => {
-          setOn(v);
-          setBrokerReminderOn(broker, v);
-          syncBrokerReminders().catch(() => {});
-        }}
-        accessibilityLabel={`${title} reminder`}
-      />
-    </View>
+    <LinkRow
+      divider={!first}
+      icon="trending-up-outline"
+      title={title}
+      sub={subtitle}
+      right={
+        <Toggle
+          value={on}
+          onValueChange={(v) => {
+            setOn(v);
+            setBrokerReminderOn(broker, v);
+            syncBrokerReminders().catch(() => {});
+          }}
+          accessibilityLabel={`${title} reminder`}
+        />
+      }
+    />
   );
 }
-drawsOwnDivider(BrokerReminderRow);
+

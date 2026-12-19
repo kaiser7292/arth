@@ -23,7 +23,7 @@ Arth also has built-in merchant rules (Swiggy → Food, Uber → Travel and 250+
 
 ## Where to find them
 
-**Settings tab → Automation → Smart Rules.** Tap **+** to create, tap a row to edit or delete.
+**Settings tab → Automation → Smart rules.** Tap **+** to create, tap a row to edit or delete.
 
 ## Anatomy of a rule
 
@@ -56,7 +56,7 @@ Every action works on SMS-detected transactions, manual entries, past transactio
 
 ## Create a rule
 
-1. **Settings tab → Automation → Smart Rules → +**.
+1. **Settings tab → Automation → Smart rules → +**.
 2. Name the rule (e.g. "Swiggy → Food").
 3. Add conditions (at least one).
 4. Add actions (at least one).
@@ -89,10 +89,10 @@ Arth has two separate systems for auto-categorization. They don't conflict - sma
 
 **Smart rule** - an explicit IF / THEN you write yourself.
 
-- **How it's created** - you write it manually on the Smart Rules screen.
+- **How it's created** - you write it manually on the Smart rules screen.
 - **When it fires** - immediately on the very next matching expense.
 - **What it can do** - everything in the actions list above.
-- **Where to see it** - Settings tab → Automation → Smart Rules. Every rule is listed, editable, and deletable.
+- **Where to see it** - Settings tab → Automation → Smart rules. Every rule is listed, editable, and deletable.
 - **In backup** - yes, rules travel with your backup file.
 
 **Learned mapping** - an invisible pattern Arth derives from your behaviour.

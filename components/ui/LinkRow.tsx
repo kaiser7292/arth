@@ -310,3 +310,40 @@ export function RowGroup({ label, right, children }: { label?: string; right?: R
 export function RowGroupBody({ children, divider = false }: { children: ReactNode; divider?: boolean }) {
   return <View className={`px-3.5 pb-3.5 ${divider ? "border-t border-border pt-3.5" : "pt-1"}`}>{children}</View>;
 }
+
+/** One choice of several inside a RowGroup card: a radio dot, the label and an optional line under it. */
+export function ChoiceRow({
+  label,
+  sub,
+  selected,
+  onPress,
+  divider = true,
+  color,
+}: {
+  label: string;
+  sub?: string | null;
+  selected: boolean;
+  onPress: () => void;
+  divider?: boolean;
+  /** A colour dot before the label (a calendar's colour). */
+  color?: string;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      className={`flex-row items-center px-3.5 py-2.5 ${divider ? "border-t border-border" : ""}`}
+      style={{ minHeight: 52, gap: 12 }}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+    >
+      {color ? <View className="w-3 h-3 rounded-full" style={{ backgroundColor: color }} /> : null}
+      <View className="flex-1" style={{ minWidth: 0 }}>
+        <Text className="text-body font-semibold text-foreground">{label}</Text>
+        {sub ? <Text className="text-meta text-muted-foreground mt-0.5">{sub}</Text> : null}
+      </View>
+      <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={20} color={selected ? theme.primary : theme.mutedForeground} />
+    </Pressable>
+  );
+}

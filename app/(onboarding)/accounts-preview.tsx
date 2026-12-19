@@ -1,6 +1,7 @@
+import { Toggle } from "@/components/ui/Toggle";
 import { useCallback, useState } from "react";
 import { AccountTypeTile } from "@/components/ui/AccountTypeIcon";
-import { View, ScrollView, Pressable, ActivityIndicator, Switch } from "react-native";
+import { View, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, ScreenContainer, Text } from "@/components/ui";
@@ -186,11 +187,7 @@ export default function OnboardingAccountsPreview() {
                       </View>
                     </Pressable>
                     <View className="items-center ml-2">
-                      <Switch
-                        value={!ignored.has(acct.id)}
-                        onValueChange={(keep) => void toggleIgnore(acct.id, keep)}
-                        accessibilityLabel={`Track ${label}`}
-                      />
+                      <Toggle value={!ignored.has(acct.id)} onValueChange={(keep) => void toggleIgnore(acct.id, keep)} accessibilityLabel={`Track ${label}`} />
                       <Text className="text-label text-muted-foreground">{ignored.has(acct.id) ? "Ignore" : "Track"}</Text>
                     </View>
                   </View>

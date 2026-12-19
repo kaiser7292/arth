@@ -93,7 +93,7 @@ That's the default. Auto-approval is not offered - every first touch is manual s
 If the payment came via SMS, let the "Matches" section handle it (tap "Realize"). If you paid manually, approve the forecast anyway - the amount enters the ledger and the forecast clears.
 
 **"I have 200+ uncategorized from an excel import."**
-Use **Filter chip: Uncategorized** → **Select All** → pick the most common category. Repeat a few times with subsets. Arth does not bulk-categorize by merchant yet, but smart rules (Settings tab → Automation → Smart Rules) can auto-categorize future imports.
+Use **Filter chip: Uncategorized** → **Select All** → pick the most common category. Repeat a few times with subsets. Arth does not bulk-categorize by merchant yet, but smart rules (Settings tab → Automation → Smart rules) can auto-categorize future imports.
 
 ## Related
 - Read about auto-categorization and how Arth learns: [Categories and how they're decided](categories)

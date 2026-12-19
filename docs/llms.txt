@@ -38,7 +38,7 @@ Key facts:
 
 - [Transactions tab](https://souravbaid.com/help/transactions): Every expense, credit and transfer in one list - add, search, filter, sort, save views, and edit many at once.
 - [Categories and how they're decided](https://souravbaid.com/help/categories): How Arth auto-picks a category, how to correct it, and how smart rules make it stick.
-- [How Arth picks a category (and how to change it)](https://souravbaid.com/help/merchant-categories): Arth files transactions using built-in rules for 450+ Indian merchants and store brands. See them, change any of them, add your own, or override them with Smart Rules.
+- [How Arth picks a category (and how to change it)](https://souravbaid.com/help/merchant-categories): Arth files transactions using built-in rules for 450+ Indian merchants and store brands. See them, change any of them, add your own, or override them with Smart rules.
 - [Fixing merchant names](https://souravbaid.com/help/merchant-aliases): Rename cryptic SMS merchant strings into friendly names. Renaming once applies to future SMS and optionally to history.
 - [Auto-categorize with smart rules](https://souravbaid.com/help/smart-rules): Define IF/THEN rules that categorize, tag, split, link or auto-approve expenses and credits as they land. Runs before every other categorizer.
 - [Teach Arth to read any bank's SMS](https://souravbaid.com/help/smart-sms-templates): Paste an SMS, tap the amount / merchant / card / date to teach Arth any bank's format. Runs entirely on your device, no cloud.
@@ -53,8 +53,8 @@ Key facts:
 - [Importing from Excel](https://souravbaid.com/help/excel-import): Bulk-import expenses, committed payments, credits, transfers and hisaab entries from a spreadsheet using Arth's templates.
 - [Bank emails - checking Arth against your bank's emails](https://souravbaid.com/help/bank-emails): Forward bank emails to a separate Gmail and Arth reads them on your phone, read-only. It checks alerts against your SMS, offers fuller details, adds payments the SMS missed for review, and reconciles emailed statements.
 - [FDs, transfers to yourself and SIPs](https://souravbaid.com/help/money-events): Bank messages that aren't really spending or income - opening or closing an FD, moving money between your own accounts, and SIP auto-debits.
-- [The Recycle Bin - restore or permanently delete](https://souravbaid.com/help/recycle-bin): Deleted and rejected transactions, and deleted categories, accounts, people, rules, templates and vault entries, wait here until you restore them or delete them forever.
-- [Audit Log - see every action taken](https://souravbaid.com/help/audit-log): A single timeline of every action on detected and manual records - approved, rejected, deleted, marked as transfer, marked as settlement, reclassified by a rule, and more. Filter by source, action, type, or date range.
+- [The Recycle bin - restore or permanently delete](https://souravbaid.com/help/recycle-bin): Deleted and rejected transactions, and deleted categories, accounts, people, rules, templates and vault entries, wait here until you restore them or delete them forever.
+- [Audit log - see every action taken](https://souravbaid.com/help/audit-log): A single timeline of every action on detected and manual records - approved, rejected, deleted, marked as transfer, marked as settlement, reclassified by a rule, and more. Filter by source, action, type, or date range.
 
 ## Help: Accounts and balances
 

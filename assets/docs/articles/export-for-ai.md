@@ -74,7 +74,7 @@ Nothing changes until you tap Apply. Arth keeps a copy of your data first, so **
 | Goal | A life milestone with an amount and a date |
 | SMS template | Built on your phone from the parts the assistant pointed out, and tested on your unread messages first. Arth shows how many it reads; one that reads none isn't offered |
 | Missing transaction | Sent to your review queue, never straight into your books |
-| Fixes | Duplicates go to the Recycle Bin; transfers, refunds, accounts, payment modes, income types and goals are changed the same way you'd change them by hand. Balances are never set from a reply: check those in Settings → Update balances |
+| Fixes | Duplicates go to the Recycle bin; transfers, refunds, accounts, payment modes, income types and goals are changed the same way you'd change them by hand. Balances are never set from a reply: check those in Settings → Update balances |
 
 Income, savings target, investment buckets and goals start **unticked**: they shape your whole plan, so each one is a deliberate yes. If one is already set, the row shows what it is now.
 

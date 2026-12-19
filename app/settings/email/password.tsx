@@ -1,3 +1,4 @@
+import { GroupLabel } from "@/components/ui/LinkRow";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -100,8 +101,9 @@ export default function StatementPasswordScreen() {
           <Text className="text-meta text-muted-foreground mt-0.5">{email?.attachment_name ?? ""}</Text>
           {email?.reason ? <Text className="text-meta text-warning mt-1.5 leading-5">{email.reason}</Text> : null}
         </Card>
+        <View>
+          <GroupLabel>Which account</GroupLabel>
         <Card>
-          <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Which account</Text>
           {!accountId ? <Text className="text-label text-muted-foreground mb-1 leading-5">Choose the account this statement belongs to. Its password is saved for that account.</Text> : null}
           {accounts.map((a, i) => (
             <Pressable
@@ -120,6 +122,7 @@ export default function StatementPasswordScreen() {
             </Pressable>
           ))}
         </Card>
+        </View>
         <Card>
           <View style={{ gap: 8 }}>
             <Input

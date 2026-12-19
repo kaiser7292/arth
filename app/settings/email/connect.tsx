@@ -1,5 +1,7 @@
+import { Toggle } from "@/components/ui/Toggle";
+import { GroupLabel } from "@/components/ui/LinkRow";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, Switch, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -151,8 +153,9 @@ export default function ConnectEmailScreen() {
 
   const filterList = (
     <>
+    <View>
+      <GroupLabel>Import them all at once</GroupLabel>
     <Card>
-      <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Import them all at once</Text>
       <View style={{ gap: 10 }}>
         <Text className="text-meta text-muted-foreground leading-5">
           Arth makes a Gmail filters file that forwards every bank, card and investment sender to the inbox below. Send it to your computer, then in Gmail on the web: Settings → Filters and Blocked Addresses → Import filters → Create filters.
@@ -167,6 +170,7 @@ export default function ConnectEmailScreen() {
         </Text>
       </View>
     </Card>
+    </View>
     <Card>
       <Pressable onPress={() => setOneAtATime((v) => !v)} className="flex-row items-center" accessibilityRole="button" accessibilityState={{ expanded: oneAtATime }}>
         <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex-1">Or make them one at a time</Text>
@@ -270,8 +274,9 @@ export default function ConnectEmailScreen() {
 
         {!onlyFilters && step === "google" && (
           <>
+            <View>
+              <GroupLabel>About 10 minutes</GroupLabel>
             <Card>
-              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">About 10 minutes</Text>
               <Text className="text-meta text-muted-foreground leading-5 mb-2">
                 A separate inbox keeps the worst case small: if its app password ever leaked, only bank emails would be exposed, never your main mailbox.
               </Text>
@@ -289,14 +294,16 @@ export default function ConnectEmailScreen() {
                 </Pressable>
               ))}
             </Card>
+            </View>
             <Button title="Done, next" onPress={() => setStep("forward")} />
           </>
         )}
 
         {!onlyFilters && step === "forward" && (
           <>
+            <View>
+              <GroupLabel>In your main Gmail</GroupLabel>
             <Card>
-              <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">In your main Gmail</Text>
               <Pressable
                 onPress={() => void Linking.openURL(GOOGLE_LINKS[3].url)}
                 className="flex-row items-center py-3"
@@ -315,6 +322,7 @@ export default function ConnectEmailScreen() {
                 <Text className="text-body text-foreground flex-1">Add the filters below, so bank emails are forwarded</Text>
               </View>
             </Card>
+            </View>
             {filterList}
             <Button
               title="Done, next"
@@ -393,16 +401,10 @@ export default function ConnectEmailScreen() {
                     Keeps an encrypted copy in your Vault, so after restoring a backup you can reconnect without a new app password. The copy is then in your backups too: anyone with a backup file and its passphrase could read this inbox.
                   </Text>
                 </View>
-                <Switch
-                  value={saveToVault}
-                  onValueChange={(v) => {
+                <Toggle value={saveToVault} onValueChange={(v) => {
                     vaultTouched.current = true;
                     setSaveToVault(v);
-                  }}
-                  trackColor={{ false: theme.border, true: theme.primary }}
-                  thumbColor={saveToVault ? "#FFFFFF" : theme.faintForeground}
-                  accessibilityLabel="Save the app password in your Vault"
-                />
+                  }} accessibilityLabel="Save the app password in your Vault" />
               </View>
             </Card>
             <Button title="Save and start checking" onPress={finish} />

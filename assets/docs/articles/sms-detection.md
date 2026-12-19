@@ -80,7 +80,7 @@ With **New Transactions** turned on in Settings tab → Preferences & Security �
 - **3 category corrections for the same merchant** → Arth learns and auto-applies that category to future SMS from that merchant.
 - **1 merchant rename** → the alias applies to future (and optionally past) SMS from that source.
 - **Ships with ~200 merchant aliases + ~1500 bank patterns** out of the box, so the very first scan already handles most common transactions.
-- **Smart rules** (Settings tab → Automation → Smart Rules) are the explicit override - define your own IF / THEN conditions that run before auto-detection.
+- **Smart rules** (Settings tab → Automation → Smart rules) are the explicit override - define your own IF / THEN conditions that run before auto-detection.
 
 ## Common situations
 

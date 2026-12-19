@@ -1,7 +1,8 @@
+import { Toggle } from "@/components/ui/Toggle";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { OnboardingStep } from "@/components/onboarding/OnboardingStep";
 import { Input, Text } from "@/components/ui";
 import { DEFAULT_USER_ID } from "@/constants/app";
@@ -74,7 +75,7 @@ export default function OnboardingCategories() {
           <Text className="flex-1 text-sm text-foreground" style={{ opacity: c.is_active ? 1 : 0.5 }}>
             {c.name}
           </Text>
-          <Switch value={c.is_active === 1} onValueChange={(v) => toggle(c, v)} accessibilityLabel={`Use ${c.name}`} />
+          <Toggle value={c.is_active === 1} onValueChange={(v) => toggle(c, v)} accessibilityLabel={`Use ${c.name}`} />
         </View>
       ))}
 

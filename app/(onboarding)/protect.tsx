@@ -1,7 +1,8 @@
+import { Toggle } from "@/components/ui/Toggle";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
 import { OnboardingStep } from "@/components/onboarding/OnboardingStep";
 import { Text } from "@/components/ui";
 import { useAlert } from "@/hooks/use-alert";
@@ -72,7 +73,7 @@ export default function OnboardingProtect() {
         <Text className="text-sm font-semibold text-foreground mb-0.5">{title}</Text>
         <Text className="text-xs text-muted-foreground leading-4">{body}</Text>
       </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title} />
+      <Toggle value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title} />
     </View>
   );
 

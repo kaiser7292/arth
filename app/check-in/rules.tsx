@@ -59,7 +59,7 @@ export default function RuleSuggestionsScreen() {
             </View>
             <Text className="text-xs text-muted-foreground text-center mt-4">
               Creates a Smart Rule: new transactions from a merchant containing "{s.merchant}" go straight
-              into {cat?.name ?? "this category"}. You can edit or delete it in Settings → Smart Rules.
+              into {cat?.name ?? "this category"}. You can edit or delete it in Settings → Smart rules.
             </Text>
           </View>
         );
