@@ -38,8 +38,19 @@ export const forTabSwitch: SceneStyleInterpolator = ({ current }) => {
   };
 };
 
+/**
+ * Wait for the switch itself before animating. Phone-side animations start at once, but the switch
+ * (tab bar highlight, which tab is in front) reaches the screen only when the JS that opens the new
+ * tab is done, ~130 ms later on the owner's phone. The fade had often finished by then, and the late
+ * switch, which attaches and re-orders the two tabs, showed the old tab or an empty page over the new
+ * one for one frame (Dec 2026, seen in a screen recording; the exact native step wasn't traced). With
+ * a delay the animation starts from a timer, which fires only after that JS is done, so the switch
+ * reaches the screen first.
+ */
+const WAIT_FOR_SWITCH_MS = 16;
+
 /** The fade-in is the first ~30% (~70 ms with the ease): reads as motion, never as a wait. */
 export const TAB_SWITCH_SPEC: TransitionSpec = {
   animation: "timing",
-  config: { duration: 200, easing: Easing.inOut(Easing.ease) },
+  config: { duration: 200, delay: WAIT_FOR_SWITCH_MS, easing: Easing.inOut(Easing.ease) },
 };
