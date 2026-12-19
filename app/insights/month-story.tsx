@@ -1,21 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StatusBar, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { ActivityIndicator, Pressable, ScrollView, StatusBar, Switch, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
+import * as Sharing from "expo-sharing";
+import { captureRef } from "react-native-view-shot";
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import Animated, { cancelAnimation, Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Button, Text } from "@/components/ui";
-import { Pop, SLIDE_COLORS } from "@/components/year-review/StoryCards";
-import { BigDaySlide, IntroMonthSlide, MonthWrapSlide, PaceSlide, PlaceSlide, WatchSlide, WinSlide } from "@/components/month-story/MonthSlides";
+import { Eyebrow, INKS, isDark, Rise, type Ink } from "@/components/year-review/paper/Paper";
+import { EmptyMonthPage, MonthShareCard, monthPages, monthTitle } from "@/components/month-story/paper/MonthPages";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
+import { useAlert } from "@/hooks/use-alert";
 import { savedHeadline } from "@/services/ai/tasks/month-note";
-import { loadMonthStory, monthLong, plainHeadline, prevYm, storyFacts, ymOf, type MonthStory } from "@/services/month-story";
+import { loadMonthStory, monthLong, monthShareLines, plainHeadline, prevYm, storyFacts, ymOf, type MonthStory } from "@/services/month-story";
 import { isAmountsHidden } from "@/services/privacy-mode";
+import { shareFile } from "@/services/share-file";
+import { settingsStorage } from "@/services/storage";
+import { formatAmount } from "@/utils/format";
+import { logger } from "@/utils/logger";
 
-/** How long each slide plays before moving on. */
-const SLIDE_MS = 6000;
+/** How long each page plays before moving on. */
+const SLIDE_MS = 6500;
+/** The same switch and the same music as Year in Review: one choice for both stories. */
+const MUSIC_KEY = "year_review_music";
+const MUSIC = require("../../assets/audio/year-review-loop.wav");
 
 /** A month from the link, or last month. Never a month still to come. */
 function startMonth(param: string | undefined): string {
@@ -24,11 +34,13 @@ function startMonth(param: string | undefined): string {
 }
 
 /**
- * A month told as a story: full-screen slides like Year in Review (app/insights/year-review.tsx),
- * from services/month-story.ts. Tap right for the next slide, left for the one before, hold to
- * pause. The last slide waits. Opened from the "Your month" card at the top of Insights.
+ * A month told as a story, in Year in Review's paper look (app/insights/year-review.tsx): a cover
+ * drawn from the month's own days, then money, where it went, habits and what moved, each page
+ * left out when it has nothing to say, and a poster to share at the end. Tap right for the next
+ * page, left for the one before, hold to pause. Opened from the "Your month" card on Insights.
  */
 export default function MonthStoryScreen() {
+  const alert = useAlert();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ month?: string }>();
@@ -38,9 +50,12 @@ export default function MonthStoryScreen() {
   const [failed, setFailed] = useState(false);
   const loadSeq = useRef(0);
   const [page, setPage] = useState(0);
-  /** Bumped on every arrival so a slide's motion replays, even on the same index. */
+  /** Bumped on every arrival so a page's motion replays, even on the same index. */
   const [visit, setVisit] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [hideAmounts, setHideAmounts] = useState(true);
+  const [sharing, setSharing] = useState(false);
+  const shareRef = useRef<View>(null);
 
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
@@ -59,21 +74,13 @@ export default function MonthStoryScreen() {
   }, [month]);
   useDataRefresh(load);
 
-  // Slides with nothing to say are left out.
   const slides = useMemo(() => {
     if (!story || story.payments === 0) return [];
-    const s = story;
-    const out: { key: string; node: React.ReactNode }[] = [{ key: "intro", node: <IntroMonthSlide s={s} /> }];
-    if (s.prevTotal > 0) out.push({ key: "pace", node: <PaceSlide s={s} /> });
-    if (s.topPlace) out.push({ key: "place", node: <PlaceSlide s={s} /> });
-    if (s.biggestDay && s.payments > 1) out.push({ key: "day", node: <BigDaySlide s={s} /> });
-    if (s.drop || s.quietDays > 0) out.push({ key: "win", node: <WinSlide s={s} /> });
-    if (s.rise || s.budgetsOver > 0) out.push({ key: "watch", node: <WatchSlide s={s} /> });
-    out.push({ key: "wrap", node: null });
-    return out;
-  }, [story]);
+    return [...monthPages(story, headline ?? plainHeadline(story)), { key: "wrap", ink: INKS.cover as Ink, node: null }];
+  }, [story, headline]);
   const last = slides.length - 1;
   const onWrap = slides.length > 0 && page >= last;
+  const shareLines = useMemo(() => (story ? monthShareLines(story, hideAmounts, formatAmount) : []), [story, hideAmounts]);
 
   // ── Playback ──
   const progress = useSharedValue(0);
@@ -115,6 +122,50 @@ export default function MonthStoryScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paused]);
 
+  // ── Music ──
+  const [musicOn, setMusicOn] = useState(() => settingsStorage.getBoolean(MUSIC_KEY) ?? false);
+  const [focused, setFocused] = useState(true);
+  const player = useAudioPlayer(MUSIC);
+  useEffect(() => {
+    player.loop = true;
+    player.volume = 0.6;
+    setAudioModeAsync({ playsInSilentMode: false, shouldPlayInBackground: false, interruptionMode: "mixWithOthers" }).catch(() => {});
+  }, [player]);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  useEffect(() => {
+    try {
+      if (musicOn && focused && slides.length > 0) player.play();
+      else player.pause();
+    } catch {
+      // The player may already be released while leaving the screen.
+    }
+  }, [musicOn, focused, slides.length, player]);
+  const toggleMusic = () => {
+    const next = !musicOn;
+    setMusicOn(next);
+    settingsStorage.set(MUSIC_KEY, next);
+  };
+
+  // ── Sharing ──
+  const shareImage = async () => {
+    if (!shareRef.current) return;
+    setSharing(true);
+    try {
+      const uri = await captureRef(shareRef, { format: "png", quality: 1, result: "tmpfile" });
+      if (await Sharing.isAvailableAsync()) await shareFile(uri, { mimeType: "image/png", dialogTitle: "Share your month" });
+    } catch (e) {
+      logger.warn("Month story image share failed:", e);
+      alert("Couldn't share", "Something went wrong making the image.");
+    } finally {
+      setSharing(false);
+    }
+  };
+
   const pick = (m: string) => {
     if (m === month) return;
     setMonth(m);
@@ -126,106 +177,111 @@ export default function MonthStoryScreen() {
   const thisMonth = ymOf(new Date());
   const choices = [prevYm(thisMonth), thisMonth];
 
+  const current = slides[Math.min(page, Math.max(0, last))];
+  const ink: Ink = current?.ink ?? INKS.cover;
+  const dark = isDark(ink);
+  const mark = dark ? "#FFFFFF" : ink.ink;
+
+  // ── Top bar: progress, month, music, close. Light marks on dark pages, ink on paper. ──
   const topBar = (
     <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0, paddingTop: insets.top + 8, paddingHorizontal: 12 }}>
       {slides.length > 0 && (
-        <View style={{ flexDirection: "row", gap: 4 }} accessibilityLabel={`Slide ${page + 1} of ${slides.length}`}>
+        <View style={{ flexDirection: "row", gap: 4 }} accessibilityLabel={`Page ${page + 1} of ${slides.length}`}>
           {slides.map((s, i) => (
-            <Bar key={s.key} state={i < page ? "done" : i > page ? "todo" : "now"} progress={progress} />
+            <ProgressBar key={s.key} state={i < page ? "done" : i > page ? "todo" : "now"} progress={progress} color={mark} />
           ))}
         </View>
       )}
-      <View style={{ flexDirection: "row", alignItems: "center", marginTop: 10, gap: 6 }} pointerEvents="box-none">
-        {(choices.includes(month) ? choices : [month, ...choices]).map((m) => {
-          const active = m === month;
-          return (
-            <Pressable
-              key={m}
-              onPress={() => pick(m)}
-              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: active ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.16)" }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={{ color: active ? "#1B1640" : "#FFFFFF", fontSize: 12, fontWeight: "700" }}>{m === thisMonth ? `${monthLong(m)} so far` : monthLong(m)}</Text>
-            </Pressable>
-          );
-        })}
-        <Pressable
-          onPress={close}
-          hitSlop={8}
-          style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", marginLeft: "auto", backgroundColor: "rgba(255,255,255,0.16)" }}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-        >
-          <Ionicons name="close" size={19} color="#FFFFFF" />
-        </Pressable>
+      <View style={{ flexDirection: "row", alignItems: "center", marginTop: 10 }} pointerEvents="box-none">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
+          {(choices.includes(month) ? choices : [month, ...choices]).map((m) => {
+            const active = m === month;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => pick(m)}
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: active ? mark : dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)" }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={{ color: active ? ink.bg : mark, fontSize: 12, fontWeight: "700" }}>{m === thisMonth ? `${monthLong(m)} so far` : monthLong(m)}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <RoundButton icon={musicOn ? "volume-high" : "volume-mute"} label={musicOn ? "Turn music off" : "Turn music on"} onPress={toggleMusic} glow={!musicOn && page === 0} onDark={dark} color={mark} />
+        <RoundButton icon="close" label="Close" onPress={close} onDark={dark} color={mark} />
       </View>
     </View>
   );
 
   if (failed || !story) {
     return (
-      <LinearGradient colors={SLIDE_COLORS.intro} style={{ flex: 1 }}>
-        <StatusBar barStyle="light-content" />
+      <Backdrop>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
           {failed ? (
             <>
-              <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700", textAlign: "center" }}>Couldn't put your month together</Text>
+              <Text style={{ color: INKS.cover.ink, fontSize: 18, fontWeight: "600", textAlign: "center" }}>{"Couldn't put your month together"}</Text>
               <View style={{ marginTop: 16, width: 160 }}>
                 <Button title="Try again" onPress={() => void load()} />
               </View>
             </>
           ) : (
             <>
-              <ActivityIndicator color="#FFFFFF" size="large" />
-              <Text style={{ color: "rgba(255,255,255,0.8)", marginTop: 14, fontSize: 15 }}>Putting your month together…</Text>
+              <ActivityIndicator color={INKS.cover.accent} size="large" />
+              <Text style={{ color: INKS.cover.soft, marginTop: 14, fontSize: 15 }}>Putting your month together…</Text>
             </>
           )}
         </View>
         {topBar}
-      </LinearGradient>
+      </Backdrop>
     );
   }
 
   if (slides.length === 0) {
     return (
-      <LinearGradient colors={SLIDE_COLORS.intro} style={{ flex: 1 }}>
-        <StatusBar barStyle="light-content" />
-        <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: 28 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 28, fontWeight: "800" }}>Nothing spent in {monthLong(month)}</Text>
-          <Text style={{ color: "rgba(255,255,255,0.78)", fontSize: 15, marginTop: 8 }}>{month === thisMonth ? "A clean slate. Come back once the month gets going." : "No approved spending that month."}</Text>
-        </View>
+      <Backdrop>
+        <EmptyMonthPage s={story} />
         {topBar}
-      </LinearGradient>
+      </Backdrop>
     );
   }
 
-  const current = slides[Math.min(page, last)];
   return (
-    <View style={{ flex: 1, backgroundColor: "#0B0B14" }}>
-      <StatusBar barStyle="light-content" />
+    <View style={{ flex: 1, backgroundColor: ink.bg }}>
+      <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
       <View key={`${month}-${current.key}-${visit}`} style={{ flex: 1 }}>
         {current.key === "wrap" ? (
-          <MonthWrapSlide s={story} headline={headline ?? plainHeadline(story)}>
-            <Pop delay={900}>
-              <View style={{ flexDirection: "row", gap: 10 }}>
+          <WrapPage s={story}>
+            <MonthShareCard ref={shareRef} s={story} lines={shareLines} />
+            <Rise delay={500}>
+              <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "rgba(244,237,225,0.07)", borderRadius: 14, padding: 14, marginTop: 14 }}>
+                <View style={{ flex: 1, marginRight: 12 }}>
+                  <Text style={{ color: INKS.cover.ink, fontSize: 14, fontWeight: "600" }}>Hide amounts</Text>
+                  <Text style={{ color: INKS.cover.soft, fontSize: 12, marginTop: 2 }}>Shows percentages, counts and names instead of rupees.</Text>
+                </View>
+                <Switch value={hideAmounts} onValueChange={setHideAmounts} accessibilityLabel="Hide amounts" />
+              </View>
+            </Rise>
+            <Rise delay={700}>
+              <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
                 <View style={{ flex: 1 }}>
                   <Button title="Watch again" variant="outline" onPress={() => goTo(0)} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Button title="Done" onPress={close} />
+                  <Button title="Share image" onPress={shareImage} loading={sharing} disabled={sharing} />
                 </View>
               </View>
-            </Pop>
-          </MonthWrapSlide>
+            </Rise>
+          </WrapPage>
         ) : (
           current.node
         )}
       </View>
 
-      {/* Left third goes back, the rest forward; hold to pause. On the last slide only a thin left
+      {/* Left third goes back, the rest forward; hold to pause. On the share page only a thin left
           edge is a zone, so its buttons stay tappable. */}
-      <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 64, bottom: onWrap ? 120 : 0, left: 0, right: 0, flexDirection: "row" }}>
+      <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 64, bottom: 0, left: 0, right: 0, flexDirection: "row" }}>
         <Pressable
           style={{ width: onWrap ? 28 : "33%" }}
           onPress={() => goTo(page - 1)}
@@ -233,7 +289,7 @@ export default function MonthStoryScreen() {
           onPressOut={() => setPaused(false)}
           delayLongPress={220}
           accessibilityRole="button"
-          accessibilityLabel="Previous slide"
+          accessibilityLabel="Previous page"
         />
         {!onWrap && (
           <Pressable
@@ -243,14 +299,14 @@ export default function MonthStoryScreen() {
             onPressOut={() => setPaused(false)}
             delayLongPress={220}
             accessibilityRole="button"
-            accessibilityLabel="Next slide"
+            accessibilityLabel="Next page"
           />
         )}
       </View>
 
       {paused && (
-        <View pointerEvents="none" style={{ position: "absolute", bottom: insets.bottom + 24, alignSelf: "center", backgroundColor: "rgba(0,0,0,0.35)", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "700" }}>Paused</Text>
+        <View pointerEvents="none" style={{ position: "absolute", bottom: insets.bottom + 24, alignSelf: "center", backgroundColor: dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
+          <Text style={{ color: mark, fontSize: 12, fontWeight: "700" }}>Paused</Text>
         </View>
       )}
       {topBar}
@@ -258,11 +314,69 @@ export default function MonthStoryScreen() {
   );
 }
 
-function Bar({ state, progress }: { state: "done" | "now" | "todo"; progress: { value: number } }) {
+function Backdrop({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: INKS.cover.bg }}>
+      <StatusBar barStyle="light-content" />
+      {children}
+    </View>
+  );
+}
+
+/** The last page: the month on one page, to share. */
+function WrapPage({ s, children }: { s: MonthStory; children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const ink = INKS.cover;
+  return (
+    <View style={{ flex: 1, backgroundColor: ink.bg }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 92, paddingBottom: insets.bottom + 28 }}>
+        <Rise>
+          <Eyebrow color={ink.soft}>{s.isCurrent ? "So far, so good" : "That's the month"}</Eyebrow>
+        </Rise>
+        <Rise delay={150}>
+          <Text style={{ color: ink.ink, fontSize: 30, lineHeight: 36, fontWeight: "600", letterSpacing: -0.6, marginTop: 8, marginBottom: 18 }}>{monthTitle(s)}, on one page</Text>
+        </Rise>
+        <Rise delay={300}>{children}</Rise>
+      </ScrollView>
+    </View>
+  );
+}
+
+function ProgressBar({ state, progress, color }: { state: "done" | "now" | "todo"; progress: { value: number }; color: string }) {
   const a = useAnimatedStyle(() => ({ width: `${(state === "done" ? 1 : state === "todo" ? 0 : progress.value) * 100}%` }));
   return (
-    <View style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.3)", overflow: "hidden" }}>
-      <Animated.View style={[{ height: "100%", backgroundColor: "#FFFFFF" }, a]} />
+    <View style={{ flex: 1, height: 2.5, borderRadius: 2, overflow: "hidden" }}>
+      <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: color, opacity: 0.22 }} />
+      <Animated.View style={[{ height: "100%", backgroundColor: color }, a]} />
     </View>
+  );
+}
+
+function RoundButton({
+  icon,
+  label,
+  onPress,
+  glow,
+  onDark,
+  color,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  glow?: boolean;
+  onDark: boolean;
+  color: string;
+}) {
+  const base = onDark ? "255,255,255" : "0,0,0";
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", marginLeft: 8, backgroundColor: `rgba(${base},${glow ? 0.24 : onDark ? 0.12 : 0.06})` }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <Ionicons name={icon} size={19} color={color} />
+    </Pressable>
   );
 }
