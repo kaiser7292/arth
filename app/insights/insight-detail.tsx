@@ -1,16 +1,16 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { View, ScrollView, Pressable } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { Button, Card, LoadingState, ScreenContainer, SectionHeader, Text } from "@/components/ui";
-import { getCategoryMonthlyTrend, getExpenseIdsByCategory } from "@/services/expense-queries";
-import { getMonthDateRange } from "@/utils/budget-helpers";
+import { getCategoryMonthBreakdown, getCategoryMonthlyTrend, type CategoryMonthGroup } from "@/services/expense-queries";
+import { getBudget } from "@/services/budget";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { DrillGroupRow } from "@/components/analytics/DrillGroupRow";
 import { YoYComparisonRow } from "@/components/analytics/YoYComparisonRow";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
-import { getInsightDrill, type InsightDetail } from "@/services/insight-engine";
+import { getInsightDrill, type InsightDetail, type InsightDrillGroup } from "@/services/insight-engine";
 
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { formatAmount } from "@/utils/format";
@@ -38,6 +38,20 @@ const monthShort = (month: string) => {
   return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short" });
 };
 
+const monthLong = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+};
+
+/** Another month picked on the chart: its shops, total and that month's budget. */
+interface MonthView {
+  month: string;
+  groups: CategoryMonthGroup[];
+  total: number;
+  count: number;
+  budget: number | null;
+}
+
 export default function InsightDetailScreen() {
   const router = useRouter();
   // month: from "Your month in words" on a past month; without it, this month.
@@ -48,6 +62,23 @@ export default function InsightDetailScreen() {
   // Six months of the insight's category, oldest first: the chart, each bar opening that month.
   const [trend, setTrend] = useState<{ month: string; total: number }[]>([]);
   const [loading, setLoading] = useState(true);
+  // A month tapped on the chart other than the insight's own: the page below shows that month.
+  const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<MonthView | null>(null);
+  const viewRequest = useRef(0);
+
+  const loadMonth = useCallback(async (catId: string, m: string) => {
+    const req = ++viewRequest.current;
+    try {
+      const [breakdown, budget] = await Promise.all([
+        getCategoryMonthBreakdown(DEFAULT_USER_ID, catId, m),
+        getBudget(DEFAULT_USER_ID, catId, m).catch(() => null),
+      ]);
+      if (req === viewRequest.current) setView({ month: m, ...breakdown, budget: budget?.amount ?? null });
+    } catch {
+      if (req === viewRequest.current) setView({ month: m, groups: [], total: 0, count: 0, budget: null });
+    }
+  }, []);
 
   const [loadFailed, setLoadFailed] = useState(false);
   const loadData = useCallback(async () => {
@@ -56,7 +87,9 @@ export default function InsightDetailScreen() {
       const data = await getInsightDrill(DEFAULT_USER_ID, insightId, month || undefined);
       setDetail(data);
       const catId = data?.insight.categoryId ?? (insightId.split("_").length > 2 ? insightId.split("_")[1] : undefined);
-      setTrend(catId ? await getCategoryMonthlyTrend(DEFAULT_USER_ID, catId, 6).catch(() => []) : []);
+      setTrend(catId ? await getCategoryMonthlyTrend(DEFAULT_USER_ID, catId, 6, month || undefined).catch(() => []) : []);
+      // A month picked on the chart is kept, with fresh figures.
+      if (catId && selected) await loadMonth(catId, selected);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -64,7 +97,7 @@ export default function InsightDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [insightId]);
+  }, [insightId, month, selected, loadMonth]);
 
   useDataRefresh(loadData);
 
@@ -103,18 +136,30 @@ export default function InsightDetailScreen() {
   const past = trend.slice(0, -1).filter((t) => t.total > 0);
   const average = past.length > 0 ? past.reduce((s, t) => s + t.total, 0) / past.length : 0;
   const trendMax = Math.max(1, average, ...trend.map((t) => t.total));
-  const openMonth = async (month: string) => {
-    if (!categoryId) return;
-    const { startDate, endDate } = getMonthDateRange(month);
-    const ids = await getExpenseIdsByCategory(DEFAULT_USER_ID, categoryId, startDate, endDate).catch(() => [] as string[]);
-    if (ids.length === 1) router.push(`/expense/${ids[0]}`);
-    else if (ids.length > 1) router.push({ pathname: "/insights/filtered", params: { expenseIds: ids.join(","), title: `${insight.categoryName ?? insight.title} · ${monthShort(month)}` } });
+  const insightMonth = trend.length > 0 ? trend[trend.length - 1].month : null;
+  // The month the page shows: the insight's own, or one tapped on the chart.
+  const shown = selected && view?.month === selected ? view : null;
+  const shownMonth = shown?.month ?? insightMonth;
+  const selectMonth = (m: string) => {
+    if (!categoryId || m === insightMonth || m === selected) {
+      setSelected(null);
+      setView(null);
+      viewRequest.current++;
+      return;
+    }
+    setSelected(m);
+    void loadMonth(categoryId, m);
   };
-  const overPct = budgetAmount && budgetAmount > 0
-    ? Math.round(((totalAmount - budgetAmount) / budgetAmount) * 100)
+  const groups: InsightDrillGroup[] = shown ? shown.groups : drillGroups;
+  const shownTotal = shown ? shown.total : totalAmount;
+  const shownBudget = shown ? shown.budget : budgetAmount ?? null;
+  const shownIds = shown ? shown.groups.flatMap((g) => g.expenseIds) : allIds;
+  const shownCount = groups.reduce((s, g) => s + g.count, 0);
+  const overPct = shownBudget && shownBudget > 0
+    ? Math.round(((shownTotal - shownBudget) / shownBudget) * 100)
     : 0;
-  const progressValue = budgetAmount && budgetAmount > 0
-    ? Math.min(totalAmount / budgetAmount, 1.5)
+  const progressValue = shownBudget && shownBudget > 0
+    ? Math.min(shownTotal / shownBudget, 1.5)
     : 0;
 
   const isCreepDrill = insight.type === "lifestyle_creep" && yoyComparison != null;
@@ -216,18 +261,21 @@ export default function InsightDetailScreen() {
             {trend.length > 1 && trend.some((t) => t.total > 0) && (
               <View className="mt-4">
                 <View className="flex-row items-end" style={{ height: 110, gap: 10 }}>
-                  {trend.map((t, i) => {
-                    const isNow = i === trend.length - 1;
+                  {trend.map((t) => {
+                    const isShown = t.month === shownMonth;
+                    // The insight's own month stays tinted while another month is picked.
+                    const fill = isShown ? severityColor : t.month === insightMonth ? theme.alpha(role, 0.35) : theme.border;
                     return (
                       <Pressable
                         key={t.month}
-                        onPress={() => openMonth(t.month)}
+                        onPress={() => selectMonth(t.month)}
                         className="flex-1 justify-end"
                         style={{ height: "100%" }}
                         accessibilityRole="button"
-                        accessibilityLabel={`${monthShort(t.month)}, ${formatAmount(t.total)}, see transactions`}
+                        accessibilityState={{ selected: isShown }}
+                        accessibilityLabel={`${monthShort(t.month)}, ${formatAmount(t.total)}`}
                       >
-                        <View style={{ height: `${Math.max(3, (t.total / trendMax) * 100)}%`, backgroundColor: isNow ? severityColor : theme.border, borderTopLeftRadius: 6, borderTopRightRadius: 6 }} />
+                        <View style={{ height: `${Math.max(3, (t.total / trendMax) * 100)}%`, backgroundColor: fill, borderTopLeftRadius: 6, borderTopRightRadius: 6 }} />
                       </Pressable>
                     );
                   })}
@@ -236,19 +284,40 @@ export default function InsightDetailScreen() {
                   )}
                 </View>
                 <View className="flex-row mt-1.5" style={{ gap: 10 }}>
-                  {trend.map((t, i) => (
-                    <Text key={t.month} className={`flex-1 text-label text-center${i === trend.length - 1 ? " font-bold" : ""}`} style={{ color: i === trend.length - 1 ? severityColor : theme.mutedForeground }}>
+                  {trend.map((t) => (
+                    <Text key={t.month} className={`flex-1 text-label text-center${t.month === shownMonth ? " font-bold" : ""}`} style={{ color: t.month === shownMonth ? severityColor : theme.mutedForeground }}>
                       {monthShort(t.month)}
                     </Text>
                   ))}
                 </View>
+                {shown && (
+                  <View className="mt-3 pt-3 border-t border-border">
+                    <Text className="text-body font-semibold text-foreground">
+                      {monthLong(shown.month)}: {formatAmount(shown.total)}
+                    </Text>
+                    <Text className="text-label text-muted-foreground mt-0.5">
+                      {shown.count === 0
+                        ? "Nothing spent here that month."
+                        : `${shown.count} payment${shown.count === 1 ? "" : "s"}${
+                            shown.budget && shown.budget > 0
+                              ? shown.total > shown.budget
+                                ? ` · ${formatAmount(shown.total - shown.budget)} over the ${formatAmount(shown.budget)} budget`
+                                : ` · ${formatAmount(shown.budget - shown.total)} left of the ${formatAmount(shown.budget)} budget`
+                              : average > 0
+                                ? ` · ${shown.total >= average ? `${formatAmount(Math.round(shown.total - average))} above` : `${formatAmount(Math.round(average - shown.total))} below`} your average`
+                                : ""
+                          }`}
+                    </Text>
+                  </View>
+                )}
                 <Text className="text-label text-muted-foreground mt-1.5">
-                  {average > 0 ? `Dashed line: your average, ${formatAmount(Math.round(average))} a month. ` : ""}Tap a month to see its payments.
+                  {average > 0 ? `Dashed line: your average, ${formatAmount(Math.round(average))} a month. ` : ""}
+                  {shown ? `Tap ${monthShort(insightMonth ?? shown.month)} to go back.` : "Tap a month to see what's behind it."}
                 </Text>
               </View>
             )}
 
-            {budgetAmount != null && budgetAmount > 0 && (
+            {shownBudget != null && shownBudget > 0 && (
               <View className="mt-4">
                 <ProgressBar
                   value={Math.min(progressValue, 1)}
@@ -260,7 +329,7 @@ export default function InsightDetailScreen() {
                     {overPct > 0 ? `${overPct}% over` : "Within budget"}
                   </Text>
                   <Text className="text-label text-muted-foreground">
-                    Budget: {formatAmount(budgetAmount)}
+                    Budget: {formatAmount(shownBudget)}
                   </Text>
                 </View>
               </View>
@@ -269,10 +338,10 @@ export default function InsightDetailScreen() {
         </View>
 
         {/* Drill Down */}
-        {drillGroups.length > 0 && (
+        {groups.length > 0 && (
           <View className="px-4 mt-4">
             <SectionHeader
-              title={isCreepDrill ? "Where the money went - vs last year" : "What's behind it"}
+              title={isCreepDrill ? "Where the money went - vs last year" : shown ? `What's behind ${monthLong(shown.month)}` : "What's behind it"}
             />
             <Card>
               {isCreepDrill && (
@@ -280,7 +349,7 @@ export default function InsightDetailScreen() {
                   Sorted by largest absolute increase. Bars share the same scale so you can compare sizes.
                 </Text>
               )}
-              {drillGroups.map((group, i) => {
+              {groups.map((group, i) => {
                 const onPress =
                   group.expenseIds.length === 0
                     ? undefined
@@ -291,7 +360,9 @@ export default function InsightDetailScreen() {
                             pathname: "/insights/filtered",
                             params: {
                               expenseIds: group.expenseIds.join(","),
-                              title: `${insight.title} → ${group.label}`,
+                              title: shown
+                                ? `${insight.categoryName ?? insight.title} · ${monthShort(shown.month)} → ${group.label}`
+                                : `${insight.title} → ${group.label}`,
                             },
                           });
 
@@ -319,6 +390,7 @@ export default function InsightDetailScreen() {
                     count={group.count}
                     percentage={group.percentage}
                     onPress={onPress}
+                    lastRow={i === groups.length - 1}
                   />
                 );
               })}
@@ -336,7 +408,7 @@ export default function InsightDetailScreen() {
               <Text className="text-label text-muted-foreground leading-5">
                 Each row shows one category. The red/green bar is what you spent in the last 3 months. The grey bar is what you spent in the same 3 months last year. A big gap between the two is where lifestyle creep is happening.
                 {"\n\n"}
-                <Text className="font-semibold">"New this year"</Text> means Arth has no data for that category last year - either you weren't tracking yet, or the category name is new. That can inflate the headline YoY % even when your real spending is similar.
+                <Text className="font-semibold">&ldquo;New this year&rdquo;</Text> means Arth has no data for that category last year - either you weren&apos;t tracking yet, or the category name is new. That can inflate the headline YoY % even when your real spending is similar.
               </Text>
             </Card>
           </View>
@@ -348,38 +420,55 @@ export default function InsightDetailScreen() {
                   Total
                 </Text>
                 <Text className="text-body font-bold text-foreground">
-                  {formatAmount(totalAmount)}
+                  {formatAmount(shownTotal)}
                 </Text>
               </View>
-              {drillGroups.length > 0 && (
+              {groups.length > 0 && (
                 <Text className="text-label text-muted-foreground mt-1">
-                  Across {drillGroups.reduce((s, g) => s + g.count, 0)} transactions
+                  {shown ? `${monthLong(shown.month)}, across` : "Across"} {shownCount} transaction{shownCount === 1 ? "" : "s"}
                 </Text>
               )}
             </Card>
           </View>
         )}
 
-        {/* What to do next */}
-        <View className="px-4 mt-4" style={{ gap: 8 }}>
-          {allIds.length > 0 && (
-            <Button
-              title={allIds.length === 1 ? "See the payment" : `See all ${allIds.length} payments`}
-              onPress={() =>
-                allIds.length === 1
-                  ? router.push(`/expense/${allIds[0]}`)
-                  : router.push({ pathname: "/insights/filtered", params: { expenseIds: allIds.join(","), title: insight.title } })
-              }
-            />
-          )}
-          {categoryId && (
-            <Button
-              title={budgetAmount != null && budgetAmount > 0 ? "Open in Budget" : "Set a budget for it"}
-              variant="outline"
-              onPress={() => router.push({ pathname: "/budget/[categoryId]", params: { categoryId } })}
-            />
-          )}
-        </View>
+        {/* What to do next: side by side, never stacked. */}
+        {(shownIds.length > 0 || categoryId) && (
+          <View className="px-4 mt-4 flex-row" style={{ gap: 8 }}>
+            {shownIds.length > 0 && (
+              <View className="flex-1">
+                <Button
+                  title={shownIds.length === 1 ? "See the payment" : `See all ${shownIds.length}`}
+                  onPress={() =>
+                    shownIds.length === 1
+                      ? router.push(`/expense/${shownIds[0]}`)
+                      : router.push({
+                          pathname: "/insights/filtered",
+                          params: {
+                            expenseIds: shownIds.join(","),
+                            title: shown ? `${insight.categoryName ?? insight.title} · ${monthShort(shown.month)}` : insight.title,
+                          },
+                        })
+                  }
+                />
+              </View>
+            )}
+            {categoryId && (
+              <View className="flex-1">
+                <Button
+                  title={shownBudget != null && shownBudget > 0 ? "Open in Budget" : "Set a budget"}
+                  variant="outline"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/budget/[categoryId]",
+                      params: shownMonth ? { categoryId, month: shownMonth } : { categoryId },
+                    })
+                  }
+                />
+              </View>
+            )}
+          </View>
+        )}
       </ScrollView>
     </ScreenContainer>
   );

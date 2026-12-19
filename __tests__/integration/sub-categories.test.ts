@@ -35,6 +35,7 @@ import {
   createCategory, getCategoryById, getRecentCategoriesForMerchant, hardDeleteCategory, setCategoryParent, updateCategory,
 } from "../../services/category";
 import { countFilteredExpenses, getExpenseTotalsByCategory, getExpenseIdsByCategory, getFilteredGroupTotals } from "../../services/expense";
+import { getCategoryMonthBreakdown, getCategoryMonthlyTrend } from "../../services/expense-queries";
 import { TABLE_SCHEMAS } from "../../database/TABLE_SCHEMAS";
 import { restoreFromData } from "../../services/backup";
 import { applyOrganiseSuggestions, getOrganiseSuggestions } from "../../services/category-organise";
@@ -92,6 +93,19 @@ describe("sub-categories", () => {
     expect(totals.get(groceries)).toBeUndefined();
     expect(totals.get(bills)).toBe(100);
     expect((await getExpenseIdsByCategory(U, food, "2026-11-01", "2026-11-30")).length).toBe(2);
+  });
+
+  it("breaks a month of a parent down by shop, matching that month's bar", async () => {
+    addExpense(food, 300);
+    addExpense(groceries, 700);
+    addExpense(bills, 100);
+    const month = await getCategoryMonthBreakdown(U, food, "2026-11");
+    const bar = (await getCategoryMonthlyTrend(U, food, 1, "2026-11"))[0];
+    expect(month.total).toBe(1000);
+    expect(month.total).toBe(bar.total);
+    expect(month.count).toBe(2);
+    expect(month.groups.reduce((s, g) => s + g.expenseIds.length, 0)).toBe(2);
+    expect((await getCategoryMonthBreakdown(U, food, "2026-10")).groups).toEqual([]);
   });
 
   it("filtering on a parent finds its sub-categories' transactions", async () => {

@@ -689,6 +689,59 @@ export async function getCategoryMonthlyTrend(
   return results;
 }
 
+/** One shop's share of a category's month (see getCategoryMonthBreakdown). */
+export interface CategoryMonthGroup {
+  label: string;
+  amount: number;
+  count: number;
+  /** Of the month's total, rounded. */
+  percentage: number;
+  expenseIds: string[];
+}
+
+/**
+ * One month of a category (with its sub-categories), by merchant, largest first. Same rules as
+ * getCategoryMonthlyTrend, so `total` is that month's bar.
+ */
+export async function getCategoryMonthBreakdown(
+  userId: string,
+  categoryId: string,
+  month: string,
+): Promise<{ groups: CategoryMonthGroup[]; total: number; count: number }> {
+  const db = getDatabase();
+  const [y, m] = month.split("-").map(Number);
+  const startDate = `${month}-01`;
+  const endDate = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+  const rows = await db.getAllAsync<{ label: string; total: number | null; count: number; ids: string | null }>(
+    `SELECT COALESCE(NULLIF(TRIM(merchant_name), ''), 'Unknown') AS label,
+            SUM(${effectiveAmountSql("expenses")}) AS total, COUNT(*) AS count, GROUP_CONCAT(id) AS ids
+     FROM expenses
+     WHERE user_id = ? AND status = 'approved' AND nature = 'realized'
+       AND deleted_at IS NULL AND ${NOT_RECLASSIFIED} AND ${IN_CATEGORY_SQL} AND date >= ? AND date <= ?
+       ${NOT_INVESTMENT_LINKED}
+     GROUP BY label
+     ORDER BY total DESC;`,
+    userId,
+    categoryId,
+    categoryId,
+    startDate,
+    endDate,
+  );
+  const total = rows.reduce((s, r) => s + (r.total ?? 0), 0);
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  return {
+    groups: rows.map((r) => ({
+      label: r.label,
+      amount: round2(r.total ?? 0),
+      count: r.count,
+      percentage: total > 0 ? Math.round(((r.total ?? 0) / total) * 100) : 0,
+      expenseIds: r.ids ? r.ids.split(",") : [],
+    })),
+    total: round2(total),
+    count: rows.reduce((s, r) => s + r.count, 0),
+  };
+}
+
 /**
  * Get total "right spend" amount for a user in a date range.
  */
