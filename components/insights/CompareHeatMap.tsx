@@ -57,9 +57,14 @@ export function CompareHeatMap({ r1Start, r1End, r2Start, r2End }: { r1Start: st
   return <HeatMapView key={`${r1Start}${r1End}${r2Start}${r2End}`} r1Start={r1Start} r1End={r1End} r2Start={r2Start} r2End={r2End} rows={rows} names={names} today={todayIso()} />;
 }
 
-/** "See Nov" for a short name; a long one ("7–13 Dec", "FY25-26") stands alone so the button keeps to one line. */
-function seeLabel(name: string): string {
-  return name.length <= 6 ? `See ${name}` : name;
+/**
+ * What a button says, kept to one line: "See Nov", "FY25-26" for a longer name, and for a long
+ * custom range ("29 Nov–6 Dec") "See earlier" or "See later".
+ */
+function seeLabel(name: string, side: "prev" | "cur"): string {
+  if (name.length <= 6) return `See ${name}`;
+  if (name.length <= 9) return name;
+  return side === "prev" ? "See earlier" : "See later";
 }
 
 /** The heat map itself, from the payments of both periods. Exported for the preview harness. */
@@ -112,6 +117,22 @@ export function HeatMapView({
   const curTotal = sums.cur.reduce((a, s) => a + s.total, 0);
   const curRunning = plan.slots.some((s) => s.cur && slotState(s.cur, today) !== "done");
   const showHeader = plan.slots.some((s) => s.header);
+  // The label column is as wide as its words need ("Nov" ~40, "Dec W2" ~56, "FY25-26" ~64), so the
+  // cells get the rest; with seven day columns the cell text steps down a size.
+  const labelW = Math.min(
+    78,
+    Math.max(
+      40,
+      Math.ceil(Math.max(plan.prevName.length, plan.curName.length) * 8.6),
+      Math.ceil(Math.max(short(prevTotal).length, short(curTotal).length + (curRunning ? 1 : 0)) * 7.2),
+    ) + 6,
+  );
+  const cols = plan.slots.length;
+  const cellFont = cols >= 8 ? 9 : cols >= 7 ? 10 : cols >= 5 ? 11 : 12;
+  // Past seven columns, or six with a month name in each cell, there's no room for ₹ in every
+  // cell; the row totals keep it.
+  const named = plan.slots.some((s) => s.prev?.name || s.cur?.name);
+  const cellAmount = (n: number) => (cols >= 8 || (cols >= 6 && named) ? short(n).replace("₹", "") : short(n));
   const fill = (shade: number) => (shade === 0 ? theme.alpha("foreground", 0.06) : theme.alpha("primary", [0, 0.22, 0.42, 0.68, 1][shade]));
   const ink = (shade: number) => (shade >= 3 ? theme.primaryForeground : theme.mutedForeground);
 
@@ -121,7 +142,7 @@ export function HeatMapView({
     const on = picked === k;
     const shade = state === "to_come" ? 0 : shadeOf(total, all);
     return (
-      <View key={k} style={{ flex: 1, padding: 2 }}>
+      <View key={k} style={{ flex: 1, padding: cols >= 7 ? 1.5 : 2 }}>
         <Pressable
           onPress={() => setPicked(on ? null : k)}
           className="rounded-control items-center justify-center"
@@ -141,8 +162,8 @@ export function HeatMapView({
               {part.name}
             </Text>
           ) : null}
-          <Text className="text-label font-semibold" style={{ color: ink(shade), fontSize: 11 }} numberOfLines={1} adjustsFontSizeToFit>
-            {state === "to_come" ? "–" : `${short(total)}${state === "so_far" ? "*" : ""}`}
+          <Text className="text-label font-semibold" style={{ color: ink(shade), fontSize: cellFont, letterSpacing: -0.2 }} numberOfLines={1} adjustsFontSizeToFit>
+            {state === "to_come" ? "–" : `${cellAmount(total)}${state === "so_far" ? "*" : ""}`}
           </Text>
         </Pressable>
       </View>
@@ -150,8 +171,8 @@ export function HeatMapView({
   };
 
   const label = (name: string, total: number, color: string, running: boolean) => (
-    <View style={{ width: 78, paddingRight: 4 }}>
-      <Text className="text-meta font-bold" style={{ color }} numberOfLines={1} adjustsFontSizeToFit>
+    <View style={{ width: labelW, paddingRight: 4 }}>
+      <Text className="text-meta font-bold" style={{ color, lineHeight: 17 }} numberOfLines={2}>
         {name}
       </Text>
       <Text className="text-label text-muted-foreground" numberOfLines={1} adjustsFontSizeToFit>
@@ -181,14 +202,19 @@ export function HeatMapView({
     const prev = sums.prev[picked];
     const cur = sums.cur[picked];
     const curState = s.cur ? slotState(s.cur, today) : "to_come";
+    // The same month in both rows ("Oct" and "Oct") says its year: "Oct 25 vs Oct 26".
+    const twin = !!s.prev?.name && s.prev.name === s.cur?.name;
+    const yearOf = (part: HeatPart) => `${part.name} ${part.start.slice(2, 4)}`;
     const nameOf = (side: "prev" | "cur") => {
       const part = side === "prev" ? s.prev : s.cur;
       const period = side === "prev" ? plan.prevName : plan.curName;
-      if (part?.name && !s.header) return part.name;
+      if (part?.name && !s.header) return twin ? yearOf(part) : part.name;
       if (plan.grain === "day" && part) return `${period} · ${s.header} ${shortDate(part.start)}`;
+      // Weeks of a custom range say their dates: "W2 · 22–28 Nov".
+      if (plan.grain === "week" && s.header.startsWith("W") && part) return `${s.header} · ${shortDate(part.start)}–${shortDate(part.end)}`;
       return `${period} · ${s.header || part?.name || ""}`;
     };
-    const title = s.prev?.name && s.cur?.name && !s.header ? `${s.prev.name} vs ${s.cur.name}` : s.header;
+    const title = s.prev?.name && s.cur?.name && !s.header ? (twin ? `${yearOf(s.prev)} vs ${yearOf(s.cur!)}` : `${s.prev.name} vs ${s.cur.name}`) : s.header;
     const diff = cur.total - prev.total;
     // The category behind most of the difference.
     const byCat = new Map<string, number>();
@@ -240,10 +266,10 @@ export function HeatMapView({
         )}
         <View className="flex-row mt-3" style={{ gap: 8 }}>
           <View className="flex-1">
-            <Button title={seeLabel(s.prev?.name && !s.header ? s.prev.name : plan.prevName)} variant="outline" onPress={() => open("prev")} disabled={prev.rows.length === 0} />
+            <Button title={seeLabel(s.prev?.name && !s.header ? (twin ? yearOf(s.prev) : s.prev.name) : plan.prevName, "prev")} variant="outline" onPress={() => open("prev")} disabled={prev.rows.length === 0} />
           </View>
           <View className="flex-1">
-            <Button title={seeLabel(s.cur?.name && !s.header ? s.cur.name : plan.curName)} onPress={() => open("cur")} disabled={cur.rows.length === 0} />
+            <Button title={seeLabel(s.cur?.name && !s.header ? (twin ? yearOf(s.cur) : s.cur.name) : plan.curName, "cur")} onPress={() => open("cur")} disabled={cur.rows.length === 0} />
           </View>
         </View>
       </View>
@@ -266,7 +292,7 @@ export function HeatMapView({
       <View className="mt-3">
         {showHeader && (
           <View className="flex-row mb-1">
-            <View style={{ width: 78 }} />
+            <View style={{ width: labelW }} />
             {plan.slots.map((s, k) => (
               <Text key={k} className="text-label text-muted-foreground text-center" style={{ flex: 1, fontWeight: "600" }} numberOfLines={1} adjustsFontSizeToFit>
                 {s.header}
@@ -283,11 +309,11 @@ export function HeatMapView({
           {plan.slots.map((s, k) => cell(s.cur, sums.cur[k].total, k, "cur"))}
         </View>
         <View className="flex-row mt-1">
-          <View style={{ width: 78 }} />
+          <View style={{ width: labelW }} />
           {plan.slots.map((_, k) => {
             const c = change(k);
             return (
-              <Text key={k} className="text-label text-center" style={{ flex: 1, color: c.color, fontWeight: "600" }} numberOfLines={1} adjustsFontSizeToFit>
+              <Text key={k} className="text-label text-center" style={{ flex: 1, color: c.color, fontWeight: "600", fontSize: cellFont, letterSpacing: -0.2 }} numberOfLines={1} adjustsFontSizeToFit>
                 {c.text}
               </Text>
             );
