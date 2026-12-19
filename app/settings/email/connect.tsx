@@ -257,8 +257,14 @@ export default function ConnectEmailScreen() {
                 </View>
               </View>
             </Card>
-            <Button title="Agree and continue" onPress={() => setStep("google")} />
-            <Button title="No thanks" variant="ghost" onPress={() => router.back()} />
+            <View className="flex-row" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button title="No thanks" variant="outline" onPress={() => router.back()} />
+              </View>
+              <View className="flex-1">
+                <Button title="Agree" onPress={() => setStep("google")} />
+              </View>
+            </View>
           </>
         )}
 

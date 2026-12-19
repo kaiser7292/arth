@@ -614,13 +614,17 @@ export function VoiceEntrySheet({ visible, onClose }: Props) {
           {saveError}
         </Text>
       )}
-      <View className="mt-4" style={{ gap: 10 }}>
-        {isTransfer ? (
-          <Button title="Save transfer" onPress={saveTransfer} disabled={!transferReady} />
-        ) : (
-          <Button title="Looks right" onPress={() => openForm(sessionRef.current)} />
-        )}
-        <Button title="Say it again" variant="outline" onPress={startOver} />
+      <View className="mt-4 flex-row" style={{ gap: 8 }}>
+        <View className="flex-1">
+          <Button title="Say it again" variant="outline" onPress={startOver} />
+        </View>
+        <View className="flex-1">
+          {isTransfer ? (
+            <Button title="Save transfer" onPress={saveTransfer} disabled={!transferReady} />
+          ) : (
+            <Button title="Looks right" onPress={() => openForm(sessionRef.current)} />
+          )}
+        </View>
       </View>
       {!isTransfer && <Text className="text-label text-faint-foreground text-center mt-2">Opens the Add screen filled in; tap Save there.</Text>}
     </View>

@@ -246,8 +246,14 @@ export default function OnboardingBalances() {
           )}
         </ScrollView>
         <View className="px-6 pb-6 pt-2">
-          <Button title="Continue" onPress={() => void save()} loading={saving} disabled={loading} className="mb-3" />
-          <Button title="Skip for now" variant="ghost" onPress={goOn} />
+          <View className="flex-row" style={{ gap: 8 }}>
+            <View className="flex-1">
+              <Button title="Skip for now" variant="outline" onPress={goOn} />
+            </View>
+            <View className="flex-1">
+              <Button title="Continue" onPress={() => void save()} loading={saving} disabled={loading} />
+            </View>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </ScreenContainer>

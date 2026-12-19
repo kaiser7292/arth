@@ -685,8 +685,14 @@ export default function FromScreenshotScreen() {
                 accessibilityLabel="Template name"
               />
             )}
-            <Button title="Use these" onPress={() => void applyLinks()} loading={saving} className="mt-4" />
-            <Button title="Cancel" variant="ghost" onPress={() => setTeaching(false)} className="mt-1" />
+            <View className="flex-row mt-4" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button title="Cancel" variant="outline" onPress={() => setTeaching(false)} />
+              </View>
+              <View className="flex-1">
+                <Button title="Use these" onPress={() => void applyLinks()} loading={saving} />
+              </View>
+            </View>
           </Card>
         </ScrollView>
 
@@ -781,8 +787,14 @@ export default function FromScreenshotScreen() {
                 ? "Pick a payment picture, then tap its values and say what each one is. Pictures like it are then read the same way."
                 : "A payment's success screen from Google Pay, PhonePe, Paytm, Amazon Pay, BHIM, CRED or a bank app, or a photo of a receipt. It's read on this phone. Tip: share a screenshot straight to Arth to skip this step."}
             </Text>
-            <Button title="Choose from gallery" onPress={() => void pick("gallery")} className="mt-5 self-stretch mx-6" />
-            <Button title="Take a photo" variant="outline" onPress={() => void pick("camera")} className="mt-2 self-stretch mx-6" />
+            <View className="flex-row self-stretch mt-5 mx-6" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button title="Take a photo" variant="outline" onPress={() => void pick("camera")} />
+              </View>
+              <View className="flex-1">
+                <Button title="From gallery" onPress={() => void pick("gallery")} />
+              </View>
+            </View>
           </View>
         )}
 
@@ -798,8 +810,14 @@ export default function FromScreenshotScreen() {
           <Card className="mt-3">
             <Text className="text-base font-semibold text-foreground">{"Couldn't read that image"}</Text>
             <Text className="text-sm text-muted-foreground mt-1">{error}</Text>
-            <Button title="Choose another" variant="outline" onPress={() => void pick("gallery")} className="mt-3" />
-            <Button title="Add by hand" variant="ghost" onPress={() => router.replace("/expense/add")} className="mt-1" />
+            <View className="flex-row mt-3" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button title="Add by hand" variant="outline" onPress={() => router.replace("/expense/add")} />
+              </View>
+              <View className="flex-1">
+                <Button title="Choose another" onPress={() => void pick("gallery")} />
+              </View>
+            </View>
           </Card>
         )}
 
@@ -911,10 +929,16 @@ export default function FromScreenshotScreen() {
               </Text>
             )}
 
-            {pieces && uri && (!guess.amount || (kind !== "transfer" && !guess.party) || !guess.date || Array.isArray(aiPicture)) && (
-              <Button title="Link the text to fields" variant="outline" onPress={startTeaching} className="mt-4" />
-            )}
-            <Button title={duplicate || duplicateTransfer ? "Add anyway" : "Continue"} onPress={() => void proceed()} loading={preparing} className="mt-3" />
+            <View className="flex-row mt-4" style={{ gap: 8 }}>
+              {pieces && uri && (!guess.amount || (kind !== "transfer" && !guess.party) || !guess.date || Array.isArray(aiPicture)) && (
+                <View className="flex-1">
+                  <Button title="Link to fields" variant="outline" onPress={startTeaching} />
+                </View>
+              )}
+              <View className="flex-1">
+                <Button title={duplicate || duplicateTransfer ? "Add anyway" : "Continue"} onPress={() => void proceed()} loading={preparing} />
+              </View>
+            </View>
             <Text className="text-xs text-muted-foreground text-center mt-2">You can change anything on the next screen before saving.</Text>
 
             {pieces && uri && (

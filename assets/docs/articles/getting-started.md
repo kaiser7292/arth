@@ -86,7 +86,7 @@ If your older data is incomplete and skews your figures, go to Settings > Backup
 
 Arth then asks what was in each bank and wallet account on that day, so balances stay right. Loans, investments and Hisaab stay as they are, so a few older transactions linked to a loan or an investment still appear.
 
-Nothing is deleted. Moving the date earlier, or tapping Count everything again, brings those transactions back.
+Nothing is deleted. Moving the date earlier, or tapping Count all again, brings those transactions back.
 
 ## Related
 

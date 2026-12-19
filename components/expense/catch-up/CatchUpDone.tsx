@@ -64,8 +64,14 @@ export function CatchUpDone({ stats, onViewSpending, onClose }: CatchUpDoneProps
               )}
             </View>
           )}
-          <Button title="See this month's spending" onPress={onViewSpending} />
-          <Button title="Done" variant="outline" onPress={onClose} />
+          <View className="flex-row" style={{ gap: 8 }}>
+            <View className="flex-1">
+              <Button title="Done" variant="outline" onPress={onClose} />
+            </View>
+            <View className="flex-1">
+              <Button title="See spending" onPress={onViewSpending} />
+            </View>
+          </View>
         </View>
       }
     />

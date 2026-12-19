@@ -218,13 +218,15 @@ export default function ImageTemplateScreen() {
           })}
         </Card>
 
-        <Button
-          title="Re-teach with a new picture"
-          variant="outline"
-          onPress={() => router.push({ pathname: "/expense/from-screenshot", params: { templateId: t.id } })}
-        />
-        <Text className="text-label text-muted-foreground text-center mt-2 mb-4">Pick a picture like it and link its text again; this template is updated.</Text>
-        <Button title="Delete template" variant="ghost" onPress={remove} />
+        <View className="flex-row" style={{ gap: 8 }}>
+          <View className="flex-1">
+            <Button title="Delete" variant="outline" onPress={remove} />
+          </View>
+          <View className="flex-1">
+            <Button title="Re-teach" onPress={() => router.push({ pathname: "/expense/from-screenshot", params: { templateId: t.id } })} />
+          </View>
+        </View>
+        <Text className="text-label text-muted-foreground text-center mt-2 mb-4">Re-teach: pick a picture like it and link its text again; this template is updated.</Text>
       </ScrollView>
     </ScreenContainer>
   );

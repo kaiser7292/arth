@@ -133,8 +133,14 @@ export default function ProjectionsScreen() {
             );
           })
         )}
-        <Button title="Plan a what-if" variant="outline" onPress={() => router.push("/simulator")} className="mt-2" />
-        <Button title="This month in detail" variant="ghost" onPress={() => router.push("/insights/forecast")} className="mt-1" />
+        <View className="flex-row mt-2" style={{ gap: 8 }}>
+          <View className="flex-1">
+            <Button title="Month in detail" variant="outline" onPress={() => router.push("/insights/forecast")} />
+          </View>
+          <View className="flex-1">
+            <Button title="Plan a what-if" variant="outline" onPress={() => router.push("/simulator")} />
+          </View>
+        </View>
       </ScrollView>
     </ScreenContainer>
   );

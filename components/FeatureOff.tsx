@@ -19,8 +19,14 @@ function FeatureOff({ feature }: { feature: FeatureId }) {
         <Text className="text-sm text-muted-foreground text-center mt-1 mb-5">
           Everything in it is still here. Turn it on to see it again, or change this any time in Customise Arth.
         </Text>
-        <Button title="Turn on" onPress={() => setPartOn(feature, true)} className="self-stretch mb-2" />
-        <Button title="Go back" variant="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} className="self-stretch" />
+        <View className="flex-row self-stretch" style={{ gap: 8 }}>
+          <View className="flex-1">
+            <Button title="Go back" variant="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))} />
+          </View>
+          <View className="flex-1">
+            <Button title="Turn on" onPress={() => setPartOn(feature, true)} />
+          </View>
+        </View>
       </View>
     </ScreenContainer>
   );

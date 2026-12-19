@@ -129,10 +129,14 @@ export default function OnboardingAiLocalSetup() {
         {phase === "nothing" ? (
           <Button title="Continue" onPress={carryOn} />
         ) : (
-          <>
-            <Button title="File my merchants" onPress={() => void start()} className="mb-3" />
-            <Button title="Skip this" variant="ghost" onPress={carryOn} />
-          </>
+          <View className="flex-row" style={{ gap: 8 }}>
+            <View className="flex-1">
+              <Button title="Skip this" variant="outline" onPress={carryOn} />
+            </View>
+            <View className="flex-1">
+              <Button title="File merchants" onPress={() => void start()} />
+            </View>
+          </View>
         )}
       </View>
     </ScreenContainer>

@@ -217,7 +217,16 @@ export default function ExportForAiScreen() {
             </Text>
           </View>
 
-          <Button title="Share with AI" onPress={handleShare} loading={working} disabled={!anySection} className="mt-5" />
+          <View className="flex-row mt-5" style={{ gap: 8 }}>
+            {Platform.OS === "android" && (
+              <View className="flex-1">
+                <Button title="Save to phone" variant="outline" onPress={handleSave} disabled={working || !anySection} />
+              </View>
+            )}
+            <View className="flex-1">
+              <Button title="Share with AI" onPress={handleShare} loading={working} disabled={!anySection} />
+            </View>
+          </View>
           {ready && (
             <Text className="text-label text-muted-foreground text-center mt-2">
               {ready.result.counts.transactions.toLocaleString("en-IN")} transactions · {ready.result.counts.accounts}{" "}
@@ -230,9 +239,6 @@ export default function ExportForAiScreen() {
             </Text>
           )}
           {message && <Text className="text-label text-muted-foreground text-center mt-2">{message}</Text>}
-          {Platform.OS === "android" && (
-            <Button title="Save to phone instead" variant="ghost" onPress={handleSave} disabled={working} className="mt-1" />
-          )}
 
           <Pressable
             onPress={() => router.push("/settings/ai-request")}

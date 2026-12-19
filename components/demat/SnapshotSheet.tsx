@@ -161,8 +161,16 @@ export function SnapshotSheet({
           </View>
         ) : null}
         {error?.field === "save" ? <Text className="text-meta mb-3" style={{ color: theme.danger }}>{error.text}</Text> : null}
-        <Button title="Save" onPress={() => void save()} loading={saving} />
-        {day ? <Button title="Delete" variant="ghost" onPress={remove} disabled={saving} className="mt-2" /> : null}
+        <View className="flex-row" style={{ gap: 8 }}>
+          {day && (
+            <View className="flex-1">
+              <Button title="Delete" variant="outline" onPress={remove} disabled={saving} />
+            </View>
+          )}
+          <View className="flex-1">
+            <Button title="Save" onPress={() => void save()} loading={saving} />
+          </View>
+        </View>
       </ScrollView>
     </Sheet>
   );
