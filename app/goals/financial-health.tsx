@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { Card, LoadingState, ScreenContainer, SectionHeader, Text, ReportAmount } from "@/components/ui";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
+import { useOneAtATime } from "@/hooks/use-one-at-a-time";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getExpensesPaginated } from "@/services/expense-queries";
@@ -115,7 +116,8 @@ export default function FinancialHealthReportScreen() {
     setUpdating(false);
   }, []);
 
-  useDataRefresh(loadData);
+  // One report at a time: changes while one runs give one more run after it, not one each on top.
+  useDataRefresh(useOneAtATime(loadData));
 
   async function handleExportPDF() {
     // While "Updating…", the report on screen is the saved one: wait for the fresh figures.

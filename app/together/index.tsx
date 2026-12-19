@@ -101,6 +101,8 @@ export default function TogetherScreen() {
     try {
       const r = await syncHousehold();
       if (r.error) toast(r.error === "offline" ? "You're offline. It'll sync when you're back." : `Couldn't sync (${r.error})`, { tone: "danger" });
+      // A sync that brought nothing new doesn't mark a change, so show "Synced just now" here.
+      await load();
     } finally {
       setSyncing(false);
     }
