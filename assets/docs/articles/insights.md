@@ -105,7 +105,7 @@ If a drill shows **"Insight not available"**, the underlying trigger has gone st
 
 **Insights screen → Compare.** Pick any two date ranges (presets: this month against last month by the same day - the default - This Week vs Last Week, This Month vs Last Month, This Quarter vs Last Quarter, This Year vs Last Year, or Custom), see breakdowns by category, merchant, and payment method. Quarters and years follow your financial year setting.
 
-A heat map puts both periods one under the other, split one step finer: two weeks by day, two months by week (W1 is days 1–7, W2 days 8–14 and so on), two quarters by month, two years by quarter. Each row shows the period's name and total, a darker cell means more was spent, and the change sits under each column. A dashed cell is still to come and * marks a part that is still running. Tap a column to compare its two amounts, see which category made most of the change, and open either side's transactions.
+A heat map puts both periods one under the other, split one step finer: two weeks by day, two months by blocks of days (1–7, 8–14, 15–21, 22 to the end), two quarters by month, two years by quarter. Each row shows the period's name and total (a week is named by the week of the month it starts in: Dec W2 starts between the 8th and the 14th), a darker cell means more was spent, and the change sits under each column. A dashed cell is still to come and * marks a part that is still running. Tap a column to compare its two amounts, see which category made most of the change, and open either side's transactions.
 
 Column headers show the date range with year (e.g., "May '26" / "Apr '26") so you always know which period each column represents.
 

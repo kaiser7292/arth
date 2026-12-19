@@ -7,21 +7,20 @@ describe("compare heat map", () => {
     expect(p.grain).toBe("day");
     expect(p.slots.map((s) => s.header)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
     expect(p.slots[6]).toMatchObject({ prev: { start: "2026-12-13" }, cur: { start: "2026-12-20" } });
-    expect([p.prevName, p.curName]).toEqual(["7–13 Dec", "14–20 Dec"]);
+    expect([p.prevName, p.curName]).toEqual(["Dec W1", "Dec W2"]);
   });
 
   it("cuts a month into 1–7, 8–14, 15–21 and 22 to the end", () => {
     const p = heatPlan("2026-11-01", "2026-11-30", "2026-12-01", "2026-12-31", 4);
     expect(p.grain).toBe("week");
-    expect(p.slots.map((s) => s.header)).toEqual(["W1", "W2", "W3", "W4"]);
-    expect(p.slots.map((s) => s.range)).toEqual(["1–7", "8–14", "15–21", "22–end"]);
+    expect(p.slots.map((s) => s.header)).toEqual(["1–7", "8–14", "15–21", "22–end"]);
     expect(p.slots[3]).toMatchObject({ prev: { start: "2026-11-22", end: "2026-11-30" }, cur: { start: "2026-12-22", end: "2026-12-31" } });
     expect([p.prevName, p.curName]).toEqual(["Nov", "Dec"]);
   });
 
   it("this month so far against last month by the same day", () => {
     const p = heatPlan("2026-11-01", "2026-11-19", "2026-12-01", "2026-12-19", 4);
-    expect(p.slots.map((s) => s.range)).toEqual(["1–7", "8–14", "15–19"]);
+    expect(p.slots.map((s) => s.header)).toEqual(["1–7", "8–14", "15–19"]);
     expect([p.prevName, p.curName]).toEqual(["Nov", "Dec"]);
   });
 
@@ -67,6 +66,7 @@ describe("compare heat map", () => {
     ]);
     expect(sums.map((s) => s.total)).toEqual([150, 30, 0, 0]);
     expect(fiscalQuarter(2, 4)).toBe("Q4");
-    expect(periodName("2026-11-29", "2026-12-05", 4)).toBe("29 Nov–5 Dec");
+    expect(periodName("2026-11-29", "2026-12-05", 4)).toBe("Nov W5");
+    expect(periodName("2026-11-29", "2026-12-08", 4)).toBe("29 Nov–8 Dec");
   });
 });

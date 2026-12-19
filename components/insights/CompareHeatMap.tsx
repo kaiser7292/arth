@@ -8,7 +8,7 @@ import { changePctColor } from "@/constants/semantic-colors";
 import { useTheme } from "@/hooks/use-theme";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { getComparisonRows, type ComparisonRow } from "@/services/comparison-insights";
-import { heatPlan, slotState, sumInto, type HeatPart } from "@/services/compare-heatmap";
+import { heatPlan, shortDate, slotState, sumInto, type HeatPart } from "@/services/compare-heatmap";
 import { categoryNames } from "@/services/reports/year-review";
 import { getFYStartMonth } from "@/services/settings";
 import { formatAmount, formatShortAmount } from "@/utils/format";
@@ -59,7 +59,7 @@ export function CompareHeatMap({ r1Start, r1End, r2Start, r2End }: { r1Start: st
 
 /** "See Nov" for a short name; a long one ("7–13 Dec", "FY25-26") stands alone so the button keeps to one line. */
 function seeLabel(name: string): string {
-  return name.length <= 5 ? `See ${name}` : name;
+  return name.length <= 6 ? `See ${name}` : name;
 }
 
 /** The heat map itself, from the payments of both periods. Exported for the preview harness. */
@@ -185,9 +185,10 @@ export function HeatMapView({
       const part = side === "prev" ? s.prev : s.cur;
       const period = side === "prev" ? plan.prevName : plan.curName;
       if (part?.name && !s.header) return part.name;
-      return `${period} · ${s.range || s.header || part?.name || ""}`;
+      if (plan.grain === "day" && part) return `${period} · ${s.header} ${shortDate(part.start)}`;
+      return `${period} · ${s.header || part?.name || ""}`;
     };
-    const title = s.prev?.name && s.cur?.name && !s.header ? `${s.prev.name} vs ${s.cur.name}` : s.range ? `${s.header} · days ${s.range}` : s.header;
+    const title = s.prev?.name && s.cur?.name && !s.header ? `${s.prev.name} vs ${s.cur.name}` : s.header;
     const diff = cur.total - prev.total;
     // The category behind most of the difference.
     const byCat = new Map<string, number>();
