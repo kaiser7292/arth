@@ -65,6 +65,20 @@ export function syncHousehold(): Promise<SyncResult> {
 let debounce: ReturnType<typeof setTimeout> | null = null;
 /** A sync's own "data changed" signal must not schedule another sync. */
 let quietUntil = 0;
+/**
+ * This phone's data changed during a sync and the screens haven't been told. Kept outside the sync
+ * itself: what was applied or published stays saved when a later step fails (a lost connection), and
+ * the next sync finds nothing new, so a flag lost with the failure would leave screens on old figures.
+ */
+let unannounced = false;
+
+/** Tell the open screens once, only if something changed. */
+function announceChanges(): void {
+  if (!unannounced) return;
+  unannounced = false;
+  quietUntil = Date.now() + 1500;
+  bumpDataVersion();
+}
 
 /** For the app-wide data-change listener: sync soon after the person changes something. */
 export function requestSyncAfterChange(): void {
@@ -94,23 +108,28 @@ async function run(): Promise<SyncResult> {
   let h = await getActiveHousehold();
   if (!h) return { ran: false, changed: false };
   try {
+    const hadError = !!h.last_sync_error;
     const result = await syncOnce(h);
     h = (await getActiveHousehold()) ?? h;
-    if (result.status && result.status !== "active") return result;
+    if (result.status && result.status !== "active") {
+      // Removed, moved or without its keys: screens showing the household must let go of it.
+      if (result.changed) unannounced = true;
+      announceChanges();
+      return result;
+    }
     await updateHousehold(h.id, { last_sync_at: new Date().toISOString(), last_sync_error: null });
     // Only when something arrived or changed here: a quiet sync announcing a change made every open
     // screen reload, and each reload's own change asked for the next sync, round and round
     // (Financial Health never finished). A screen showing "Synced …" reloads after its own Sync.
-    if (result.changed) {
-      quietUntil = Date.now() + 1500;
-      bumpDataVersion();
-    }
+    // Clearing the last error counts: two screens show it.
+    if (hadError) unannounced = true;
+    announceChanges();
     return result;
   } catch (e) {
     if (e instanceof RelayError && e.status === 404) {
       await endHousehold(h, "closed");
-      quietUntil = Date.now() + 1500;
-      bumpDataVersion();
+      unannounced = true;
+      announceChanges();
       return { ran: true, changed: true, status: "closed" };
     }
     const error = errorText(e);
@@ -120,7 +139,10 @@ async function run(): Promise<SyncResult> {
     } catch {
       /* ignore */
     }
-    return { ran: true, changed: false, error };
+    // What was saved before the failure still shows now.
+    const changed = unannounced;
+    announceChanges();
+    return { ran: true, changed, error };
   }
 }
 
@@ -139,13 +161,17 @@ async function syncOnce(start: Household): Promise<SyncResult> {
   }
   const device = getDeviceId();
   let changed = false;
+  const markChanged = () => {
+    changed = true;
+    unannounced = true;
+  };
   let snapshotNeeded = false;
   let creatorShouldRekey = false;
 
   // ── 0. On this phone, no network needed: link members to Hisaab, share what should be shared ──
-  if (await ensureHouseholdCategories(h, DEFAULT_USER_ID)) changed = true;
+  if (await ensureHouseholdCategories(h, DEFAULT_USER_ID)) markChanged();
   await ensureMemberLinks(h);
-  if ((await applyPendingShares(h, DEFAULT_USER_ID)) > 0) changed = true;
+  if ((await applyPendingShares(h, DEFAULT_USER_ID)) > 0) markChanged();
 
   // ── 1. Pull ──
   let headChecked = false;
@@ -228,7 +254,7 @@ async function syncOnce(start: Household): Promise<SyncResult> {
           await endHousehold(h, "removed");
           return { ran: true, changed: true, status: "removed" };
         }
-        changed = changed || res.changed;
+        if (res.changed) markChanged();
         snapshotNeeded = snapshotNeeded || !!res.needsSnapshot;
         creatorShouldRekey = creatorShouldRekey || !!res.creatorShouldRekey;
         if (res.rekeyed) h = (await getActiveHousehold()) ?? h;
@@ -253,13 +279,13 @@ async function syncOnce(start: Household): Promise<SyncResult> {
   }
 
   // ── 2. Keep my side in step with theirs: my part of their bills, their settle-ups ──
-  if (await reconcileMirrors(h, DEFAULT_USER_ID)) changed = true;
+  if (await reconcileMirrors(h, DEFAULT_USER_ID)) markChanged();
 
   // ── 2b. The head's corrections to my expenses (services/household/edits.ts): applied here, so step 3
   // shares the corrected expenses in this same sync. Loaded here, as edits.ts uses this module.
   try {
     const { applyIncomingEdits } = await import("./edits");
-    if ((await applyIncomingEdits()) > 0) changed = true;
+    if ((await applyIncomingEdits()) > 0) markChanged();
   } catch (e) {
     logger.warn("Household: applying the head's changes failed (non-fatal):", e);
   }
@@ -269,7 +295,8 @@ async function syncOnce(start: Household): Promise<SyncResult> {
     await updateHousehold(h.id, { needs_snapshot: 1 });
     h = (await getActiveHousehold()) ?? h;
   }
-  await publish(h, DEFAULT_USER_ID);
+  // Together reads my own shared items, which this updates, so a bill I just edited counts as a change.
+  if ((await publish(h, DEFAULT_USER_ID)).changed) markChanged();
 
   // ── 4. Send ──
   await pushOutbox(h, device);

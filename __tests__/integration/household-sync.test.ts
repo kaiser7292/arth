@@ -116,6 +116,7 @@ import {
 import { syncHousehold } from "../../services/household/sync";
 import { getActiveHousehold, getHousehold, getItems, getMembers } from "../../services/household/store";
 import { setRelayUrl } from "../../services/household/device";
+import { getDataVersion } from "../../services/settings";
 
 // ─── Relay (real worker over node:sqlite) ───
 
@@ -270,6 +271,89 @@ test("a shared transaction shows the icon of whoever added it, on every phone", 
   // Changing it on their phone changes it everywhere.
   setLook("nutrition-outline", "#65A30D");
   expect(await seen()).toEqual({ icon: "nutrition-outline", color: "#65A30D" });
+});
+
+describe("telling the open screens about a sync", () => {
+  const version = (p: Phone) => {
+    on(p);
+    return getDataVersion();
+  };
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) {
+      await sync(sourav);
+      await sync(aastha);
+    }
+  };
+  const setAmount = (amount: number) =>
+    sourav.db.prepare("UPDATE expenses SET amount = ?, updated_at = datetime('now') WHERE merchant_name = 'BigBasket'").run(amount);
+  const theirBigBasket = async () => (await othersItems(aastha)).find((i) => i.merchant === "BigBasket")?.paid;
+  /** Every relay call after the pull fails, as when the connection drops. */
+  const dropAfterPull = async (p: Phone) => {
+    on(p);
+    const real = global.fetch;
+    global.fetch = (async (url: string, init: RequestInit) => {
+      if ((init?.method ?? "GET") !== "GET" && !/\/log/.test(String(url))) throw new TypeError("Network request failed");
+      return real(url, init);
+    }) as typeof fetch;
+    try {
+      return await syncHousehold();
+    } finally {
+      global.fetch = real;
+    }
+  };
+
+  test("my own edit counts as a change once; a sync with nothing new stays quiet", async () => {
+    await settle();
+    setAmount(2400);
+    const before = version(sourav);
+    expect((await sync(sourav)).changed).toBe(true);
+    expect(version(sourav)).toBe(before + 1);
+
+    expect((await sync(sourav)).changed).toBe(false);
+    expect(version(sourav)).toBe(before + 1);
+  });
+
+  test("an item another member holds under the same id doesn't count as a change on every sync", async () => {
+    await settle();
+    on(sourav);
+    const h = (await getActiveHousehold())!;
+    const aasthaId = (await getMembers(h.id)).find((m) => m.name === "Aastha")!.id;
+    // As when both share their savings rate (savings:<month>): the row is hers, so mine is never stored.
+    const giveTo = (member: string, p = sourav) => {
+      on(p);
+      return p.db.prepare("UPDATE household_items SET member_id = ? WHERE id = ?").run(member, `net:${aasthaId}`).changes;
+    };
+    expect(giveTo(aasthaId)).toBe(1);
+    const before = version(sourav);
+    for (let i = 0; i < 3; i++) expect((await sync(sourav)).changed).toBe(false);
+    expect(version(sourav)).toBe(before);
+
+    // The phone it is re-sent to doesn't store it either, so stays quiet too.
+    expect(giveTo("third-member", aastha)).toBe(1);
+    const herBefore = version(aastha);
+    expect((await sync(aastha)).changed).toBe(false);
+    expect(version(aastha)).toBe(herBefore);
+
+    giveTo(h.my_member_id);
+    giveTo(h.my_member_id, aastha);
+  });
+
+  test("what arrived before the connection dropped is still shown, and so is the error clearing", async () => {
+    await settle();
+    setAmount(2300);
+    await sync(sourav);
+    const before = version(aastha);
+    const r = await dropAfterPull(aastha);
+    expect(r.error).toBe("offline");
+    expect(await theirBigBasket()).toBe(2300);
+    expect(version(aastha)).toBe(before + 1);
+
+    // The next one works: nothing new came, but "Offline" must go from the screen.
+    await sync(aastha);
+    expect(version(aastha)).toBe(before + 2);
+    await sync(aastha);
+    expect(version(aastha)).toBe(before + 2);
+  });
 });
 
 test("household spending is shown; bills split by hand are shared; each phone keeps its own Hisaab and budget in step", async () => {
@@ -938,7 +1022,9 @@ test("a removed member is told, loses everything, and can't read what comes next
   await sync(sourav);
 
   on(aastha);
+  const before = getDataVersion();
   await syncHousehold();
+  expect(getDataVersion()).toBeGreaterThan(before); // her open screens let go of the household
   const ah = (await getHousehold())!;
   expect(ah.status).toBe("removed");
   expect(await getItems(ah.id)).toEqual([]);

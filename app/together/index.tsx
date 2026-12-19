@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -95,6 +95,9 @@ export default function TogetherScreen() {
     getCategories(DEFAULT_USER_ID).then(setMyCategories).catch(() => {});
   }, [month]);
   useDataRefresh(load);
+  // The month can change while a sync runs: reload the one on screen then, not the one it started on.
+  const latestLoad = useRef(load);
+  latestLoad.current = load;
 
   const syncNow = async () => {
     setSyncing(true);
@@ -102,7 +105,7 @@ export default function TogetherScreen() {
       const r = await syncHousehold();
       if (r.error) toast(r.error === "offline" ? "You're offline. It'll sync when you're back." : `Couldn't sync (${r.error})`, { tone: "danger" });
       // A sync that brought nothing new doesn't mark a change, so show "Synced just now" here.
-      await load();
+      await latestLoad.current();
     } finally {
       setSyncing(false);
     }
