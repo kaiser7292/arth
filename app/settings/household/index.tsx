@@ -1,3 +1,4 @@
+import { GroupLabel } from "@/components/ui/LinkRow";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -165,8 +166,9 @@ export default function HouseholdScreen() {
               <Button title="Start one" onPress={() => router.push("/settings/household/start")} />
             </View>
           </View>
-          <Card className="mt-6">
-            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-2">How it stays private</Text>
+          <View className="mt-6">
+            <GroupLabel>How it stays private</GroupLabel>
+          <Card>
             {[
               ["eye-off-outline", "Nothing is shared until you choose, with a preview first."],
               ["lock-closed-outline", "Changes travel end-to-end encrypted. Arth's relay can't read them."],
@@ -178,6 +180,7 @@ export default function HouseholdScreen() {
               </View>
             ))}
           </Card>
+          </View>
         </ScrollView>
       </ScreenContainer>
     );
@@ -295,8 +298,9 @@ export default function HouseholdScreen() {
           </Card>
         ))}
 
-        <Card className="mb-3">
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">People</Text>
+        <View className="mb-3">
+          <GroupLabel>People</GroupLabel>
+        <Card>
           {members.map((m) => (
             <View key={m.id} className="flex-row items-center py-2 border-b border-border">
               <Avatar member={m} size={28} />
@@ -328,6 +332,7 @@ export default function HouseholdScreen() {
             <Button title="Invite someone" variant="outline" className="mt-3" onPress={() => router.push("/settings/household/invite")} />
           )}
         </Card>
+        </View>
 
         <Card className="mb-3">
           <Pressable className="flex-row items-center py-2 border-b border-border" onPress={() => router.push("/settings/household/share")} accessibilityRole="button">
@@ -358,8 +363,9 @@ export default function HouseholdScreen() {
         </Card>
 
         {moments.length > 0 && (
-          <Card className="mb-3">
-            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">Activity</Text>
+          <View className="mb-3">
+            <GroupLabel>Activity</GroupLabel>
+          <Card>
             {moments.slice(0, 15).map((e) => (
               <View key={e.id} className="flex-row items-center justify-between py-1.5">
                 <Text className="text-meta text-foreground flex-1 mr-2">{eventLine(e, nameOf(e.member_id))}</Text>
@@ -367,6 +373,7 @@ export default function HouseholdScreen() {
               </View>
             ))}
           </Card>
+          </View>
         )}
 
         <Button

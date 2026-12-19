@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/Button";
 import { AutoSyncCard } from '@/components/broker/AutoSyncCard';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import React, { useState, useCallback } from 'react';
@@ -200,14 +201,9 @@ export default function AngelConnectScreen() {
               <Text className="text-label text-muted-foreground text-center mb-4">
                 Connect your Angel One account to sync holdings, positions, orders, and margin data automatically.
               </Text>
-              <Pressable
-                onPress={() => router.push('/settings/angel-connect-credentials' as any)}
-                className="flex-row items-center px-6 py-3 rounded-control"
-                style={{ backgroundColor: theme.primary }}
-              >
-                <Ionicons name="link-outline" size={18} color="#fff" />
-                <Text className="text-white font-semibold text-body ml-2">Connect Angel One</Text>
-              </Pressable>
+              <View className="self-stretch">
+                <Button title="Connect Angel One" onPress={() => router.push('/settings/angel-connect-credentials' as any)} />
+              </View>
             </View>
           </Card>
 

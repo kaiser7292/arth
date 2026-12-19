@@ -13,7 +13,7 @@ const TOUR: Array<{ icon: keyof typeof Ionicons.glyphMap; title: string; body: s
   { icon: "receipt-outline", title: "Transactions", body: "Everything you've spent and received. Tap + to add cash spends." },
   { icon: "wallet-outline", title: "Budget", body: "How each category is doing this month." },
   { icon: "trophy-outline", title: "Goals", body: "Your yearly plan, milestones, loans and net worth." },
-  { icon: "settings-outline", title: "Settings", body: "Accounts, categories, merchant rules, backups and the Help Center." },
+  { icon: "settings-outline", title: "Settings", body: "Accounts, categories, merchant rules, backups and the Help center." },
 ];
 
 export default function OnboardingDone() {

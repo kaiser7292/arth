@@ -1,5 +1,7 @@
+import { LinkRow, RowGroup, RowGroupBody } from "@/components/ui/LinkRow";
+import { Toggle } from "@/components/ui/Toggle";
 import { useState, useCallback, useEffect, useRef } from "react";
-import { View, Pressable, ScrollView, Switch, TextInput, Platform } from "react-native";
+import { View, Pressable, ScrollView, TextInput, Platform } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router";
 import { useAlert } from "@/hooks/use-alert";
@@ -344,34 +346,20 @@ export default function BackupRestoreScreen({
 
             {/* Scheduled Backup */}
             <View className={ownHeader ? "" : "mt-6"}>
-              <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-                Automatic backup
-              </Text>
-
-              {/* Toggle */}
+              <View className="mb-3">
+              <RowGroup label="Automatic backup">
               <FocusTarget id="auto-backup" also={schedBackups.length > 0 ? undefined : ["stored-backups"]}>
-                <View className="flex-row items-center p-4 mb-3 rounded-control border border-border">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-body font-semibold text-foreground">
-                      Auto backup
-                    </Text>
-                    <Text className="text-label text-muted-foreground mt-0.5">
-                      Saves a backup automatically at the chosen interval, even when the app is closed
-                    </Text>
-                  </View>
-                  <Switch
-                    value={schedSettings.enabled}
-                    onValueChange={handleToggleScheduled}
-                    trackColor={{ false: theme.border, true: theme.primary }}
-                    thumbColor={schedSettings.enabled ? "#FFFFFF" : "#FFFFFF"}
-                  />
-                </View>
+                <LinkRow
+                  divider={false}
+                  icon="time-outline"
+                  color={theme.primary}
+                  title="Auto backup"
+                  sub="Saves a backup automatically at the chosen interval, even when the app is closed"
+                  right={<Toggle value={schedSettings.enabled} onValueChange={handleToggleScheduled} accessibilityLabel="Auto backup" />}
+                />
               </FocusTarget>
-
               {schedSettings.enabled && (
-                <>
-                  {/* Frequency chips */}
-                  <View className="p-4 mb-3 rounded-control border border-border">
+                  <RowGroupBody divider>
                     <Text className="text-meta text-muted-foreground mb-3">
                       Back up every
                     </Text>
@@ -398,8 +386,13 @@ export default function BackupRestoreScreen({
                         );
                       })}
                     </View>
-                  </View>
+                  </RowGroupBody>
+              )}
+              </RowGroup>
+              </View>
 
+              {schedSettings.enabled && (
+                <>
                   {/* Last / next backup status */}
                   <View className="flex-row items-center justify-between px-1 mb-3">
                     <View className="flex-row items-center">

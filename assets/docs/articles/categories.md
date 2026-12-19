@@ -29,7 +29,7 @@ Categories classify your spending. Every expense can have one. Arth comes with a
 
 When an expense arrives (SMS or manual), Arth tries to assign a category:
 
-1. **Smart rules** (Settings tab → Automation → Smart Rules) - user-defined IF/THEN rules. Runs first.
+1. **Smart rules** (Settings tab → Automation → Smart rules) - user-defined IF/THEN rules. Runs first.
 2. **Learned merchant rules** - after you manually set a category for the same merchant **3 times**, Arth remembers and auto-applies for that merchant going forward.
 3. **MCC codes** (for SMS-parsed expenses) - merchant category codes embedded in some bank SMSes.
 4. **Default bank/merchant mappings** - a small built-in list (e.g. Swiggy → Food, Netflix → Subscriptions).

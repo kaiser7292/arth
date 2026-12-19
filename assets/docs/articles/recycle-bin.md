@@ -1,5 +1,5 @@
 ﻿---
-title: The Recycle Bin - restore or permanently delete
+title: The Recycle bin - restore or permanently delete
 slug: recycle-bin
 summary: Deleted and rejected transactions, and deleted categories, accounts, people, rules, templates and vault entries, wait here until you restore them or delete them forever.
 tags: [recycle-bin, trash, deleted, restore, undelete, purge, soft-delete, rejected, undo]
@@ -20,7 +20,7 @@ phrasings:
   - Where can I find previous deletes?
 ---
 
-Deleting in Arth happens in **two steps**. The first delete moves the item to the Recycle Bin, where it no longer counts anywhere. It stays there until you restore it or delete it forever. Nothing is cleared out automatically.
+Deleting in Arth happens in **two steps**. The first delete moves the item to the Recycle bin, where it no longer counts anywhere. It stays there until you restore it or delete it forever. Nothing is cleared out automatically.
 
 ## Where to find it
 
@@ -64,11 +64,11 @@ The **⋮** menu at the top acts on the whole tab, or only on what's shown if yo
 
 ## Common situations
 
-**I accidentally deleted my rent expense.** Recycle Bin → **Deleted** → tap it → **Restore**.
+**I accidentally deleted my rent expense.** Recycle bin → **Deleted** → tap it → **Restore**.
 
-**I rejected a transaction but wanted to keep it.** Recycle Bin → **Rejected** → tap it → **Approve**.
+**I rejected a transaction but wanted to keep it.** Recycle bin → **Rejected** → tap it → **Approve**.
 
-**I deleted a Hisaab person by mistake.** Recycle Bin → **Other** → tap them → **Restore**. Their entries come back with them.
+**I deleted a Hisaab person by mistake.** Recycle bin → **Other** → tap them → **Restore**. Their entries come back with them.
 
 ## Related
 

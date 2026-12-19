@@ -112,7 +112,7 @@ Tap any row to see its details. From there you can edit it, split it with someon
 
 ## Delete and undo
 
-Delete a transaction from its detail screen or the list. A message appears with **Undo** - tap it to bring the transaction straight back. After that it's still in the [Recycle Bin](recycle-bin) until you delete it forever.
+Delete a transaction from its detail screen or the list. A message appears with **Undo** - tap it to bring the transaction straight back. After that it's still in the [Recycle bin](recycle-bin) until you delete it forever.
 
 Split expenses don't offer Undo (restoring one wouldn't bring back its Hisaab entry). You're asked to confirm instead.
 
@@ -132,7 +132,7 @@ Long lists all have the same bar: a search box, then icons for **Filter**, **Sor
 
 The audit log also has a calendar icon: it shows the last 7 days until you pick 30 days, 90 days or a custom range.
 
-You'll find the bar on Transactions, Together, a person's Hisaab, an account's ledger, the lists behind My Month, Budget and Insights, and in Settings on merchants, keyword rules, accounts, Smart Rules, reminders, the recycle bin, the audit log and SMS scan runs. Hisaab people, Holdings, Vault and the review queue have it too. Where a list shows amounts, search understands them: try `>5000`, `<100` or `1000-2000`.
+You'll find the bar on Transactions, Together, a person's Hisaab, an account's ledger, the lists behind My Month, Budget and Insights, and in Settings on merchants, keyword rules, accounts, Smart rules, reminders, the recycle bin, the audit log and SMS scan runs. Hisaab people, Holdings, Vault and the review queue have it too. Where a list shows amounts, search understands them: try `>5000`, `<100` or `1000-2000`.
 
 The summary card at the top of Transactions has its own breakdown, and it doesn't change with the list.
 

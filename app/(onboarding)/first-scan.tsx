@@ -1,8 +1,9 @@
+import { Toggle } from "@/components/ui/Toggle";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { Pressable, ScrollView, Switch, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { RunProgress, type FeedItem } from "@/components/ai/RunProgress";
 import { FirstScanSummaryView } from "@/components/onboarding/FirstScanSummaryView";
@@ -390,7 +391,7 @@ export default function OnboardingFirstScan() {
                   : "Gemini Nano reads messages Arth doesn't know, on this phone. Android downloads it while Arth reads."}
               </Text>
             </View>
-            <Switch value={aiOn} onValueChange={setAiOn} accessibilityLabel="Read the rest with on-device AI" />
+            <Toggle value={aiOn} onValueChange={setAiOn} accessibilityLabel="Read the rest with on-device AI" />
           </View>
         )}
       </ScrollView>

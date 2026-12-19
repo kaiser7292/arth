@@ -1,6 +1,7 @@
+import { Toggle } from "@/components/ui/Toggle";
 import { useCallback, useState } from "react";
 import { FormFooter } from "@/components/ui/FormParts";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Switch, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Button, Card, EmptyState, Input, ScreenContainer, Text, useToast } from "@/components/ui";
 import { DEFAULT_USER_ID } from "@/constants/app";
@@ -154,11 +155,7 @@ export default function UpdateBalancesScreen() {
                     <Text className="text-meta text-foreground">Matches my bank</Text>
                     <Text className="text-label text-muted-foreground">Arth keeps this as right and counts on from it</Text>
                   </View>
-                  <Switch
-                    value={!!matches[l.accountId]}
-                    onValueChange={(on) => setMatches((m) => ({ ...m, [l.accountId]: on }))}
-                    accessibilityLabel={`${l.name} matches my bank`}
-                  />
+                  <Toggle value={!!matches[l.accountId]} onValueChange={(on) => setMatches((m) => ({ ...m, [l.accountId]: on }))} accessibilityLabel={`${l.name} matches my bank`} />
                 </View>
               )}
               {isChanged && (
@@ -176,11 +173,7 @@ export default function UpdateBalancesScreen() {
                           {inBudget[l.accountId] ? "Counts as uncategorised spending this month" : "Money out, but not against your budget"}
                         </Text>
                       </View>
-                      <Switch
-                        value={!!inBudget[l.accountId]}
-                        onValueChange={(v) => setInBudget((b) => ({ ...b, [l.accountId]: v }))}
-                        accessibilityLabel={`Count ${l.name}'s difference in budget`}
-                      />
+                      <Toggle value={!!inBudget[l.accountId]} onValueChange={(v) => setInBudget((b) => ({ ...b, [l.accountId]: v }))} accessibilityLabel={`Count ${l.name}'s difference in budget`} />
                     </View>
                   )}
                   <Input

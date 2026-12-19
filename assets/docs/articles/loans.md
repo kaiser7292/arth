@@ -114,7 +114,7 @@ If you want to actually foreclose, use **Record prepayment** and change the kind
 
 ## Loan accounts in Account Master
 
-Every loan automatically creates a matching entry in **Settings → Accounts** (type `Loan`). Tapping that entry routes to the loan detail screen - the loan's amortization schedule is the source of truth, so generic balance-tracking UI (Monthly Balance Ledger, Payment Modes, Bank-Reported Balance) is not shown for loans. You'll see a "View loan details" tile instead.
+Every loan automatically creates a matching entry in **Settings → Accounts** (type `Loan`). Tapping that entry routes to the loan detail screen - the loan's amortization schedule is the source of truth, so generic balance-tracking UI (Monthly Balance Ledger, Payment modes, Bank-Reported Balance) is not shown for loans. You'll see a "View loan details" tile instead.
 
 ## SMS auto-detection and EMI matching
 

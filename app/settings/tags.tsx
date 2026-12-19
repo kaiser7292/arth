@@ -250,20 +250,9 @@ export default function TagsSettingsScreen() {
               </Pressable>
             ))}
           </View>
-          <View className="flex-row gap-3">
-            <Pressable
-              onPress={() => { setShowAdd(false); setNewTagName(""); }}
-              className="flex-1 py-2.5 rounded-card border border-border items-center"
-            >
-              <Text className="text-body font-medium text-muted-foreground">Cancel</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleAdd}
-              className="flex-1 py-2.5 rounded-card items-center"
-              style={{ backgroundColor: theme.primary }}
-            >
-              <Text className="text-body font-semibold text-primary-foreground">Create tag</Text>
-            </Pressable>
+          <View className="flex-row" style={{ gap: 8 }}>
+            <View className="flex-1"><Button title="Cancel" variant="outline" onPress={() => { setShowAdd(false); setNewTagName(""); }} /></View>
+            <View className="flex-1"><Button title="Create tag" onPress={handleAdd} /></View>
           </View>
         </Card>
       )}

@@ -1,6 +1,7 @@
+import { Toggle } from "@/components/ui/Toggle";
 import { FormulaTextInput } from "@/components/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { View, Pressable, ScrollView, ActivityIndicator, Switch, TextInput } from "react-native";
+import { View, Pressable, ScrollView, ActivityIndicator, TextInput } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { DateInput, LoadingState, ScreenContainer, Segmented, Sheet, Text } from "@/components/ui";
@@ -542,7 +543,7 @@ export default function SmartRuleDetailScreen() {
             </Text>
             <View className="flex-row items-center justify-between py-2 border-t border-border">
               <Text className="text-body font-semibold text-foreground">Active</Text>
-              <Switch value={isActive} onValueChange={setIsActive} trackColor={{ false: theme.border, true: accentColor }} thumbColor="#FFFFFF" />
+              <Toggle value={isActive} onValueChange={setIsActive} />
             </View>
             <View className="flex-row items-center justify-between py-2 border-t border-border">
               <View className="flex-1">
@@ -1583,11 +1584,7 @@ export default function SmartRuleDetailScreen() {
               <Text className="text-meta text-foreground">Override existing values</Text>
               <Text className="text-label text-faint-foreground mt-0.5">If off, expenses that already have a category are skipped</Text>
             </View>
-            <Switch
-              value={retroOverwrite}
-              onValueChange={(v) => { setRetroOverwrite(v); setRetroPreview(null); }}
-              trackColor={{ false: theme.border, true: accentColor }}
-            />
+            <Toggle value={retroOverwrite} onValueChange={(v) => { setRetroOverwrite(v); setRetroPreview(null); }} />
           </View>
 
           {/* Preview result */}

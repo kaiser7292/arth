@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/Button";
 import { AutoSyncCard } from '@/components/broker/AutoSyncCard';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import React, { useState, useCallback } from 'react';
@@ -166,14 +167,9 @@ export default function ZebpayConnectScreen() {
               <Text className="text-meta text-muted-foreground text-center mb-5 px-4">
                 Connect your Zebpay account to view your crypto portfolio, balances, and orders in Arth.
               </Text>
-              <Pressable
-                onPress={() => router.push('/settings/zebpay-connect-credentials' as any)}
-                className="rounded-control px-6 py-3 flex-row items-center"
-                style={{ backgroundColor: theme.primary }}
-              >
-                <Ionicons name="link-outline" size={18} color="#fff" />
-                <Text className="text-white font-semibold text-body ml-2">Connect Zebpay</Text>
-              </Pressable>
+              <View className="self-stretch">
+                <Button title="Connect Zebpay" onPress={() => router.push('/settings/zebpay-connect-credentials' as any)} />
+              </View>
             </Card>
           </View>
         </ScrollView>

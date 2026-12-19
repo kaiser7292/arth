@@ -1,3 +1,4 @@
+import { GroupLabel } from "@/components/ui/LinkRow";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -67,8 +68,9 @@ export default function HouseholdCategoriesScreen() {
     <ScreenContainer padTop={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {theirs.length > 0 && (
-          <Card className="mb-3">
-            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">Their categories</Text>
+          <View className="mb-3">
+            <GroupLabel>Their categories</GroupLabel>
+          <Card>
             <Text className="text-label text-muted-foreground mb-2 leading-4">
               Categories others in {h.name} file shared bills under that you don&apos;t have. Your share of those bills goes where you choose.
             </Text>
@@ -112,10 +114,12 @@ export default function HouseholdCategoriesScreen() {
               </View>
             ))}
           </Card>
+          </View>
         )}
 
-        <Card className="mb-3">
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">Household categories</Text>
+        <View className="mb-3">
+          <GroupLabel>Household categories</GroupLabel>
+        <Card>
           <Text className="text-label text-muted-foreground mb-2 leading-4">
             {isCreator
               ? "Arth's categories, so everyone's map by name. Always share: every spend shows in Together. Only when split: a spend shows once it's split with someone in the household."
@@ -167,9 +171,11 @@ export default function HouseholdCategoriesScreen() {
             </View>
           )}
         </Card>
+        </View>
 
+        <View>
+          <GroupLabel>Your categories</GroupLabel>
         <Card>
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">Your categories</Text>
           <Text className="text-label text-muted-foreground mb-2 leading-4">
             Tap one to say which household category it counts as. Spends in those are household spending; the rest stay personal.
           </Text>
@@ -192,6 +198,7 @@ export default function HouseholdCategoriesScreen() {
             );
           })}
         </Card>
+        </View>
       </ScrollView>
 
       <SelectSheet<"always" | "split">

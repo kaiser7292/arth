@@ -1,3 +1,5 @@
+import { LinkRow, RowGroup } from "@/components/ui/LinkRow";
+import { Toggle } from "@/components/ui/Toggle";
 /**
  * Calendar sync settings — see docs/CALENDAR_SYNC_PROPOSAL.md.
  */
@@ -5,8 +7,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type * as CalendarTypes from "expo-calendar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Switch, View } from "react-native";
-import { Button, Card, ScreenContainer, Text, useToast } from "@/components/ui";
+import { Pressable, ScrollView, View } from "react-native";
+import { Button, ScreenContainer, Text, useToast } from "@/components/ui";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { useAlert } from "@/hooks/use-alert";
 import { useTheme } from "@/hooks/use-theme";
@@ -29,11 +31,11 @@ import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
 
 const ARTH_OPTION = "__arth_local__";
 
-const KIND_ROWS: { kind: CalendarItemKind; title: string; subtitle: string }[] = [
-  { kind: "due", title: "Dues & card bills", subtitle: "Forecasted payments and credit card bills" },
-  { kind: "emi", title: "Loan EMIs", subtitle: "Scheduled instalments on active loans" },
-  { kind: "reminder", title: "Reminders", subtitle: "Your recurring payment reminders" },
-  { kind: "fd", title: "FD maturities", subtitle: "When a fixed deposit matures" },
+const KIND_ROWS: { kind: CalendarItemKind; title: string; subtitle: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { kind: "due", title: "Dues & card bills", subtitle: "Forecasted payments and credit card bills", icon: "card-outline" },
+  { kind: "emi", title: "Loan EMIs", subtitle: "Scheduled instalments on active loans", icon: "home-outline" },
+  { kind: "reminder", title: "Reminders", subtitle: "Your recurring payment reminders", icon: "alarm-outline" },
+  { kind: "fd", title: "FD maturities", subtitle: "When a fixed deposit matures", icon: "trending-up-outline" },
 ];
 
 function ago(ms: number): string {
@@ -71,37 +73,25 @@ function describeResult(r: SyncResult | null): string {
   return `Last sync failed ${ago(r.at)}${r.errorMessage ? `: ${r.errorMessage}` : ""}`;
 }
 
+/** A LinkRow with a switch in place of the chevron. */
 function Row({
+  icon,
   title,
   subtitle,
   value,
   onChange,
   disabled,
-  lastRow,
+  first,
 }: {
+  icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle?: string;
   value: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
-  lastRow?: boolean;
+  first?: boolean;
 }) {
-  const theme = useTheme();
-  return (
-    <View className={`flex-row items-center justify-between py-3 ${lastRow ? "" : "border-b border-border"}`}>
-      <View className="flex-1 mr-3">
-        <Text className="text-body font-medium text-foreground">{title}</Text>
-        {subtitle ? <Text className="text-label text-muted-foreground mt-0.5">{subtitle}</Text> : null}
-      </View>
-      <Switch
-        value={value}
-        disabled={disabled}
-        onValueChange={onChange}
-        trackColor={{ false: theme.border, true: theme.primary }}
-        thumbColor={value ? "#FFFFFF" : theme.faintForeground}
-      />
-    </View>
-  );
+  return <LinkRow divider={!first} icon={icon} title={title} sub={subtitle} right={<Toggle value={value} disabled={disabled} onValueChange={onChange} accessibilityLabel={title} />} />;
 }
 
 export default function CalendarSyncScreen() {
@@ -191,11 +181,12 @@ export default function CalendarSyncScreen() {
   const selected = calendars.find((c) => idOf(c.id) === prefs.calendarId);
   const syncsToCloud = selected != null && !selected.source?.isLocalAccount;
 
-  const option = (key: string, title: string, subtitle: string | null, isSelected: boolean, color?: string) => (
+  const option = (key: string, title: string, subtitle: string | null, isSelected: boolean, color?: string, first = false) => (
     <Pressable
       key={key}
       onPress={() => void pickCalendar(key)}
-      className="flex-row items-center py-3 border-b border-border"
+      className={`flex-row items-center px-3.5 py-3 ${first ? "" : "border-t border-border"}`}
+      style={{ minHeight: 52 }}
       accessibilityRole="radio"
       accessibilityState={{ selected: isSelected }}
     >
@@ -215,8 +206,8 @@ export default function CalendarSyncScreen() {
   return (
     <ScreenContainer padTop={false}>
       <FocusScope scrollRef={scrollRef}>
-      <ScrollView ref={scrollRef} className="flex-1" contentContainerStyle={{ paddingBottom: 40 }}>
-        <View className="px-4 pt-5 pb-3">
+      <ScrollView ref={scrollRef} className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, gap: 16 }}>
+        <View className="pt-4">
           <Text className="text-heading font-bold text-foreground">Calendar sync</Text>
           <Text className="text-label text-muted-foreground mt-1">
             Adds upcoming bills, EMIs, reminders and FD maturities to your calendar, with an alert the day before.
@@ -224,40 +215,36 @@ export default function CalendarSyncScreen() {
         </View>
 
         <FocusTarget id="sync" also={prefs.enabled ? undefined : ["amounts"]}>
-          <Card className="mx-4 mb-3">
-            <Row title="Sync to calendar" value={prefs.enabled} onChange={(v) => void toggleEnabled(v)} />
-            {prefs.enabled && (
-              <Text className="text-label text-muted-foreground pt-3">{describeResult(last)}</Text>
-            )}
-          </Card>
+          <RowGroup>
+            <Row first icon="calendar-outline" title="Sync to calendar" subtitle={prefs.enabled ? describeResult(last) : undefined} value={prefs.enabled} onChange={(v) => void toggleEnabled(v)} />
+          </RowGroup>
         </FocusTarget>
 
         {prefs.enabled && (
           <>
-            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground px-4 mt-2 mb-2">
-              Calendar
-            </Text>
-            <Card className="mx-4 mb-3">
+            <RowGroup label="Calendar">
               {option(
                 ARTH_OPTION,
                 "Arth (this phone only)",
                 "Never leaves the phone. Shows in any calendar app here.",
                 selectedIsArth,
+                undefined,
+                true,
               )}
               {[...groups.entries()].map(([acct, cals]) => (
                 <View key={acct}>
-                  <Text className="text-label text-muted-foreground pt-3">{acct}</Text>
+                  <Text className="text-label font-semibold text-muted-foreground px-3.5 pt-3 pb-1 border-t border-border">{acct}</Text>
                   {cals.map((c) => option(idOf(c.id), c.title, null, idOf(c.id) === prefs.calendarId, c.color))}
                 </View>
               ))}
               {!prefs.calendarId && (
-                <Text className="text-label pt-3" style={{ color: theme.warning }}>
+                <Text className="text-label px-3.5 py-3 border-t border-border" style={{ color: theme.warning }}>
                   Pick a calendar to start syncing.
                 </Text>
               )}
-            </Card>
+            </RowGroup>
             {syncsToCloud && (
-              <View className="mx-4 mb-3 px-3 py-2.5 rounded-card" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>
+              <View className="px-3 py-2.5 rounded-card" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>
                 <Text className="text-label text-muted-foreground">
                   This calendar syncs to {selected?.source?.name ?? "your account"} through Android, so events will also
                   appear on your other devices{prefs.showAmounts ? ", amounts included" : ""}. Arth itself never
@@ -266,13 +253,12 @@ export default function CalendarSyncScreen() {
               </View>
             )}
 
-            <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground px-4 mt-2 mb-2">
-              What to add
-            </Text>
-            <Card className="mx-4 mb-3">
-              {KIND_ROWS.map((r) => (
+            <RowGroup label="What to add">
+              {KIND_ROWS.map((r, i) => (
                 <Row
                   key={r.kind}
+                  first={i === 0}
+                  icon={r.icon}
                   title={r.title}
                   subtitle={r.subtitle}
                   value={prefs.kinds[r.kind]}
@@ -281,18 +267,19 @@ export default function CalendarSyncScreen() {
               ))}
               <FocusTarget id="amounts">
                 <Row
+                  icon="cash-outline"
                   title="Show amounts"
                   subtitle="Off shows only the name, e.g. “HDFC card bill”"
                   value={prefs.showAmounts}
                   onChange={(v) => void update({ showAmounts: v })}
                 />
               </FocusTarget>
-            </Card>
+            </RowGroup>
 
-            <View className="mx-4 mt-2">
+            <View>
               <Button title="Sync now" onPress={() => void runSync()} loading={syncing} disabled={!prefs.calendarId} />
             </View>
-            <Text className="text-label text-muted-foreground mx-4 mt-3">
+            <Text className="text-label text-muted-foreground -mt-2">
               Covers the next 90 days. Arth updates the calendar when you open or leave the app. Mark things paid in
               Arth; edits made in the calendar get overwritten. Past events stay in your calendar as history.
             </Text>

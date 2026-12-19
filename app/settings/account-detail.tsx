@@ -1140,7 +1140,7 @@ export default function AccountDetailScreen() {
             </Card>
           )}
 
-          {/* Payment Modes — hidden for loans (loans aren't payment instruments)
+          {/* Payment modes — hidden for loans (loans aren't payment instruments)
               and demat/FD (investment accounts don't route expenses). v17.5.10. */}
           {accountType !== "loan" && !isDematAccount && !isFDAccount && <Card className="mb-3">
             <SectionTitle active icon="wallet-outline" title="Linked payment modes" hint="Spends paid this way land in this account" className="mb-3" />
@@ -1175,7 +1175,7 @@ export default function AccountDetailScreen() {
               })
             ) : (
               <Text className="text-label text-muted-foreground text-center py-2">
-                No payment modes created yet. Add them in Settings → Payment Modes.
+                No payment modes created yet. Add them in Settings → Payment modes.
               </Text>
             )}
           </Card>}

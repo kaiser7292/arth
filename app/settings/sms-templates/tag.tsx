@@ -1110,7 +1110,7 @@ export default function TagSmsTemplateScreen() {
 
           <Text className="text-label text-faint-foreground mt-3 mb-1.5">Default payment mode (optional)</Text>
           <Text className="text-label text-faint-foreground mb-2">
-            Applied when the SMS doesn't carry payment mode info. Smart Rules override this.
+            Applied when the SMS doesn't carry payment mode info. Smart rules override this.
           </Text>
           {/* Payment mode dropdown */}
           <Pressable

@@ -1,7 +1,7 @@
 ---
 title: How Arth picks a category (and how to change it)
 slug: merchant-categories
-summary: Arth files transactions using built-in rules for 450+ Indian merchants and store brands. See them, change any of them, add your own, or override them with Smart Rules.
+summary: Arth files transactions using built-in rules for 450+ Indian merchants and store brands. See them, change any of them, add your own, or override them with Smart rules.
 tags: [categories, merchants, auto-categorize, built-in, rules, swiggy]
 contextKeys: [settings-merchant-categories]
 phrasings:
@@ -68,13 +68,13 @@ Renaming a category keeps its merchant rules attached. If you hide or delete a c
 
 If you change the same merchant to the same category **3 times**, Arth starts filing it that way automatically. These learned habits are listed under the **Learned** filter on the same screen; tap **Forget** to undo one. Setting a rule for a merchant replaces anything Arth learned about it.
 
-## Override everything with Smart Rules
+## Override everything with Smart rules
 
-For full control, use **Smart Rules** (Settings → Smart rules). A Smart Rule always wins over the built-in rules, your merchant categories and anything Arth learned, and it can do more than set a category: match on amount, account or SMS text, add tags, split with someone, or auto-approve. For example: *IF merchant contains "swiggy" AND amount is over ₹1,000 THEN category is Dining Out*.
+For full control, use **Smart rules** (Settings → Smart rules). A Smart Rule always wins over the built-in rules, your merchant categories and anything Arth learned, and it can do more than set a category: match on amount, account or SMS text, add tags, split with someone, or auto-approve. For example: *IF merchant contains "swiggy" AND amount is over ₹1,000 THEN category is Dining Out*.
 
 ## The order Arth checks
 
-1. **Smart Rules** you created
+1. **Smart rules** you created
 2. **What Arth learned** from your corrections (3 or more)
 3. **Merchant categories**: built-in rules and the ones you added or changed
 4. **Built-in brand spellings** for SMS codes like `PYU*` or `AMZN*`

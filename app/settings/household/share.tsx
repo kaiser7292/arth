@@ -1,6 +1,8 @@
+import { Toggle } from "@/components/ui/Toggle";
+import { GroupLabel } from "@/components/ui/LinkRow";
 import { drawsOwnDivider } from "@/components/ui/Rows";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Switch, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, ScreenContainer, Text, useToast } from "@/components/ui";
@@ -96,15 +98,16 @@ export default function ShareScreen() {
         <Text className="text-body font-medium text-foreground">{title}</Text>
         <Text className="text-label text-muted-foreground mt-0.5 leading-4">{body}</Text>
       </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title} />
+      <Toggle value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title} />
     </View>
   ));
 
   return (
     <ScreenContainer padTop={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Card className="mb-3">
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground">Spending</Text>
+        <View className="mb-3">
+          <GroupLabel>Spending</GroupLabel>
+        <Card>
           <Row
             title="Show household spending by default"
             body="Spends in categories set to Always share appear in Together, in full but not split. Others appear once split with someone in the household. You can change one from its screen."
@@ -148,9 +151,11 @@ export default function ShareScreen() {
               );
             })}
         </Card>
+        </View>
 
-        <Card className="mb-3">
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-2">Others will see · this month</Text>
+        <View className="mb-3">
+          <GroupLabel>Others will see · this month</GroupLabel>
+        <Card>
           {preview === null ? (
             <LoadingState rows={3} />
           ) : preview.length === 0 ? (
@@ -170,6 +175,7 @@ export default function ShareScreen() {
             Never shared: pending items, income, message text, account numbers, the Vault, loans and investments. Notes and payment mode only while the switch above is on.
           </Text>
         </Card>
+        </View>
 
         <Button title="Share this" onPress={() => void save()} loading={busy} />
       </ScrollView>

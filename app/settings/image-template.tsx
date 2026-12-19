@@ -1,3 +1,4 @@
+import { GroupLabel } from "@/components/ui/LinkRow";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -127,8 +128,9 @@ export default function ImageTemplateScreen() {
     <ScreenContainer padTop={false}>
       {guarded.failed && <LoadFailedBanner onRetry={guarded.load} />}
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        <Card className="mb-3">
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">Name</Text>
+        <View className="mb-3">
+          <GroupLabel>Name</GroupLabel>
+        <Card>
           <TextInput
             value={name}
             onChangeText={setName}
@@ -158,9 +160,11 @@ export default function ImageTemplateScreen() {
           </View>
           <Text className="text-label text-muted-foreground mt-2">Used {t.useCount} {t.useCount === 1 ? "time" : "times"}</Text>
         </Card>
+        </View>
 
-        <Card className="mb-3">
-          <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-1">Fields</Text>
+        <View className="mb-3">
+          <GroupLabel>Fields</GroupLabel>
+        <Card>
           <Text className="text-label text-muted-foreground mb-2">
             {sample
               ? "Tap a field to link it to different text from the picture this template was taught on: a whole line, or one word of it."
@@ -217,6 +221,7 @@ export default function ImageTemplateScreen() {
             );
           })}
         </Card>
+        </View>
 
         <View className="flex-row" style={{ gap: 8 }}>
           <View className="flex-1">

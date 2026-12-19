@@ -1,9 +1,10 @@
 import { IN_RECYCLE_BIN } from "@/utils/start-date-marker";
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Button, Card, Text } from "@/components/ui";
+import { Button, Text } from "@/components/ui";
+import { LinkRow, RowGroup } from "@/components/ui/LinkRow";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getDatabase } from "@/database";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
@@ -81,9 +82,8 @@ export default function BackupDataScreen() {
         </View>
       )}
       footer={
-      <View className="pt-2">
-        <Label>Bring data in</Label>
-        <Card>
+      <View className="pt-4" style={{ gap: 16 }}>
+        <RowGroup label="Bring data in">
           <Row icon="download-outline" title="Import from Excel" subtitle="Past transactions from a spreadsheet" onPress={() => router.push("/settings/import-excel")} first />
           <Row icon="checkmark-done-outline" title="Reconcile statements" subtitle="Match a statement against your ledger" onPress={() => router.push("/settings/reconciliation")} />
           <Row
@@ -92,10 +92,9 @@ export default function BackupDataScreen() {
             subtitle={startDate ? `Ignoring before ${formatDisplayDate(startDate)}` : "Counting everything"}
             onPress={() => router.push("/settings/start-date")}
           />
-        </Card>
+        </RowGroup>
 
-        <Label>Deleted and kept</Label>
-        <Card>
+        <RowGroup label="Deleted and kept">
           <Row
             icon="trash-bin-outline"
             title="Recycle bin"
@@ -116,46 +115,15 @@ export default function BackupDataScreen() {
             subtitle="Pick dates and what to remove. Can't be undone."
             onPress={() => router.push("/settings/clean-up")}
           />
-        </Card>
+        </RowGroup>
       </View>
       }
     />
   );
 }
 
-function Label({ children }: { children: string }) {
-  return <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mt-5 mb-2 px-1">{children}</Text>;
-}
-
-function Row({
-  icon,
-  title,
-  subtitle,
-  onPress,
-  first,
-  danger,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-  first?: boolean;
-  danger?: boolean;
-}) {
+/** A LinkRow for this page's lists. */
+function Row({ icon, title, subtitle, onPress, first, danger }: { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void; first?: boolean; danger?: boolean }) {
   const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      className="flex-row items-center py-3"
-      style={first ? undefined : { borderTopWidth: 1, borderTopColor: theme.border }}
-      accessibilityRole="button"
-    >
-      <Ionicons name={icon} size={19} color={danger ? theme.danger : theme.mutedForeground} />
-      <View className="flex-1 ml-3 mr-2">
-        <Text className="text-body font-medium" style={{ color: danger ? theme.danger : theme.foreground }}>{title}</Text>
-        <Text className="text-label text-muted-foreground mt-0.5">{subtitle}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={14} color={theme.mutedForeground} />
-    </Pressable>
-  );
+  return <LinkRow divider={!first} icon={icon} color={danger ? theme.danger : undefined} danger={danger} title={title} sub={subtitle} onPress={onPress} />;
 }

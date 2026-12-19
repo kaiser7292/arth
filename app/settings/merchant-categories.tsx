@@ -1,7 +1,8 @@
+import { Toggle } from "@/components/ui/Toggle";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, Switch, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { Button, Card, FAB, Input, LearnMoreChip, ListToolbar, ScreenContainer, SelectSheet, Sheet, Text } from "@/components/ui";
 import { FullScreenFilter } from "@/components/expense/FullScreenFilter";
 import { DEFAULT_USER_ID } from "@/constants/app";
@@ -112,7 +113,7 @@ export default function MerchantCategoriesScreen() {
       <Card className="mb-3">
         <Text className="text-meta text-foreground leading-5">
           Arth files transactions into categories by merchant, using built-in rules for common Indian merchants
-          plus anything you add here. Change any rule to suit how you spend. Smart Rules always take priority over
+          plus anything you add here. Change any rule to suit how you spend. Smart rules always take priority over
           these.
         </Text>
         <View className="mt-2 self-start">
@@ -227,15 +228,12 @@ export default function MerchantCategoriesScreen() {
             </Pressable>
             <View className="flex-row items-center justify-between py-3 border-b border-border">
               <Text className="text-meta text-muted-foreground">Use this rule</Text>
-              <Switch
-                value={editing.isActive}
-                onValueChange={(v) =>
+              <Toggle value={editing.isActive} onValueChange={(v) =>
                   run(async () => {
                     await setMerchantRuleActive(editing.keyword, v);
                     setEditing({ ...editing, isActive: v });
                   }, "update the rule")
-                }
-              />
+                } />
             </View>
             {editing.source !== "builtin" ? (
               <Button

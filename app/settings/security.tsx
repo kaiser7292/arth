@@ -1,11 +1,10 @@
+import { ChoiceRow, LinkRow, RowGroup, RowGroupBody } from "@/components/ui/LinkRow";
+import { Toggle } from "@/components/ui/Toggle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text } from "@/components/ui";
-import { View, Pressable, Switch, ScrollView, ActivityIndicator } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { View, ScrollView, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/ui/ScreenContainer";
-import { Card } from "@/components/ui/Card";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
   isLockEnabled,
   setLockEnabled,
@@ -118,80 +117,44 @@ export default function SecuritySettingsScreen() {
     <ScreenContainer padTop={false}>
       <FocusScope scrollRef={scrollRef}>
       <ScrollView ref={scrollRef} className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <View className="px-4 py-4">
+        <View className="px-4 pt-2" style={{ gap: 16 }}>
           <FocusTarget id="app-lock" also={enabled ? undefined : ["lock-when"]}>
-            <Card className="mb-4">
-              <View className="flex-row items-center py-3">
-                <View className="w-10 h-10 rounded-control items-center justify-center" style={{ backgroundColor: theme.alpha("primary", 0.1) }}>
-                  <Ionicons name="finger-print-outline" size={20} color={accentColor} />
-                </View>
-                <View className="flex-1 ml-3">
-                  <Text className="text-body text-foreground font-semibold">
-                    App lock
-                  </Text>
-                  <Text className="text-label text-faint-foreground mt-0.5">
-                    {canEnable
-                      ? `Use ${biometricLabel} to unlock Arth`
-                      : !hasHardware
+            <RowGroup>
+              <LinkRow
+                divider={false}
+                icon="finger-print-outline"
+                color={accentColor}
+                title="App lock"
+                sub={
+                  canEnable
+                    ? `Use ${biometricLabel} to unlock Arth`
+                    : !hasHardware
                       ? "This device has no biometric hardware"
-                      : "Set up biometric or passcode on your device first"}
-                  </Text>
-                </View>
-                {busy ? (
-                  <ActivityIndicator size="small" color={accentColor} />
-                ) : (
-                  <Switch
-                    value={enabled}
-                    onValueChange={onToggle}
-                    disabled={!canEnable && !enabled}
-                    trackColor={{ false: theme.border, true: accentColor }}
-                  />
-                )}
-              </View>
-            </Card>
+                      : "Set up biometric or passcode on your device first"
+                }
+                right={busy ? <ActivityIndicator size="small" color={accentColor} /> : <Toggle value={enabled} onValueChange={onToggle} disabled={!canEnable && !enabled} accessibilityLabel="App lock" />}
+              />
+            </RowGroup>
           </FocusTarget>
 
           {enabled && (
             <>
               <FocusTarget id="lock-when">
-                <Card title="Lock when you leave Arth" className="mb-4">
-                  {LOCK_TIMEOUT_OPTIONS.map((opt) => (
-                    <Pressable
-                      key={opt}
-                      onPress={() => onSelectTimeout(opt)}
-                      className="flex-row items-center py-3 border-b border-border last:border-b-0"
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: timeout === opt }}
-                    >
-                      <Ionicons name={timeout === opt ? "radio-button-on" : "radio-button-off"} size={20} color={timeout === opt ? accentColor : theme.mutedForeground} style={{ marginRight: 12 }} />
-                      <View className="flex-1">
-                        <Text className="text-body text-foreground">
-                          {LOCK_TIMEOUT_LABELS[opt]}
-                        </Text>
-                      </View>
-                    </Pressable>
+                <RowGroup label="Lock when you leave Arth">
+                  {LOCK_TIMEOUT_OPTIONS.map((opt, i) => (
+                    <ChoiceRow key={opt} divider={i > 0} label={LOCK_TIMEOUT_LABELS[opt]} selected={timeout === opt} onPress={() => onSelectTimeout(opt)} />
                   ))}
-                  <Text className="text-label text-faint-foreground mt-3">
-                    "Never" means Arth only locks on cold start (after closing the app completely).
-                    Any other option also locks when the app is backgrounded for that long.
-                  </Text>
-                </Card>
+                  <RowGroupBody divider>
+                    <Text className="text-label text-muted-foreground">
+                      &quot;Never&quot; means Arth only locks on cold start (after closing the app completely). Any other option also locks when the app is backgrounded for that long.
+                    </Text>
+                  </RowGroupBody>
+                </RowGroup>
               </FocusTarget>
 
-              <Card className="mb-4">
-                <Pressable onPress={onLockNow} className="flex-row items-center py-3">
-                  <Ionicons name="log-out-outline" size={20} color={theme.foreground} />
-                  <View className="flex-1 ml-3">
-                    <Text className="text-body text-foreground font-semibold">
-                      Lock now
-                    </Text>
-                    <Text className="text-label text-faint-foreground mt-0.5">
-                      Immediately lock Arth
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={theme.mutedForeground} />
-                </Pressable>
-              </Card>
+              <RowGroup>
+                <LinkRow divider={false} icon="lock-closed-outline" title="Lock now" sub="Immediately lock Arth" onPress={onLockNow} />
+              </RowGroup>
             </>
           )}
 

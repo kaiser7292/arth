@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTheme } from "@/hooks/use-theme";
 import { FONT_SIZE } from "@/constants/type-sizes";
-import { View, TextInput, ScrollView, Pressable } from "react-native";
+import { View, TextInput, ScrollView } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ScreenContainer, Text } from "@/components/ui";
@@ -126,24 +126,8 @@ export default function PasteSmsScreen() {
                   You started teaching Arth an SMS earlier but didn't save. Continue where you left off, or discard and start over.
                 </Text>
                 <View className="flex-row mt-2" style={{ gap: 8 }}>
-                  <Pressable
-                    onPress={() => router.push("/settings/sms-templates/tag")}
-                    className="flex-1 items-center py-2 rounded-control"
-                    style={{ backgroundColor: theme.primary }}
-                  >
-                    <Text className="text-label font-semibold" style={{ color: "#FFFFFF" }}>
-                      Continue
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={handleDiscard}
-                    className="flex-1 items-center py-2 rounded-control"
-                    style={{ borderWidth: 1, borderColor: theme.border }}
-                  >
-                    <Text className="text-label font-semibold" style={{ color: theme.foreground }}>
-                      Discard
-                    </Text>
-                  </Pressable>
+                  <View className="flex-1"><Button title="Discard" variant="outline" onPress={handleDiscard} /></View>
+                  <View className="flex-1"><Button title="Continue" onPress={() => router.push("/settings/sms-templates/tag")} /></View>
                 </View>
               </View>
             </View>

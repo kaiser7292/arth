@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/Button";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import * as DocumentPicker from "expo-document-picker";
@@ -32,7 +33,6 @@ import {
 import type { AlertButton } from "@/hooks/use-alert";
 import { useTheme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
-import { tint } from "@/constants/brand";
 import { accountNumberTail } from "@/utils/account-number";
 
 type Step = "account" | "file" | "matching" | "done";
@@ -466,21 +466,9 @@ export default function NewReconciliationScreen() {
             {pdfPasswordError ? (
               <Text className="text-label text-red-500 mb-2">{pdfPasswordError}</Text>
             ) : null}
-            <View className="flex-row gap-3 mt-2">
-              <Pressable
-                onPress={() => { setPdfPasswordVisible(false); pendingPdfRef.current = null; }}
-                className="flex-1 py-3 rounded-card items-center"
-                style={{ backgroundColor: tint(theme.border, 0.33) }}
-              >
-                <Text className="text-body font-medium text-foreground">Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={handlePdfPasswordSubmit}
-                className="flex-1 py-3 rounded-card items-center"
-                style={{ backgroundColor: theme.primary }}
-              >
-                <Text className="text-body font-semibold text-primary-foreground">Unlock</Text>
-              </Pressable>
+            <View className="flex-row mt-2" style={{ gap: 8 }}>
+              <View className="flex-1"><Button title="Cancel" variant="outline" onPress={() => { setPdfPasswordVisible(false); pendingPdfRef.current = null; }} /></View>
+              <View className="flex-1"><Button title="Unlock" onPress={handlePdfPasswordSubmit} /></View>
             </View>
           </View>
         </View>
@@ -515,21 +503,9 @@ export default function NewReconciliationScreen() {
             {xlsPasswordError ? (
               <Text className="text-label text-red-500 mb-2">{xlsPasswordError}</Text>
             ) : null}
-            <View className="flex-row gap-3 mt-2">
-              <Pressable
-                onPress={() => { setXlsPasswordVisible(false); pendingXlsRef.current = null; }}
-                className="flex-1 py-3 rounded-card items-center"
-                style={{ backgroundColor: tint(theme.border, 0.33) }}
-              >
-                <Text className="text-body font-medium text-foreground">Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={handleXlsPasswordSubmit}
-                className="flex-1 py-3 rounded-card items-center"
-                style={{ backgroundColor: theme.primary }}
-              >
-                <Text className="text-body font-semibold text-primary-foreground">Unlock</Text>
-              </Pressable>
+            <View className="flex-row mt-2" style={{ gap: 8 }}>
+              <View className="flex-1"><Button title="Cancel" variant="outline" onPress={() => { setXlsPasswordVisible(false); pendingXlsRef.current = null; }} /></View>
+              <View className="flex-1"><Button title="Unlock" onPress={handleXlsPasswordSubmit} /></View>
             </View>
           </View>
         </View>

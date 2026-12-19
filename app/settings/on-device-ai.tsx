@@ -1,5 +1,6 @@
+import { Toggle } from "@/components/ui/Toggle";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { Platform, ScrollView, Switch, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
@@ -175,7 +176,7 @@ export default function OnDeviceAiScreen() {
                   : "When no pattern or template reads a bank message, the AI reads it. What it finds waits in Catch Up, marked \"Read by AI\", for you to approve."}
               </Text>
             </View>
-            <Switch value={on} onValueChange={toggle} accessibilityLabel={IOS ? "Use on-device AI" : "Read messages Arth doesn't know with on-device AI"} />
+            <Toggle value={on} onValueChange={toggle} accessibilityLabel={IOS ? "Use on-device AI" : "Read messages Arth doesn't know with on-device AI"} />
           </View>
         </Card>
 
