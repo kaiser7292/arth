@@ -3,7 +3,7 @@
  * finer than the periods themselves (owner, Dec 2026):
  *
  *   a week    → its 7 days
- *   a month   → 4 blocks of days, W1–W4: 1–7, 8–14, 15–21, 22–end
+ *   a month   → 4 blocks of days: 1–7, 8–14, 15–21, 22–end
  *   a quarter → its 3 months
  *   a year    → its 4 quarters, named by the financial year in Settings (April start: Oct–Dec is Q3)
  *
@@ -22,10 +22,8 @@ export interface HeatPart {
 }
 
 export interface HeatSlot {
-  /** Above the column: "Mon", "W1", "Q1"; empty when the cells name themselves (months). */
+  /** Above the column: "Mon", "1–7", "Q1"; empty when the cells name themselves (months). */
   header: string;
-  /** The days a week column covers, "8–14" or "22–end"; set only for weeks. */
-  range?: string;
   prev: HeatPart | null;
   cur: HeatPart | null;
 }
@@ -34,7 +32,7 @@ export interface HeatPlan {
   grain: HeatGrain;
   /** "Day by day", "Week by week", … */
   title: string;
-  /** The periods' own names: "Nov" / "Dec", "Q2" / "Q3", "FY25-26" / "FY26-27", "7–13 Dec". */
+  /** The periods' own names: "Nov" / "Dec", "Q2" / "Q3", "FY25-26" / "FY26-27",  "Dec W2", "7–13 Dec". */
   prevName: string;
   curName: string;
   slots: HeatSlot[];
@@ -86,6 +84,9 @@ export function heatGrain(r1Start: string, r1End: string, r2Start: string, r2End
   return "year";
 }
 
+/** A day as "13 Dec". */
+export const shortDate = (iso: string) => `${parse(iso).getDate()} ${SHORT[parse(iso).getMonth()]}`;
+
 /** A period's own name, said the way the rest of Arth says it. */
 export function periodName(start: string, end: string, fyStartMonth: number): string {
   const a = parse(start);
@@ -99,6 +100,8 @@ export function periodName(start: string, end: string, fyStartMonth: number): st
   if (a.getDate() === 1 && a.getMonth() + 1 === fyStartMonth && months > 3 && months <= 12) return fyShort(a.getFullYear());
   // A quarter of it: "Q3".
   if (a.getDate() === 1 && (a.getMonth() + 1 - fyStartMonth + 12) % 3 === 0 && months <= 3) return fiscalQuarter(a.getMonth() + 1, fyStartMonth);
+  // A week, by the week of the month it starts in: "Dec W2" (days 8–14 start W2), "Nov W5".
+  if (daysBetween(start, end) === 7) return `${SHORT[a.getMonth()]} W${Math.ceil(a.getDate() / 7)}`;
   // Anything else by its dates: "7–13 Dec", "29 Nov–5 Dec".
   if (sameMonth) return `${a.getDate()}–${b.getDate()} ${SHORT[b.getMonth()]}`;
   return `${a.getDate()} ${SHORT[a.getMonth()]}–${b.getDate()} ${SHORT[b.getMonth()]}`;
@@ -156,9 +159,7 @@ export function heatPlan(r1Start: string, r1End: string, r2Start: string, r2End:
     if (grain === "day") header = WEEKDAYS[parse(any.start).getDay()];
     else if (grain === "week") {
       const [s, e] = blocks[k];
-      header = `W${k + 1}`;
-      const range = k === blocks.length - 1 && !sameLength ? `${s + 1}–end` : `${s + 1}–${e + 1}`;
-      return { header, range, prev: p, cur: c };
+      header = k === blocks.length - 1 && !sameLength ? `${s + 1}–end` : `${s + 1}–${e + 1}`;
     } else if (grain === "quarter" && p && c && p.name === c.name) header = c.name;
     return { header, prev: p, cur: c };
   });
