@@ -128,11 +128,17 @@ export function HeatMapView({
     ) + 6,
   );
   const cols = plan.slots.length;
-  const cellFont = cols >= 8 ? 9 : cols >= 7 ? 10 : cols >= 5 ? 11 : 12;
+  // Seven or more columns (a week by day, long custom ranges): each row's name and total go on a
+  // line above it, so the cells get the card's full width.
+  const stacked = cols >= 7;
+  const gridW = stacked ? 0 : labelW;
+  const cellFont = cols >= 8 ? 10 : cols >= 7 ? 11 : cols >= 5 ? 11 : 12;
+  // The grid's text may grow with the phone's text size, but not past where the cells overflow.
+  const GRID_SCALE = 1.2;
   // Past seven columns, or six with a month name in each cell, there's no room for ₹ in every
   // cell; the row totals keep it.
   const named = plan.slots.some((s) => s.prev?.name || s.cur?.name);
-  const cellAmount = (n: number) => (cols >= 8 || (cols >= 6 && named) ? short(n).replace("₹", "") : short(n));
+  const cellAmount = (n: number) => (cols >= 7 || (cols >= 6 && named) ? short(n).replace("₹", "") : short(n));
   const fill = (shade: number) => (shade === 0 ? theme.alpha("foreground", 0.06) : theme.alpha("primary", [0, 0.22, 0.42, 0.68, 1][shade]));
   const ink = (shade: number) => (shade >= 3 ? theme.primaryForeground : theme.mutedForeground);
 
@@ -158,11 +164,11 @@ export function HeatMapView({
           accessibilityLabel={`${side === "prev" ? plan.prevName : plan.curName} ${part.name || plan.slots[k].header}: ${state === "to_come" ? "still to come" : formatAmount(total)}`}
         >
           {part.name ? (
-            <Text className="text-label" style={{ color: ink(shade), fontSize: 10, fontWeight: "600" }} numberOfLines={1}>
+            <Text className="text-label" style={{ color: ink(shade), fontSize: 10, fontWeight: "600" }} numberOfLines={1} maxFontSizeMultiplier={GRID_SCALE}>
               {part.name}
             </Text>
           ) : null}
-          <Text className="text-label font-semibold" style={{ color: ink(shade), fontSize: cellFont, letterSpacing: -0.2 }} numberOfLines={1} adjustsFontSizeToFit>
+          <Text className="text-label font-semibold" style={{ color: ink(shade), fontSize: cellFont, letterSpacing: -0.2 }} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={GRID_SCALE}>
             {state === "to_come" ? "–" : `${cellAmount(total)}${state === "so_far" ? "*" : ""}`}
           </Text>
         </Pressable>
@@ -180,6 +186,20 @@ export function HeatMapView({
         {running ? "*" : ""}
       </Text>
     </View>
+  );
+
+  // The stacked layout's row name: "Dec W1 · ₹5.4K" on a line above the cells.
+  const rowLine = (name: string, total: number, color: string, running: boolean) => (
+    <Text className="text-meta mt-1.5 mb-0.5 px-0.5" numberOfLines={1}>
+      <Text className="text-meta font-bold" style={{ color }}>
+        {name}
+      </Text>
+      <Text className="text-meta text-muted-foreground">
+        {"  "}
+        {short(total)}
+        {running ? "*" : ""}
+      </Text>
+    </Text>
   );
 
   const change = (k: number) => {
@@ -292,28 +312,30 @@ export function HeatMapView({
       <View className="mt-3">
         {showHeader && (
           <View className="flex-row mb-1">
-            <View style={{ width: labelW }} />
+            <View style={{ width: gridW }} />
             {plan.slots.map((s, k) => (
-              <Text key={k} className="text-label text-muted-foreground text-center" style={{ flex: 1, fontWeight: "600" }} numberOfLines={1} adjustsFontSizeToFit>
+              <Text key={k} className="text-label text-muted-foreground text-center" style={{ flex: 1, fontWeight: "600" }} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={GRID_SCALE}>
                 {s.header}
               </Text>
             ))}
           </View>
         )}
+        {stacked && rowLine(plan.prevName, prevTotal, theme.mutedForeground, false)}
         <View className="flex-row items-center">
-          {label(plan.prevName, prevTotal, theme.mutedForeground, false)}
+          {!stacked && label(plan.prevName, prevTotal, theme.mutedForeground, false)}
           {plan.slots.map((s, k) => cell(s.prev, sums.prev[k].total, k, "prev"))}
         </View>
+        {stacked && rowLine(plan.curName, curTotal, theme.primary, curRunning)}
         <View className="flex-row items-center">
-          {label(plan.curName, curTotal, theme.primary, curRunning)}
+          {!stacked && label(plan.curName, curTotal, theme.primary, curRunning)}
           {plan.slots.map((s, k) => cell(s.cur, sums.cur[k].total, k, "cur"))}
         </View>
         <View className="flex-row mt-1">
-          <View style={{ width: labelW }} />
+          <View style={{ width: gridW }} />
           {plan.slots.map((_, k) => {
             const c = change(k);
             return (
-              <Text key={k} className="text-label text-center" style={{ flex: 1, color: c.color, fontWeight: "600", fontSize: cellFont, letterSpacing: -0.2 }} numberOfLines={1} adjustsFontSizeToFit>
+              <Text key={k} className="text-label text-center" style={{ flex: 1, color: c.color, fontWeight: "600", fontSize: cellFont, letterSpacing: -0.2 }} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={GRID_SCALE}>
                 {c.text}
               </Text>
             );
