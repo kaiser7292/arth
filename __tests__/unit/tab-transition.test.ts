@@ -1,5 +1,5 @@
 import { Animated } from "react-native";
-import { forTabSwitch } from "../../constants/tab-transition";
+import { forTabSwitch, TAB_SWITCH_SPEC } from "../../constants/tab-transition";
 
 /** The tab switch never shows two half see-through tabs (constants/tab-transition.ts). */
 type Interp = { __getValue: () => number };
@@ -32,4 +32,9 @@ it("at every moment of a switch at least one of the two tabs is solid", () => {
 it("the tab going out stays solid and still until the new one covers it", () => {
   expect(at(0.25)).toEqual({ opacity: 1, x: 0 });
   expect(at(-0.7)).toEqual({ opacity: 1, x: 0 });
+});
+
+it("waits for the switch to reach the screen before animating", () => {
+  // Started at once, the fade ran ahead of the switch, which then flashed the old tab for a frame.
+  expect((TAB_SWITCH_SPEC.config as { delay?: number }).delay).toBeGreaterThan(0);
 });
