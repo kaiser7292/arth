@@ -116,7 +116,7 @@ export default function StartDateScreen() {
           {accounts.length > 0 ? (
             <Card className="mb-4">
               {accounts.map((a) => (
-                <Input
+                <Input formula
                   key={a.id}
                   label={`${a.account_label || a.bank_name}${a.account_identifier ? ` ****${a.account_identifier}` : ""}`}
                   value={balances[a.id] ?? ""}

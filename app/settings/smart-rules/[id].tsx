@@ -881,7 +881,8 @@ export default function SmartRuleDetailScreen() {
                           </>
                         );
                       })() : (
-                        <TextInput
+                        <FormulaTextInput
+                          formula={condition.field === "amount"}
                           placeholder={
                             condition.field === "amount" ? "e.g. 500"
                             : condition.field === "day_of_month" ? "e.g. 10 (1-31)"

@@ -6,7 +6,7 @@ import { View, ScrollView, Pressable, Switch, RefreshControl, Modal, TextInput, 
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { BudgetPeriodView } from "@/components/budget/BudgetPeriodView";
-import { Card, Chip, ChipWrap, ContextualHeader, FieldRow, PeriodNavigator, ProgressBar, ScreenContainer, SwipePager, Text } from "@/components/ui";
+import { Card, Chip, ChipWrap, ContextualHeader, FieldRow, FormulaTextInput, PeriodNavigator, ProgressBar, ScreenContainer, SwipePager, Text } from "@/components/ui";
 import { Shadows } from "@/constants/theme";
 import { tint } from "@/constants/brand";
 import { AnimatedNumber, Nudge, PressableScale } from "@/components/motion";
@@ -835,11 +835,10 @@ export default function BudgetScreen() {
                   <Text className="text-label font-semibold text-muted-foreground mb-1.5">Budget for {monthLabel}</Text>
                   <View className="flex-row items-center rounded-control border px-3" style={{ borderColor: theme.primary }}>
                     <Text className="text-heading font-semibold text-muted-foreground mr-1">₹</Text>
-                    <TextInput
+                    <FormulaTextInput
                       ref={quickBudgetInputRef}
                       value={quickBudgetAmount}
                       onChangeText={setQuickBudgetAmount}
-                      keyboardType="numeric"
                       placeholder="0"
                       placeholderTextColor={theme.faintForeground}
                       className="flex-1 text-title font-bold text-foreground text-right"

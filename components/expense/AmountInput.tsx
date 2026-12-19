@@ -1,9 +1,6 @@
-import { useCallback } from "react";
-
 import { View } from "react-native";
-import type { TextInputProps } from "react-native";
-import { FORMULA_KEYBOARD, Input, Text } from "@/components/ui";
-import { evaluateFormula, isFormulaMode, getFormulaExpr } from "@/utils/formula";
+import { FORMULA_KEYBOARD, Input, Text, useFormulaText } from "@/components/ui";
+import { isFormulaMode } from "@/utils/formula";
 import { formatAmount } from "@/utils/format";
 import { useTheme } from "@/hooks/use-theme";
 
@@ -14,7 +11,7 @@ interface AmountInputProps {
   autoFocus?: boolean;
 }
 
-/** Enforce max 2 decimal places while typing (skipped in formula mode). */
+/** Enforce max 2 decimal places while typing (skipped for a sum). */
 function cap2Decimals(text: string): string {
   const dotIndex = text.indexOf(".");
   if (dotIndex === -1) return text;
@@ -24,17 +21,16 @@ function cap2Decimals(text: string): string {
 /**
  * Large prominent amount input with INR currency prefix.
  *
- * When the user types "=" as the first character, formula mode activates:
- * - Full keyboard shows (to allow +  -  *  /  (  ) operators)
- * - A live preview shows the evaluated result below
- * - On blur or pressing Done, the expression is evaluated and the field
- *   is replaced with the numeric result
+ * Typing a sum (500+790, or the older =500+790) works it out:
+ * - A live preview shows the result below
+ * - The parent is handed the worked-out number on every keystroke, so Save works with the
+ *   keyboard still up; leaving the box replaces the sum with the number
  *
  * Supports full BODMAS precedence, parentheses, and % (postfix, = /100):
- *   =5000+2500        → 7500
- *   =10000*18%        → 1800
- *   =(1+18%)*5000     → 5900
- *   =50000-12500/2    → 43750
+ *   5000+2500        → 7500
+ *   10000*18%        → 1800
+ *   (1+18%)*5000     → 5900
+ *   50000-12500/2    → 43750
  */
 export function AmountInput({
   value,
@@ -43,35 +39,15 @@ export function AmountInput({
   autoFocus,
 }: AmountInputProps) {
   const theme = useTheme();
-
-  const inFormula = isFormulaMode(value);
-  const formulaExpr = inFormula ? getFormulaExpr(value) : "";
-  const hasExpr = formulaExpr.trim().length > 0;
-  const formulaResult = hasExpr ? evaluateFormula(formulaExpr) : null;
+  const f = useFormulaText({ enabled: true, value, onChangeText });
+  const inFormula = f.inFormula;
+  const hasExpr = f.hasExpr;
+  const ready = f.ready;
+  const formulaResult = f.result;
   const formulaValid = formulaResult !== null;
+  const shown = typeof f.shown === "string" ? f.shown : value;
 
-  const evaluateAndCommit = useCallback(() => {
-    if (inFormula && formulaValid) {
-      onChangeText(String(formulaResult));
-    }
-  }, [inFormula, formulaValid, formulaResult, onChangeText]);
-
-  const handleChange = useCallback(
-    (text: string) => {
-      if (isFormulaMode(text)) {
-        // Formula mode: pass through as-is (no decimal cap)
-        onChangeText(text);
-      } else {
-        onChangeText(cap2Decimals(text));
-      }
-    },
-    [onChangeText],
-  );
-
-  const handleBlur = useCallback<NonNullable<TextInputProps["onBlur"]>>(
-    () => { evaluateAndCommit(); },
-    [evaluateAndCommit],
-  );
+  const handleChange = (text: string) => f.handleChange(isFormulaMode(text) ? text : cap2Decimals(text));
 
   return (
     <View className="items-center mb-6">
@@ -86,12 +62,12 @@ export function AmountInput({
           {"₹"}
         </Text>
         <Input
-          value={value}
+          value={shown}
           onChangeText={handleChange}
-          onBlur={handleBlur}
-          onSubmitEditing={evaluateAndCommit}
+          onFocus={f.handleFocus}
+          onBlur={f.handleBlur}
           placeholder={inFormula ? "expression…" : "0"}
-          // The full keyboard, so formulas (=5000+2500*2) can be typed; on iPhone it opens on its
+          // The full keyboard, so sums (5000+2500*2) can be typed; on iPhone it opens on its
           // number-and-symbols page.
           keyboardType={FORMULA_KEYBOARD}
           maxLength={inFormula ? 80 : 15}
@@ -106,21 +82,21 @@ export function AmountInput({
       </View>
 
       {/* Formula result preview */}
-      {inFormula && hasExpr && (
+      {inFormula && ready && (
         <Text
           className="text-body font-semibold mt-1"
           style={{ color: formulaValid ? theme.primary : theme.danger }}
         >
           {formulaValid
             ? `= ${formatAmount(formulaResult!)}`
-            : "Invalid expression"}
+            : "Can't work this sum out"}
         </Text>
       )}
 
-      {/* Hint shown as soon as "=" is typed but expression is empty */}
+      {/* Hint shown as soon as "=" is typed but the sum is empty */}
       {inFormula && !hasExpr && (
         <Text className="text-label text-faint-foreground mt-1">
-          Type an expression, e.g. =5000+2500
+          Type a sum, e.g. 5000+2500
         </Text>
       )}
 

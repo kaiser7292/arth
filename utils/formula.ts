@@ -2,7 +2,8 @@
  * Safe BODMAS formula evaluator — no eval(), no external deps.
  *
  * Supports: + - * / ( ) unary-minus unary-plus % (postfix, treated as /100)
- * Ignores: spaces, commas (locale number separators)
+ * Ignores: spaces, commas (locale number separators), ₹
+ * Also reads × and ÷ as * and /.
  *
  * Usage:
  *   evaluateFormula("5000+2500")  → 7500
@@ -12,8 +13,8 @@
  */
 
 function stripFormatting(expr: string): string {
-  // Remove commas (1,000 → 1000) and trim whitespace
-  return expr.replace(/,/g, "").trim();
+  // Remove commas (1,000 → 1000) and ₹, read × ÷ as * /, and trim whitespace
+  return expr.replace(/[,₹]/g, "").replace(/×/g, "*").replace(/÷/g, "/").trim();
 }
 
 function tokenize(expr: string): string[] | null {
@@ -115,9 +116,15 @@ export function evaluateFormula(raw: string): number | null {
   return Math.round(result * 100) / 100;
 }
 
-/** True when the raw input value is in formula mode (starts with "="). */
+/**
+ * True when the box holds a sum rather than a plain number: it starts with "=" (the old way, still
+ * fine), or with "(", or has + - * / × ÷ after a number ("500+790", "500+" while typing). A plain
+ * number stays plain: "-500", "1,000", "8.5", and a lone "18%" (a rate box reads that as 18).
+ */
 export function isFormulaMode(value: string): boolean {
-  return value.startsWith("=");
+  if (value.startsWith("=")) return true;
+  const v = value.replace(/[\s,₹]/g, "");
+  return v.startsWith("(") || /[\d.)%][+\-*/×÷]/.test(v);
 }
 
 /** Extract the expression part from a formula value ("=5+3" → "5+3"). */

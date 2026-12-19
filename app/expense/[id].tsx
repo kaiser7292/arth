@@ -2183,7 +2183,7 @@ export default function ExpenseDetailScreen() {
                           </Pressable>
                         </View>
 
-                        <Input
+                        <Input formula
                           label="Amount"
                           value={leg.amount}
                           onChangeText={(text) =>

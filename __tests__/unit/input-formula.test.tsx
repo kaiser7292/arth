@@ -6,6 +6,8 @@ jest.mock("nativewind", () => ({
 }));
 
 import { Input } from "../../components/ui/Input";
+import { AmountInput } from "../../components/expense/AmountInput";
+import { evaluateFormula, isFormulaMode } from "../../utils/formula";
 
 /** A form like the app's: holds what the box hands it, and can be reset from outside. */
 function Form({ initial = "", onValue }: { initial?: string; onValue?: (v: string) => void }) {
@@ -74,5 +76,47 @@ describe("Input with formula", () => {
     expect(box().props.value).toBe("=1+");
     fireEvent(screen.getByLabelText("Reset"), "focus");
     expect(held).toBe("");
+  });
+});
+
+describe("sums without =", () => {
+  it("knows a sum from a plain number", () => {
+    for (const v of ["500+790", "500+", "(500+790)*2", "10000*18%", "=500", "1,000+500", "₹500+₹790", "500×2", "1000÷4"]) expect(isFormulaMode(v)).toBe(true);
+    for (const v of ["500", "-500", "1,000", "8.5", "18%", "", "₹500"]) expect(isFormulaMode(v)).toBe(false);
+  });
+
+  it("works out ×, ÷ and ₹", () => {
+    expect(evaluateFormula("₹500+₹790")).toBe(1290);
+    expect(evaluateFormula("500×2")).toBe(1000);
+    expect(evaluateFormula("1000÷4")).toBe(250);
+  });
+
+  it("an Input hands over the sum's number with no = typed", () => {
+    let held = "";
+    render(<Form onValue={(v) => (held = v)} />);
+    fireEvent(box(), "focus");
+    fireEvent.changeText(box(), "500+790");
+    expect(held).toBe("1290");
+    expect(box().props.value).toBe("500+790");
+  });
+
+  it("the big expense amount hands over the number while typing, so Save needs no tick first", () => {
+    let held = "";
+    function Big() {
+      const [v, setV] = useState("");
+      held = v;
+      return <AmountInput value={v} onChangeText={setV} />;
+    }
+    render(<Big />);
+    const input = screen.getByDisplayValue("");
+    fireEvent(input, "focus");
+    fireEvent.changeText(input, "500+790");
+    expect(held).toBe("1290");
+    expect(screen.getByText("= ₹1,290")).toBeTruthy();
+    fireEvent.changeText(input, "500+");
+    expect(held).toBe("");
+    expect(screen.queryByText("Can't work this sum out")).toBeNull();
+    fireEvent.changeText(input, "12.345");
+    expect(held).toBe("12.34");
   });
 });
