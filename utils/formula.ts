@@ -131,3 +131,12 @@ export function isFormulaMode(value: string): boolean {
 export function getFormulaExpr(value: string): string {
   return value.startsWith("=") ? value.slice(1) : value;
 }
+
+/**
+ * What an amount box keeps of its text: digits and one decimal point. Keep the point: without it a
+ * worked-out "333.33" becomes 33333.
+ */
+export function amountDigits(text: string): string {
+  const [whole, ...rest] = text.replace(/[^0-9.]/g, "").split(".");
+  return rest.length ? `${whole}.${rest.join("")}` : whole;
+}

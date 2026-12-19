@@ -40,6 +40,7 @@ export interface Household {
   share_household_categories: number;
   share_other_totals: number;
   share_all_transactions: number;
+  /** No longer read (savings rate sharing was removed after 5.15.8). */
   share_savings_rate: number;
   share_balances: number;
   /** 1 = shared transactions carry their note and payment mode (migration 099, default on). */
@@ -78,7 +79,8 @@ export interface HouseholdCategory {
 
 /**
  * tx: a transaction (shared, or every transaction when chosen) · total: a month's total for one of
- * the author's categories · savings: a month's savings rate · balance: an account balance ·
+ * the author's categories · savings: a month's savings rate (no longer sent; phones on 5.15.8 or
+ * earlier still may) · balance: an account balance ·
  * settle: a settle-up between two members · net: the author's Hisaab balance with one member
  * (id "net:<member id>"), so the other phone can say whether both agree · ledger: one entry of
  * the author's Hisaab with one member ("to"), from the author's side · budget / budget_ok /
@@ -146,7 +148,6 @@ export interface SharingChoices {
   householdCategories: boolean;
   otherTotals: boolean;
   allTransactions: boolean;
-  savingsRate: boolean;
   balances: boolean;
   /** Notes and payment mode on shared transactions (missing from older phones: treat as on). */
   notesAndPaymentMode?: boolean;
@@ -166,7 +167,7 @@ export interface SharedItem {
   merchant?: string | null;
   /**
    * tx: shared, split, owes {member id: amount} · settle: payer, payee, amount · net: balance ·
-   * balance: label, type, asOf · savings: rate
+   * balance: label, type, asOf
    */
   extra?: Record<string, unknown>;
 }

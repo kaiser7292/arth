@@ -356,9 +356,10 @@ export default function SettingsScreen() {
                       <View className="flex-row items-center justify-between py-3 border-b border-border">
                         <Text className="text-meta text-muted-foreground">App name</Text>
                         {/* अर्थ in the phone's own font: Inter has no Devanagari, and at semi-bold the
-                            owner's phone drew nothing in its place (Nov 2026). */}
+                            owner's phone drew nothing in its place (Nov 2026). Its own colour, drawn anew when
+                            the theme changes: inherited, it kept the old theme's (Dec 2026). */}
                         <Text className="text-body font-semibold text-foreground">
-                          Arth · <Text style={{ fontFamily: "sans-serif" }}>अर्थ</Text>
+                          Arth · <Text key={uiTheme.scheme} style={{ fontFamily: "sans-serif", color: uiTheme.foreground }}>अर्थ</Text>
                         </Text>
                       </View>
                       <AppUpdateRow />

@@ -157,7 +157,8 @@ export function heatPlan(r1Start: string, r1End: string, r2Start: string, r2End:
     blocks.pop();
     blocks[blocks.length - 1][1] = longest - 1;
   }
-  blocks[blocks.length - 1][1] = longest - 1;
+  // No blocks when both periods end before they start: no columns, rather than an error.
+  if (blocks.length > 0) blocks[blocks.length - 1][1] = longest - 1;
   const prev = cut(r1Start, r1End, grain, blocks, fyStartMonth);
   const cur = cut(r2Start, r2End, grain, blocks, fyStartMonth);
   const sameLength = daysBetween(r1Start, r1End) === daysBetween(r2Start, r2End);

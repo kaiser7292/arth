@@ -428,7 +428,6 @@ export async function setSharingChoices(choices: SharingChoices): Promise<void> 
     share_household_categories: choices.householdCategories ? 1 : 0,
     share_other_totals: choices.otherTotals ? 1 : 0,
     share_all_transactions: choices.allTransactions ? 1 : 0,
-    share_savings_rate: choices.savingsRate ? 1 : 0,
     share_balances: choices.balances ? 1 : 0,
     // Left out (an older screen): unchanged. Off: notes and payment mode stop being shared.
     share_notes_payment: choices.notesAndPaymentMode === undefined ? h.share_notes_payment : choices.notesAndPaymentMode ? 1 : 0,

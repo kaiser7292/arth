@@ -51,7 +51,7 @@ Defaults in **bold**:
 | Household categories in full | **On** | Each approved transaction in a household category: date, amount you paid, your share (after splits), household category, merchant |
 | Totals of everything else | **On** | Per month, per your own category: one total (e.g. "Shopping ₹4,800"). No transactions, no merchants |
 | Every transaction | Off | All approved spends, like a joint account (income is never shared). Turning it on replaces the two above |
-| Savings rate | Off | Per month, a percentage. Never income or salary |
+| ~~Savings rate~~ | - | Removed after 5.15.8: it was sent but no screen showed it |
 | Account balances | Off | Name, type and balance of each account you tick |
 
 Below the switches, **"Others will see"** previews this month with the current choices. Changing a choice later takes effect from the next sync; turning something off removes what was shared under it from everyone's phone.

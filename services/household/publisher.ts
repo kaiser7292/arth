@@ -4,9 +4,6 @@ import { getDatabase } from "@/database";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { effectiveAmountSql } from "@/services/expense-effective-amount";
 import { getComputedBalances } from "@/services/account-balance";
-import { getSavingsTrend } from "@/services/savings-tracker";
-import { getFYStartMonth } from "@/services/settings";
-import { getCurrentFY } from "@/utils/fiscal-year";
 import { toIsoDate } from "@/utils/date";
 import { getPersonBalance, hisaabExcludeDeletedLinkSql } from "@/services/hisaab";
 import { newId } from "./crypto";
@@ -38,7 +35,6 @@ import type { Household, OpBody, SharedItem } from "./types";
  * Shared, by the person's choices:
  *   household categories  each approved spend in a category mapped to a household category
  *   every transaction     each approved spend, personal ones too (not split)
- *   savings rate          per month, from the yearly plan, when there is one
  *   balances              the accounts ticked, current balance
  * Never: pending items, income, raw SMS, notes, account numbers.
  */
@@ -252,22 +248,6 @@ export async function desiredItems(h: Household, userId: string = DEFAULT_USER_I
     items.push({ id: `net:${memberId}`, kind: "net", extra: { balance: round2(await getPersonBalance(personId)) } });
   }
 
-  if (choices.savingsRate) {
-    const startMonth = getFYStartMonth();
-    const fy = getCurrentFY(startMonth, now);
-    for (const year of [fy - 1, fy]) {
-      const trend = await getSavingsTrend(userId, year).catch(() => null);
-      for (const m of trend ?? []) {
-        if (!m.income) continue;
-        const cal = ((startMonth - 1 + m.fiscalMonth - 1) % 12) + 1;
-        const calYear = year + (startMonth - 1 + m.fiscalMonth - 1 >= 12 ? 1 : 0);
-        const month = `${calYear}-${String(cal).padStart(2, "0")}`;
-        if (month < from.slice(0, 7)) continue;
-        items.push({ id: `savings:${month}`, kind: "savings", month, extra: { rate: Math.round(m.savingsRatePct) } });
-      }
-    }
-  }
-
   if (choices.balances) {
     const ids = await getBalanceAccountIds(h.id);
     if (ids.length) {
@@ -306,7 +286,7 @@ function chunk<T>(list: T[], size: number): T[][] {
  * settings changed, someone new joined, or someone asked) it re-sends everything, wrapped in
  * snapshot.begin / snapshot.end so the others replace this member's items wholesale.
  * Returns how many ops it queued, and whether this phone's own copy changed. They differ when two
- * members share an item under the same id (savings:<month>): mine is never stored, so it is queued
+ * members share an item under the same id (net:<member>, with three or more people): mine is never stored, so it is queued
  * on every sync with nothing new to show here.
  */
 export async function publish(

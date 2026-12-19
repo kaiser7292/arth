@@ -55,7 +55,6 @@ export default function ShareScreen() {
           share_household_categories: c.householdCategories ? 1 : 0,
           share_other_totals: c.otherTotals ? 1 : 0,
           share_all_transactions: c.allTransactions ? 1 : 0,
-          share_savings_rate: 0,
           share_balances: 0,
         }),
       );
@@ -127,12 +126,6 @@ export default function ShareScreen() {
             onChange={(v) => set({ notesAndPaymentMode: v })}
           />
           <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mt-4">Money</Text>
-          <Row
-            title="Savings rate"
-            body="A percentage each month, from your yearly plan. Never your salary."
-            value={choices.savingsRate}
-            onChange={(v) => set({ savingsRate: v })}
-          />
           <Row title="Account balances" body="The balance of the accounts you pick below." value={choices.balances} onChange={(v) => set({ balances: v })} />
           {choices.balances &&
             accounts.map((a) => {

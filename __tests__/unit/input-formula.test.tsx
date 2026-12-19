@@ -7,7 +7,7 @@ jest.mock("nativewind", () => ({
 
 import { Input } from "../../components/ui/Input";
 import { AmountInput } from "../../components/expense/AmountInput";
-import { evaluateFormula, isFormulaMode } from "../../utils/formula";
+import { amountDigits, evaluateFormula, isFormulaMode } from "../../utils/formula";
 
 /** A form like the app's: holds what the box hands it, and can be reset from outside. */
 function Form({ initial = "", onValue }: { initial?: string; onValue?: (v: string) => void }) {
@@ -118,5 +118,25 @@ describe("sums without =", () => {
     expect(screen.queryByText("Can't work this sum out")).toBeNull();
     fireEvent.changeText(input, "12.345");
     expect(held).toBe("12.34");
+  });
+});
+
+describe("amountDigits: what the household goal and budget boxes keep", () => {
+  it("keeps the decimals of a worked-out sum, so a division isn't saved 100 times too large", () => {
+    let held = "";
+    function Goal() {
+      const [v, setV] = useState("");
+      held = v;
+      return <Input formula label="Amount" value={v} onChangeText={(t) => setV(amountDigits(t))} />;
+    }
+    render(<Goal />);
+    fireEvent(box(), "focus");
+    fireEvent.changeText(box(), "1000/3");
+    expect(Number(held)).toBe(333.33);
+    fireEvent(box(), "blur");
+    expect(box().props.value).toBe("333.33");
+  });
+  it("drops everything else, and a second decimal point", () => {
+    expect(["₹1,50,000", "12.5", "12.", "1.2.3", "abc", ""].map(amountDigits)).toEqual(["150000", "12.5", "12.", "1.23", "", ""]);
   });
 });
