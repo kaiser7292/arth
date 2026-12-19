@@ -6,6 +6,7 @@ import { GroupLabel, LinkRow } from "@/components/ui/LinkRow";
 import { AnimatedNumber, Appear, PressableScale } from "@/components/motion";
 import { DEFAULT_USER_ID } from "@/constants/app";
 
+import { useOneAtATime } from "@/hooks/use-one-at-a-time";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { getBalanceSheetColumn } from "@/services/balance-sheet";
 import { getNetWorthHistory } from "@/services/net-worth-history";
@@ -129,7 +130,7 @@ export default function GoalsScreen() {
 
   // Reload only when something was written (data version), the FY or the day changed - switching back to
   // this tab with nothing changed keeps what's on screen.
-  useDataRefresh(loadGoals, { skipKey: `${currentFY}|${new Date().toDateString()}` });
+  useDataRefresh(useOneAtATime(loadGoals), { skipKey: `${currentFY}|${new Date().toDateString()}` });
 
   const hasFYBuckets = fyBuckets.length > 0;
   const hasMilestones = fyMilestones.length > 0;

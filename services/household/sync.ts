@@ -98,8 +98,13 @@ async function run(): Promise<SyncResult> {
     h = (await getActiveHousehold()) ?? h;
     if (result.status && result.status !== "active") return result;
     await updateHousehold(h.id, { last_sync_at: new Date().toISOString(), last_sync_error: null });
-    quietUntil = Date.now() + 1500;
-    bumpDataVersion();
+    // Only when something arrived or changed here: a quiet sync announcing a change made every open
+    // screen reload, and each reload's own change asked for the next sync, round and round
+    // (Financial Health never finished). A screen showing "Synced …" reloads after its own Sync.
+    if (result.changed) {
+      quietUntil = Date.now() + 1500;
+      bumpDataVersion();
+    }
     return result;
   } catch (e) {
     if (e instanceof RelayError && e.status === 404) {
