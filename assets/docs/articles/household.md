@@ -74,6 +74,8 @@ It's counted once, however their own copy arrives. A Catch Up card for that paym
 
 Home shows your household's month: spent together, each person's part, who owes whom and the latest shared spends. Tap it for **Together**: every shared transaction from everyone, newest first, with what it means between you ("you owe ₹1,150"). Personal spending only shows if its owner shares every transaction. **All transactions** looks like your Transactions list: each day with its total, a summary you can break down by category, person or merchant, search by name or amount, and a **Filter** where you can pick several people, categories or merchants at once. Tap your own transaction to open it, or anyone else's to see what was shared: who paid, the split and who owes what.
 
+Merchants show under your own names for them. If you renamed "BigBasket" to "Groceries - BB" in Settings → Merchants, a BigBasket bill from someone else shows as "Groceries - BB" on your phone, while theirs keeps their name. Rename the merchant on your copy of their bill and Arth remembers it for their next ones too.
+
 Whoever started the household can rename it: tap the pencil beside its name in Settings. The new name reaches everyone.
 
 ## Hisaab, on both phones

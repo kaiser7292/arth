@@ -216,10 +216,11 @@ export async function updateExpense(
   }
 
   // Read old expense state before updating (for auto-learn)
-  let oldExpense: { user_id: string; merchant_name: string | null; source: string } | null = null;
+  type OldExpense = { user_id: string; merchant_name: string | null; source: string; household_ref: string | null; raw_merchant_name: string | null };
+  let oldExpense: OldExpense | null = null;
   if (input.merchant_name !== undefined) {
-    oldExpense = await db.getFirstAsync<{ user_id: string; merchant_name: string | null; source: string }>(
-      `SELECT user_id, merchant_name, source FROM expenses WHERE id = ?;`,
+    oldExpense = await db.getFirstAsync<OldExpense>(
+      `SELECT user_id, merchant_name, source, household_ref, raw_merchant_name FROM expenses WHERE id = ?;`,
       id,
     );
   }
@@ -343,6 +344,13 @@ export async function updateExpense(
       input.merchant_name,
       input.category_id,
     ).catch((e) => logger.warn("Merchant alias learn failed (non-critical):", e));
+  }
+  // A household member's bill, renamed here: remember their name for it as mine, so the next sync
+  // (services/household/mirror.ts) shows my name instead of putting theirs back.
+  if (input.merchant_name && oldExpense?.household_ref && oldExpense.raw_merchant_name && oldExpense.merchant_name !== input.merchant_name) {
+    await learnMerchantAlias(oldExpense.user_id, oldExpense.raw_merchant_name, input.merchant_name).catch((e) =>
+      logger.warn("Merchant alias learn failed (non-critical):", e),
+    );
   }
 
   // v16.0.6 — mirror amount/date to any linked hisaab row. Applies to:

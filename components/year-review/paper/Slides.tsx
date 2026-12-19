@@ -27,8 +27,8 @@ export const daysIn = (r: YearReview) => Math.max(1, Math.round((Date.parse(r.en
 /** "2026" or "FY 2025-26": how the pages name the year. */
 export const yearName = (r: YearReview) => (r.calendar ? r.fyLabel : r.fyLabel.startsWith("FY") ? r.fyLabel : `FY ${r.fyLabel}`);
 
-/** Gives its child the width it has, for line-art that is drawn to fit. */
-function Fit({ height, children }: { height: number; children: (w: number) => ReactNode }) {
+/** Gives its child the width it has, for line-art that is drawn to fit. Also used by the month story. */
+export function Fit({ height, children }: { height: number; children: (w: number) => ReactNode }) {
   const [w, setW] = useState(0);
   return (
     <View style={{ height }} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
@@ -300,7 +300,7 @@ export function MerchantsSlide({ r }: { r: YearReview }) {
 }
 
 /** Visits counted the way a shopkeeper would: four strokes and one across, in fives. */
-function Tally({ count, ink }: { count: number; ink: Ink }) {
+export function Tally({ count, ink }: { count: number; ink: Ink }) {
   const shown = Math.min(count, 100);
   const H = 150;
   return (

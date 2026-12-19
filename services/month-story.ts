@@ -12,7 +12,7 @@
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { getSpendingRows } from "@/services/analytics/spending-rows";
 import { getBudgetVsActual } from "@/services/budget";
-import { categoryNames } from "@/services/reports/year-review";
+import { categoryNames, moneyIn, purchaseNote } from "@/services/reports/year-review";
 import { getMonthDateRange } from "@/utils/budget-helpers";
 import { toIsoDate } from "@/utils/date";
 import { formatShortAmount } from "@/utils/format";
@@ -66,8 +66,12 @@ export interface MonthStory {
   topPlace: { name: string; count: number; amount: number } | null;
   /** The day with the most spending. */
   biggestDay: { date: string; amount: number; count: number } | null;
-  /** The biggest single payment. */
-  biggestPayment: { name: string | null; amount: number; date: string } | null;
+  /** The biggest single payment. `item` is what was bought, when its description says so (filled in by loadMonthStory). */
+  biggestPayment: { id: string; name: string | null; amount: number; date: string; item?: string | null } | null;
+  /** Up to five biggest categories this month, with their share of it. */
+  categories: { categoryId: string; name: string; amount: number; share: number }[];
+  /** Money that came in this month (income, not repayments); null until loadMonthStory adds it. */
+  moneyIn?: number | null;
   /** Named payments of a quarter or more of the month that last month didn't have too, biggest first. */
   standouts: { name: string; amount: number; categoryId: string | null }[];
   topCategory: { categoryId: string; name: string; amount: number; share: number } | null;
@@ -218,7 +222,7 @@ export function buildMonthStory(
   }
   const biggestDay = [...days.values()].sort((a, b) => b.amount - a.amount)[0] ?? null;
   const big = [...counted].sort((a, b) => b.amount - a.amount)[0];
-  const biggestPayment = big ? { name: placeOf(big) || null, amount: big.amount, date: big.date.slice(0, 10) } : null;
+  const biggestPayment = big ? { id: big.id, name: placeOf(big) || null, amount: big.amount, date: big.date.slice(0, 10) } : null;
   // Rent or an EMI is big every month, so it's no news: same place (or the same category when a
   // side has no name), within 10% of the amount.
   const comesMonthly = (p: Row) =>
@@ -251,7 +255,9 @@ export function buildMonthStory(
   const prevSameDay = prevCumulative[sameDay - 1] ?? 0;
   const cause = findCause(counted, prevRows.filter((r) => dayOf(r.date) <= sameDay), spent - prevSameDay, names, isCurrent);
 
-  const top = [...nowCats.entries()].sort((a, b) => b[1] - a[1])[0];
+  const sortedCats = [...nowCats.entries()].sort((a, b) => b[1] - a[1]);
+  const categories = spent > 0 ? sortedCats.slice(0, 5).map(([id, amount]) => ({ categoryId: id, name: names.get(id) ?? UNCATEGORISED, amount, share: amount / spent })) : [];
+  const top = sortedCats[0];
   const topCategory = top && spent > 0 ? { categoryId: top[0], name: names.get(top[0]) ?? UNCATEGORISED, amount: top[1], share: top[1] / spent } : null;
 
   const base = {
@@ -272,6 +278,7 @@ export function buildMonthStory(
     biggestPayment,
     standouts,
     topCategory,
+    categories,
     rise,
     drop,
     cause,
@@ -297,7 +304,19 @@ async function loadMonthStoryUncached(month: string, today: Date = new Date()): 
   const names = new Map([...cats].map(([id, c]) => [id, c.name]));
   // Sub-categories count toward their parent, as on the Budget tab.
   const rollUp = (list: Row[]) => list.map((r) => (r.category_id && parents.has(r.category_id) ? { ...r, category_id: parents.get(r.category_id)! } : r));
-  return buildMonthStory(month, rollUp(rows as Row[]), rollUp(prevRows as Row[]), names, over, today);
+  const story = buildMonthStory(month, rollUp(rows as Row[]), rollUp(prevRows as Row[]), names, over, today);
+  // What the biggest payment was for, in the user's own words, and what came in: the story's extras.
+  const [desc, came] = await Promise.all([
+    story.biggestPayment
+      ? getDatabase()
+          .getFirstAsync<{ description: string | null }>(`SELECT description FROM expenses WHERE id = ?;`, story.biggestPayment.id)
+          .catch(() => null)
+      : Promise.resolve(null),
+    moneyIn(DEFAULT_USER_ID, range.startDate, end).catch(() => null),
+  ]);
+  if (story.biggestPayment) story.biggestPayment.item = purchaseNote(desc?.description, story.biggestPayment.name);
+  story.moneyIn = came;
+  return story;
 }
 
 /** Each category's id on the Budget tab: its parent when it has an active one (category-rollup.ts). */
@@ -406,3 +425,33 @@ export function dayLabel(date: string): string {
 
 /** loadMonthStory, remembered until anything is saved or the day changes (services/version-cache.ts). */
 export const loadMonthStory = cachedByVersion("loadMonthStory", loadMonthStoryUncached);
+
+/** Spending on each day of the month, from day 1; days still to come are null. Pure. */
+export function perDayOf(s: MonthStory): (number | null)[] {
+  return Array.from({ length: s.daysInMonth }, (_, i) => (i < s.cumulative.length ? s.cumulative[i] - (i > 0 ? s.cumulative[i - 1] : 0) : null));
+}
+
+/** Of what came in, the share kept; null when nothing came in. Pure. */
+export function keptPct(s: MonthStory): number | null {
+  return s.moneyIn && s.moneyIn > 0 ? Math.round(((s.moneyIn - s.spent) / s.moneyIn) * 100) : null;
+}
+
+/**
+ * The lines on the month's share card, most telling first. With `hide`, no rupee amounts: counts,
+ * percentages and names only. Pure.
+ */
+export function monthShareLines(s: MonthStory, hide: boolean, money: (n: number) => string): { label: string; value: string }[] {
+  const out: { label: string; value: string }[] = [];
+  const prev = monthLong(s.prevMonth).slice(0, 3);
+  out.push(hide ? { label: "Payments", value: s.payments.toLocaleString("en-IN") } : { label: s.isCurrent ? "Spent so far" : "Spent", value: money(s.spent) });
+  if (s.prevSameDay > 0) {
+    const pct = Math.round(((s.spent - s.prevSameDay) / s.prevSameDay) * 100);
+    out.push({ label: `Against ${prev}`, value: pct === 0 ? "Level" : `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%` });
+  }
+  const kept = keptPct(s);
+  if (kept != null) out.push({ label: "Kept of what came in", value: `${kept}%` });
+  if (s.topCategory) out.push({ label: "Most went on", value: `${s.topCategory.name} · ${Math.round(s.topCategory.share * 100)}%` });
+  if (s.topPlace) out.push({ label: "Kept going back to", value: `${s.topPlace.name} · ${s.topPlace.count}×` });
+  if (s.quietDays > 0) out.push({ label: "No-spend days", value: `${s.quietDays} of ${s.day}` });
+  return out.slice(0, 6);
+}

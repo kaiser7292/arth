@@ -1,5 +1,5 @@
 /** The month story (services/month-story.ts): facts worked out by code. Made-up data only. */
-import { buildMonthStory, dayLabel, headlineSet, pickPersona, plainHeadline, prevYm, storyFacts, storyTiles } from "@/services/month-story";
+import { buildMonthStory, dayLabel, headlineSet, keptPct, monthShareLines, perDayOf, pickPersona, plainHeadline, prevYm, storyFacts, storyTiles } from "@/services/month-story";
 
 jest.mock("@/utils/format", () => ({
   formatShortAmount: (n: number) => `₹${n >= 1000 ? `${Math.round(n / 100) / 10}K` : n}`,
@@ -158,5 +158,34 @@ describe("month story", () => {
     const set = headlineSet(s, "Written by the phone.");
     expect(set[0]).toBe("Written by the phone.");
     expect(set).not.toContain(plainHeadline(s));
+  });
+
+  it("gives the story pages their days, categories, share kept and share-card lines", () => {
+    const now = [row("2026-11-02", 1000, "Testmart Cafe"), row("2026-11-02", 500, "Testmart Cafe"), row("2026-11-05", 3000, "Big Store", "shop")];
+    const before = [row("2026-10-03", 5000)];
+    const s = buildMonthStory("2026-11", now, before, NAMES, 0, new Date(2026, 10, 6));
+    // Six days counted, the rest of November still to come.
+    const days = perDayOf(s);
+    expect(days).toHaveLength(30);
+    expect(days.slice(0, 6)).toEqual([0, 1500, 0, 0, 3000, 0]);
+    expect(days[6]).toBeNull();
+    expect(s.categories.map((c) => [c.name, Math.round(c.share * 100)])).toEqual([
+      ["Shopping", 67],
+      ["Food & Dining", 33],
+    ]);
+    expect(s.biggestPayment).toMatchObject({ id: expect.any(String), name: "Big Store", amount: 3000 });
+
+    expect(keptPct(s)).toBeNull();
+    expect(keptPct({ ...s, moneyIn: 18000 })).toBe(75);
+
+    const money = (n: number) => `Rs ${n}`;
+    const shown = monthShareLines({ ...s, moneyIn: 18000 }, false, money);
+    expect(shown[0]).toEqual({ label: "Spent so far", value: "Rs 4500" });
+    expect(shown).toContainEqual({ label: "Kept of what came in", value: "75%" });
+    expect(shown).toContainEqual({ label: "Kept going back to", value: "Testmart Cafe · 2×" });
+    // Hidden: no rupees anywhere on the card.
+    const hidden = monthShareLines(s, true, money);
+    expect(hidden[0]).toEqual({ label: "Payments", value: "3" });
+    expect(hidden.some((l) => l.value.includes("Rs"))).toBe(false);
   });
 });

@@ -416,3 +416,52 @@ export async function unmergeMerchantAlias(
   return { smsName: alias.sms_name, expensesUpdated: result.changes };
 }
 
+
+/**
+ * How this phone names merchants, as one lookup that only reads: a name someone else's phone sent
+ * (a household member's transaction) comes back as my own name for that merchant when my aliases
+ * know it (exactly, or close enough by the same fuzzy rule as normalizeMerchantName), else as it was
+ * sent. Unlike normalizeMerchantName it never learns or adds an alias, so other people's spelling
+ * doesn't creep into my merchant list. Read once, use for a whole sync or statement.
+ */
+export async function myMerchantNames(userId: string): Promise<(name: string | null | undefined) => string | null> {
+  const rows = await getDatabase()
+    .getAllAsync<{ sms_name: string; canonical_name: string }>(`SELECT sms_name, canonical_name FROM merchant_aliases WHERE user_id = ?;`, userId)
+    .catch(() => [] as { sms_name: string; canonical_name: string }[]);
+  return merchantMapper(rows);
+}
+
+/** The lookup behind myMerchantNames, from the alias rows. Pure: exported for tests. */
+export function merchantMapper(rows: { sms_name: string; canonical_name: string }[]): (name: string | null | undefined) => string | null {
+  const exact = new Map<string, string>();
+  for (const r of rows) {
+    if (r.sms_name) exact.set(r.sms_name.trim().toLowerCase(), r.canonical_name);
+  }
+  const canon = new Map<string, string>();
+  for (const r of rows) if (r.canonical_name) canon.set(r.canonical_name.trim().toLowerCase(), r.canonical_name);
+  const memo = new Map<string, string | null>();
+  return (name) => {
+    const raw = (name ?? "").trim();
+    if (!raw) return name ?? null;
+    const hit = memo.get(raw);
+    if (hit !== undefined) return hit;
+    const cleaned = cleanMerchantName(raw);
+    let out: string | null =
+      exact.get(raw.toLowerCase()) ?? exact.get(cleaned.toLowerCase()) ?? canon.get(raw.toLowerCase()) ?? canon.get(cleaned.toLowerCase()) ?? null;
+    if (!out && cleaned) {
+      let best = 0;
+      for (const r of rows) {
+        for (const s of [merchantFuzzyScore(cleaned, r.sms_name), merchantFuzzyScore(cleaned, r.canonical_name)]) {
+          if (s > best) {
+            best = s;
+            out = r.canonical_name;
+          }
+        }
+      }
+      if (best < FUZZY_MATCH_THRESHOLD) out = null;
+    }
+    const result = out ?? raw;
+    memo.set(raw, result);
+    return result;
+  };
+}

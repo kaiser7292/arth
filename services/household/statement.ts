@@ -1,4 +1,6 @@
 import { getDatabase } from "@/database";
+import { DEFAULT_USER_ID } from "@/constants/app";
+import { myMerchantNames } from "@/services/merchant-alias";
 import { statementShares } from "@/utils/statement-view";
 import { paymentTo } from "./payments";
 import { getBalances, type Balance } from "./settle";
@@ -64,6 +66,8 @@ export async function getStatement(month: string): Promise<Statement | null> {
   const items = all.filter((i) => i.month === month);
   const me = h.my_member_id;
   const memberNames = new Map(everyone.map((m) => [m.id, m.name]));
+  // Each phone shows everyone's merchants under its own names for them (Settings → Merchants).
+  const myMerchant = await myMerchantNames(DEFAULT_USER_ID);
   // Edits (services/household/edits.ts): which transactions the head changed, which have a change waiting.
   const head = everyone.find((m) => m.role === "creator" && !m.removed_at);
   const answered = new Set(all.filter((i) => head && i.member_id === head.id && (i.kind === "edit_ok" || i.kind === "edit_no")).map((i) => extraOf(i).request).filter(Boolean));
@@ -135,7 +139,7 @@ export async function getStatement(month: string): Promise<Statement | null> {
         id: i.id,
         member: payer,
         date: (i.date ?? "").slice(0, 10),
-        merchant: i.merchant,
+        merchant: myMerchant(i.merchant),
         category: i.category_name,
         look: typeof x.icon === "string" && typeof x.color === "string" && /^#[0-9a-f]{6}$/i.test(x.color) ? { icon: x.icon, color: x.color } : null,
         paid,
