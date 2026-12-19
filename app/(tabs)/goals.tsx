@@ -588,13 +588,18 @@ function PlanTile({
         <Text className="text-meta text-muted-foreground" numberOfLines={2}>
           {sub}
         </Text>
-        {done != null && (
-          <Text className="text-meta font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }} numberOfLines={1}>
-            {done}
-            {target != null && <Text className="text-meta text-muted-foreground"> of {target}</Text>}
-          </Text>
+        {/* Amount and bar sit at the foot, so side-by-side tiles line up when one line above wraps. */}
+        {(done != null || pct != null) && (
+          <View style={{ gap: 10, marginTop: "auto" }}>
+            {done != null && (
+              <Text className="text-meta font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }} numberOfLines={1}>
+                {done}
+                {target != null && <Text className="text-meta text-muted-foreground"> of {target}</Text>}
+              </Text>
+            )}
+            {pct != null && <ProgressBar value={pct / 100} color={color} height={6} animated={false} />}
+          </View>
         )}
-        {pct != null && <ProgressBar value={pct / 100} color={color} height={6} animated={false} />}
       </View>
     </PressableScale>
   );
