@@ -350,8 +350,9 @@ export async function getItems(householdId: string, memberId?: string): Promise<
     : getDatabase().getAllAsync<HouseholdItem>("SELECT * FROM household_items WHERE household_id = ?;", householdId);
 }
 
-export async function upsertItem(householdId: string, memberId: string, item: SharedItem, localRef: string | null = null): Promise<void> {
-  await getDatabase().runAsync(
+/** Returns whether it was written: not when another member already holds that id (see the WHERE). */
+export async function upsertItem(householdId: string, memberId: string, item: SharedItem, localRef: string | null = null): Promise<boolean> {
+  const r = await getDatabase().runAsync(
     `INSERT INTO household_items
        (household_id, id, member_id, kind, month, date, paid, my_share, category_name, merchant, payload_json, local_ref, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
@@ -374,6 +375,7 @@ export async function upsertItem(householdId: string, memberId: string, item: Sh
     item.extra ? JSON.stringify(item.extra) : null,
     localRef,
   );
+  return r.changes > 0;
 }
 
 /** Deletes one item - only the author's own (`memberId`), so nobody can delete someone else's. */

@@ -305,9 +305,15 @@ function chunk<T>(list: T[], size: number): T[][] {
  * Brings what the household has from this phone up to date. With needs_snapshot set (just joined,
  * settings changed, someone new joined, or someone asked) it re-sends everything, wrapped in
  * snapshot.begin / snapshot.end so the others replace this member's items wholesale.
- * Returns how many ops it queued.
+ * Returns how many ops it queued, and whether this phone's own copy changed. They differ when two
+ * members share an item under the same id (savings:<month>): mine is never stored, so it is queued
+ * on every sync with nothing new to show here.
  */
-export async function publish(h: Household, userId: string = DEFAULT_USER_ID, now: Date = new Date()): Promise<number> {
+export async function publish(
+  h: Household,
+  userId: string = DEFAULT_USER_ID,
+  now: Date = new Date(),
+): Promise<{ queued: number; changed: boolean }> {
   const { items, localRefs } = await desiredItems(h, userId, now);
   const current = await getItems(h.id, h.my_member_id);
   const currentById = new Map(current.map((r) => [r.id, itemFromRow(r)]));
@@ -327,7 +333,7 @@ export async function publish(h: Household, userId: string = DEFAULT_USER_ID, no
       await enqueue(h.id, bodies);
       await updateHousehold(h.id, { needs_snapshot: 0 });
     });
-    return bodies.length;
+    return { queued: bodies.length, changed: true };
   }
 
   const changed = items.filter((it) => {
@@ -336,16 +342,17 @@ export async function publish(h: Household, userId: string = DEFAULT_USER_ID, no
   });
   const desiredIds = new Set(items.map((i) => i.id));
   const gone = current.filter((r) => !desiredIds.has(r.id)).map((r) => r.id);
-  if (changed.length === 0 && gone.length === 0) return 0;
+  if (changed.length === 0 && gone.length === 0) return { queued: 0, changed: false };
 
   for (const part of chunk(changed, ITEMS_PER_OP)) bodies.push({ kind: "items.upsert", items: part });
   for (const part of chunk(gone, ITEMS_PER_OP * 4)) bodies.push({ kind: "items.delete", ids: part });
+  let wrote = gone.length > 0;
   await db.withTransactionAsync(async () => {
-    for (const it of changed) await upsertItem(h.id, h.my_member_id, it, localRefs.get(it.id) ?? null);
+    for (const it of changed) if (await upsertItem(h.id, h.my_member_id, it, localRefs.get(it.id) ?? null)) wrote = true;
     for (const id of gone) await deleteItem(h.id, h.my_member_id, id);
     await enqueue(h.id, bodies);
   });
-  return bodies.length;
+  return { queued: bodies.length, changed: wrote };
 }
 
 /** "Others will see" on the sharing screen: this month, with the given choices, nothing sent. */

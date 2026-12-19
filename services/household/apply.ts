@@ -54,6 +54,8 @@ export async function applyOp(h: Household, author: HouseholdMember, op: Op): Pr
 
     case "items.upsert": {
       // An item from yourself on another phone is only possible after a move; take it as-is.
+      // One whose id another member holds isn't stored, and is re-sent every sync: not a change.
+      let wrote = false;
       for (const it of body.items ?? []) {
         if (!it || typeof it.id !== "string") continue;
         // New moments from someone else go in the activity list: settle-ups, budgets, goals.
@@ -70,9 +72,9 @@ export async function applyOp(h: Household, author: HouseholdMember, op: Op): Pr
             if (it.kind === "goal") await addEvent(h.id, author.id, "goal_started", { name: x.name });
           }
         }
-        await upsertItem(h.id, author.id, it);
+        if (await upsertItem(h.id, author.id, it)) wrote = true;
       }
-      return { changed: true };
+      return { changed: wrote };
     }
 
     case "items.delete":
