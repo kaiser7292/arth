@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, View } from "react-native";
+import { ActivityIndicator, Linking, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, EmptyState, ScreenContainer, Text, useToast } from "@/components/ui";
+import { Toggle } from "@/components/ui/Toggle";
+import { LinkRow, RowGroup, RowGroupBody } from "@/components/ui/LinkRow";
 import { useAlert } from "@/hooks/use-alert";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { useTheme } from "@/hooks/use-theme";
@@ -106,7 +108,7 @@ export default function BankEmailsScreen() {
   if (!address || !hasPassword) {
     return (
       <ScreenContainer padTop={false}>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 16 }}>
           <Card>
             <View style={{ gap: 8 }}>
               <Text className="text-body font-semibold text-foreground">Check Arth against your bank emails</Text>
@@ -201,40 +203,51 @@ export default function BankEmailsScreen() {
   return (
     <ScreenContainer padTop={false}>
       <FocusScope scrollRef={scrollRef}>
-      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }}>
-        <Card>
-          <View style={{ gap: 4 }}>
-            <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Inbox</Text>
-            <Text className="text-body font-semibold text-foreground">{address}</Text>
-            <Text className="text-meta text-muted-foreground">
-              {ago(lastCheck)}
-              {needsYouCount + details > 0 ? ` · ${needsYouCount + details} need you` : ""}
-            </Text>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 16 }}>
+        <RowGroup label="Inbox">
+          <LinkRow
+            divider={false}
+            icon="mail-outline"
+            color={theme.primary}
+            title={address}
+            sub={`${ago(lastCheck)}${needsYouCount + details > 0 ? ` · ${needsYouCount + details} need you` : ""}`}
+          />
+          <RowGroupBody>
             {broken ? (
-              <View style={{ gap: 6 }} className="mt-1">
+              <View style={{ gap: 6 }} className="mb-3">
                 <Text className="text-meta text-danger leading-5">Gmail didn’t accept the app password. Google cancels app passwords when you change your Google password.</Text>
                 <Button title="Enter a new app password" variant="outline" onPress={() => router.push({ pathname: "/settings/email/connect", params: { address: address ?? "" } })} />
               </View>
             ) : null}
-            <View className="mt-2">
-              <Button title={checking ? "Checking…" : "Check now"} onPress={checkNow} loading={checking} disabled={checking} />
-            </View>
-          </View>
-        </Card>
+            <Button title={checking ? "Checking…" : "Check now"} onPress={checkNow} loading={checking} disabled={checking} />
+          </RowGroupBody>
+        </RowGroup>
 
         {(details > 0 || needing.length > 0 || attention.statementsToFinish > 0) && (
-          <Card>
-            <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Needs you</Text>
-            {details > 0 && <Row title="Details from email" subtitle={`${details} transaction${details === 1 ? "" : "s"} with details to add`} onPress={() => router.push("/settings/email/details")} first />}
+          <RowGroup label="Needs you">
+            {details > 0 && (
+              <LinkRow divider={false} icon="create-outline" color={theme.warning} title="Details from email" sub={`${details} transaction${details === 1 ? "" : "s"} with details to add`} onPress={() => router.push("/settings/email/details")} />
+            )}
             {attention.statementsToFinish > 0 && (
-              <Row title="Statements to finish" subtitle={`${attention.statementsToFinish} reconciliation${attention.statementsToFinish === 1 ? "" : "s"} from email`} onPress={() => router.push("/settings/reconciliation")} first={details === 0} />
+              <LinkRow
+                divider={details > 0}
+                icon="git-compare-outline"
+                color={theme.warning}
+                title="Statements to finish"
+                sub={`${attention.statementsToFinish} reconciliation${attention.statementsToFinish === 1 ? "" : "s"} from email`}
+                onPress={() => router.push("/settings/reconciliation")}
+              />
             )}
             {needing.map((e, i) => {
               const statement = e.status === "needs_password" || e.kind === "statement";
               const from = e.bank ?? e.sender ?? "bank";
+              const action = e.status === "needs_password" ? "Enter" : e.status === "couldnt_read" ? "Try again" : statement ? "Choose" : "Look";
               return (
-                <Row
+                <LinkRow
                   key={e.id}
+                  divider={!(i === 0 && details === 0 && attention.statementsToFinish === 0)}
+                  icon={e.status === "needs_password" ? "key-outline" : statement ? "document-text-outline" : "alert-circle-outline"}
+                  color={theme.warning}
                   title={
                     e.status === "needs_password"
                       ? `Statement password: ${from}`
@@ -244,34 +257,31 @@ export default function BankEmailsScreen() {
                           ? `Which account: ${from}`
                           : (e.subject ?? "An email")
                   }
-                  subtitle={e.reason ?? undefined}
+                  sub={e.reason ?? undefined}
+                  right={<Text className="text-meta font-semibold" style={{ color: theme.primary }}>{action}</Text>}
                   onPress={() => (statement ? router.push({ pathname: "/settings/email/password", params: { emailId: e.id } }) : showAlertEmail(e))}
-                  first={i === 0 && details === 0 && attention.statementsToFinish === 0}
-                  action={e.status === "needs_password" ? "Enter" : e.status === "couldnt_read" ? "Try again" : statement ? "Choose" : "Look"}
                 />
               );
             })}
-          </Card>
+          </RowGroup>
         )}
 
-        <Card>
-          <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">What Arth reads</Text>
+        <RowGroup label="What Arth reads">
           <FocusTarget id="alerts">
-            <SwitchRow title="Alerts" subtitle="Checks each transaction alert is in Arth, and suggests details the SMS left out" value={kinds.alerts} onChange={(v) => toggle("alerts", v)} first />
+            <SwitchRow icon="notifications-outline" title="Alerts" subtitle="Checks each transaction alert is in Arth, and suggests details the SMS left out" value={kinds.alerts} onChange={(v) => toggle("alerts", v)} first />
           </FocusTarget>
           <FocusTarget id="statements">
-            <SwitchRow title="Statements" subtitle="Bank and card statements are matched row by row" value={kinds.statements} onChange={(v) => toggle("statements", v)} />
+            <SwitchRow icon="document-text-outline" title="Statements" subtitle="Bank and card statements are matched row by row" value={kinds.statements} onChange={(v) => toggle("statements", v)} />
           </FocusTarget>
-          <SwitchRow title="CAS" subtitle="Holdings statements from NSDL and CDSL. Reading them comes in a later version; they're kept until then" value={kinds.cas} onChange={(v) => toggle("cas", v)} />
-        </Card>
+          <SwitchRow icon="pie-chart-outline" title="CAS" subtitle="Holdings statements from NSDL and CDSL. Reading them comes in a later version; they're kept until then" value={kinds.cas} onChange={(v) => toggle("cas", v)} />
+        </RowGroup>
 
-        <Card>
-          <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">More</Text>
+        <RowGroup label="More">
           {/* With details waiting, the row is under Needs you already. */}
-          {details === 0 && <Row title="Details from email" subtitle="Nothing waiting" onPress={() => router.push("/settings/email/details")} first />}
-          <Row title="Scan history" subtitle="Every email check, email by email" onPress={() => router.push("/settings/sms-scan-runs")} first={details > 0} />
-          <Row title="Gmail filters" subtitle="Forwarding for your main Gmail: one file to import, or copy them one at a time" onPress={() => router.push({ pathname: "/settings/email/connect", params: { step: "filters" } })} />
-        </Card>
+          {details === 0 && <LinkRow divider={false} icon="create-outline" title="Details from email" sub="Nothing waiting" onPress={() => router.push("/settings/email/details")} />}
+          <LinkRow divider={details === 0} icon="time-outline" title="Scan history" sub="Every email check, email by email" onPress={() => router.push("/settings/sms-scan-runs")} />
+          <LinkRow icon="funnel-outline" title="Gmail filters" sub="Forwarding for your main Gmail: one file to import, or copy them one at a time" onPress={() => router.push({ pathname: "/settings/email/connect", params: { step: "filters" } })} />
+        </RowGroup>
 
         <FocusTarget id="disconnect">
           <Button title="Disconnect" variant="outline" onPress={disconnect} />
@@ -282,37 +292,7 @@ export default function BankEmailsScreen() {
   );
 }
 
-function Row({ title, subtitle, onPress, first, action }: { title: string; subtitle?: string; onPress?: () => void; first?: boolean; action?: string }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      className="flex-row items-center py-3"
-      style={first ? undefined : { borderTopWidth: 1, borderTopColor: theme.border }}
-      accessibilityRole={onPress ? "button" : undefined}
-    >
-      <View className="flex-1 mr-2">
-        <Text className="text-body font-medium text-foreground" numberOfLines={2}>
-          {title}
-        </Text>
-        {subtitle ? <Text className="text-label text-muted-foreground mt-0.5">{subtitle}</Text> : null}
-      </View>
-      {action ? <Text className="text-label font-semibold mr-1" style={{ color: theme.primary }}>{action}</Text> : null}
-      {onPress ? <Ionicons name="chevron-forward" size={14} color={theme.mutedForeground} /> : null}
-    </Pressable>
-  );
-}
-
-function SwitchRow({ title, subtitle, value, onChange, first }: { title: string; subtitle: string; value: boolean; onChange: (v: boolean) => void; first?: boolean }) {
-  const theme = useTheme();
-  return (
-    <View className="flex-row items-center py-3" style={first ? undefined : { borderTopWidth: 1, borderTopColor: theme.border }}>
-      <View className="flex-1 mr-3">
-        <Text className="text-body font-medium text-foreground">{title}</Text>
-        <Text className="text-label text-muted-foreground mt-0.5">{subtitle}</Text>
-      </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ false: theme.border, true: theme.data.series[3] }} thumbColor="#FFFFFF" accessibilityLabel={title} />
-    </View>
-  );
+/** A LinkRow with a switch in place of the chevron. */
+function SwitchRow({ icon, title, subtitle, value, onChange, first }: { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; value: boolean; onChange: (v: boolean) => void; first?: boolean }) {
+  return <LinkRow divider={!first} icon={icon} title={title} sub={subtitle} right={<Toggle value={value} onValueChange={onChange} accessibilityLabel={title} />} />;
 }

@@ -32,7 +32,7 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
       <Stack.Screen name="calendar-sync" options={{ title: "Calendar sync" }} />
       <Stack.Screen name="customise" options={{ title: "Customise Arth" }} />
-      <Stack.Screen name="transaction-messages" options={{ title: "Transaction Messages" }} />
+      <Stack.Screen name="transaction-messages" options={{ title: "Transaction messages" }} />
       <Stack.Screen name="merchants" options={{ title: "Merchants" }} />
       <Stack.Screen name="start-date" options={{ title: "Start date" }} />
       <Stack.Screen name="merchant-detail" options={{ title: "Merchant" }} />
@@ -84,7 +84,7 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="sms-templates/unrecognised" options={{ title: "Unread Messages" }} />
       <Stack.Screen name="sms-templates/matches/[id]" options={{ title: "Matched SMS" }} />
       <Stack.Screen name="sms-scan-runs" options={{ title: "Scan History" }} />
-      <Stack.Screen name="sms-disclosure" options={{ title: "Read Transaction Messages" }} />
+      <Stack.Screen name="sms-disclosure" options={{ title: "Read transaction messages" }} />
       <Stack.Screen name="licenses" options={{ title: "Open-source Licences" }} />
       <Stack.Screen name="reconciliation/index" options={{ title: "Reconcile Accounts" }} />
       <Stack.Screen name="reconciliation/new" options={{ title: "New Reconciliation" }} />

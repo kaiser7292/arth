@@ -291,3 +291,22 @@ export function GroupLabel({ children, right }: { children: string; right?: Reac
     </View>
   );
 }
+
+/**
+ * A labelled group of rows, as on the Settings tab: the small uppercase label above, then one
+ * bordered card holding LinkRows (first row `divider={false}`). Pages of settings and lists of links
+ * use this so their cards line up: the same width, label, icons and dividers everywhere.
+ */
+export function RowGroup({ label, right, children }: { label?: string; right?: ReactNode; children: ReactNode }) {
+  return (
+    <View>
+      {label ? <GroupLabel right={right}>{label}</GroupLabel> : null}
+      <View className="rounded-card bg-card border border-border overflow-hidden">{children}</View>
+    </View>
+  );
+}
+
+/** Content under the rows of a RowGroup card (a button, a note), padded to the rows' edges. */
+export function RowGroupBody({ children, divider = false }: { children: ReactNode; divider?: boolean }) {
+  return <View className={`px-3.5 pb-3.5 ${divider ? "border-t border-border pt-3.5" : "pt-1"}`}>{children}</View>;
+}

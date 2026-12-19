@@ -48,7 +48,7 @@ My Month keeps money with other people apart from income and spending. On a bill
 
 1. **Onboarding** - set your region and financial year (default: April for India), choose your categories, add your monthly take-home pay, allow SMS reading if you want auto-detection, set a few budgets, and turn on app lock and notifications. Every step can be skipped. Moving phones? Tap **Restore from a backup** on the first screen.
 2. **Add your accounts.** Settings tab → Accounts → **+**. Add savings, credit cards, wallets, loans, demat, pension - everything your money moves through. Add fixed deposits from the Investments card on Home.
-3. **Turn on SMS detection** (if you skipped it). Settings tab → Transactions → Transaction Messages → **Enable**.
+3. **Turn on SMS detection** (if you skipped it). Settings tab → Transactions → Transaction messages → **Enable**.
 4. **Open the Review Queue** after a day - approve what Arth auto-captured. This is the main loop of Arth.
 5. **Set one budget.** Budget tab → tap a category → set a monthly cap. Watch it fill up over the month.
 6. **Create your first backup.** Settings tab → Backup and data → Back up now → **Create encrypted backup**. Save the `.arth` file somewhere safe (Drive, email to yourself, etc.). You can also turn on **Auto backup** on the same screen.
@@ -152,7 +152,7 @@ The `.arth` backup file uses **AES-256-GCM** with a key derived from your passwo
 
 ## What you control
 
-- **Turn off SMS** anytime from Settings tab → Transactions → Transaction Messages.
+- **Turn off SMS** anytime from Settings tab → Transactions → Transaction messages.
 - **Disconnect a broker** from its screen under Settings tab → Connections.
 - **Disconnect bank emails** from Settings tab → Transaction messages → Bank emails, then delete the app password in your Google Account.
 - **Delete individual expenses** - from the Transactions tab or the expense screen. They move to the Recycle Bin (Settings tab → Backup and data → Recycle bin).
@@ -178,7 +178,7 @@ When you turn on SMS detection, Arth reads bank / UPI SMS on your phone and turn
 
 ## Where to find SMS settings
 
-**Settings tab → Transactions → Transaction Messages.**
+**Settings tab → Transactions → Transaction messages.**
 
 The screen has:
 
@@ -236,23 +236,23 @@ With **New Transactions** turned on in Settings tab → Preferences & Security �
 
 **Some SMS from my bank are never picked up.** A few possible reasons:
 
-1. The sender code might not be in the allowlist. Paste the full SMS header into Settings tab → Transactions → Transaction Messages → Test a Sample to check.
+1. The sender code might not be in the allowlist. Paste the full SMS header into Settings tab → Transactions → Transaction messages → Test a Sample to check.
 2. The SMS body format is unusual (template changed). Teach Arth the new format using [Message templates](smart-sms-templates), or add a smart rule as a workaround.
 3. The SMS date is outside your scanning window (default: last 180 days).
 
 **A parsed SMS got the merchant wrong.** Open the pending expense in Review Queue → tap **Merchant** → rename → Save. Apply to past if you want history cleaned.
 
-**Turn off SMS entirely.** Settings tab → Transactions → Transaction Messages → master toggle off. Everything still works manually. Existing pending SMS stay in Review Queue until you approve or reject.
+**Turn off SMS entirely.** Settings tab → Transactions → Transaction messages → master toggle off. Everything still works manually. Existing pending SMS stay in Review Queue until you approve or reject.
 
 **My credit card balance is stale even though I made purchases.** The purchase SMS may not have contained a balance. Arth flags the auto-detected balance as "stale" and uses the ledger-computed value instead. The Balance Source Card on the account-detail screen explains which number is in use.
 
-**I want to rescan old SMS after installing.** Settings tab → Transactions → Transaction Messages → **Scan Now**. Scans within the configured date range.
+**I want to rescan old SMS after installing.** Settings tab → Transactions → Transaction messages → **Scan Now**. Scans within the configured date range.
 
 ## My bank isn't being detected
 
 Arth ships parsers for ~30 Indian banks. If yours isn't on the list - or the format is unusual - you can teach Arth how to read it in a minute. See [Teach Arth to read any bank's SMS](smart-sms-templates).
 
-You can also send the message to the developer so a future update reads it for everyone: **Settings → Transaction Messages → Scan history** (or **Message templates → Unrecognised**), tap the message, then **Send to developer**. Names, account numbers, balances and reference numbers are hidden first, you can edit the text, and it goes from your own email app - Arth sends nothing itself.
+You can also send the message to the developer so a future update reads it for everyone: **Settings → Transaction messages → Scan history** (or **Message templates → Unrecognised**), tap the message, then **Send to developer**. Names, account numbers, balances and reference numbers are hidden first, you can edit the text, and it goes from your own email app - Arth sends nothing itself.
 
 ## Your first scan
 
@@ -262,7 +262,7 @@ When you turn SMS on during setup, Arth asks how far back to read (1, 3 or 6 mon
 
 iPhone doesn't let any app read your messages. Instead, a **Shortcuts automation** hands each bank message to Arth, which reads it on the phone the same way as on Android.
 
-**Set it up once** (Settings → Transaction Messages → Bank messages on iPhone):
+**Set it up once** (Settings → Transaction messages → Bank messages on iPhone):
 
 1. In the Shortcuts app, open **Automation**, tap **+** and choose **Message**.
 2. Leave **Sender** and **Message Contains** empty. Arth ignores anything that isn't a transaction (chats, OTPs, offers) without saving it.
@@ -373,7 +373,7 @@ The review queue is the single screen where you clean up anything Arth couldn't 
 
 You can also open it from:
 - **Transactions** → the pending count at the top right, when anything is pending
-- **Settings tab** → "Transaction Messages" section → "Review now"
+- **Settings tab** → "Transaction messages" section → "Review now"
 - **Settings tab** → "Possible Duplicates" panel → opens the queue filtered to Duplicates
 - **Budget tab** → "Uncategorized" card → opens the queue filtered to Uncategorized
 
@@ -1206,15 +1206,15 @@ Paste an SMS, tap the amount / merchant / card / date to teach Arth any bank's f
 
 Arth ships with parsers for ~30 Indian banks. If your bank isn't in that list - or it sends a format Arth hasn't seen before - you can teach it in a minute.
 
-**On iPhone:** messages come in through the Shortcut, and templates work the same way. Go to **Settings → Transaction Messages → Message templates**, or tap **Teach Arth** on a message Arth couldn't read in **Just arrived**. Messages it couldn't read are also listed under **Needs you** on the Transaction Messages screen.
+**On iPhone:** messages come in through the Shortcut, and templates work the same way. Go to **Settings → Transaction messages → Message templates**, or tap **Teach Arth** on a message Arth couldn't read in **Just arrived**. Messages it couldn't read are also listed under **Needs you** on the Transaction messages screen.
 
 ## Where to find it
 
-**Settings tab → Transactions → Transaction Messages → Message templates.**
+**Settings tab → Transactions → Transaction messages → Message templates.**
 
 The list shows any templates you've built. The **Browse unrecognised SMS** row is always at the top - it tells you how many recent SMS Arth couldn't read (or confirms none are pending). Tap it to teach any of them.
 
-Shortcut: the same browser is also reachable from **Settings tab → Transactions → Transaction Messages** when there are unrecognised SMS waiting - a row appears at the bottom of that card.
+Shortcut: the same browser is also reachable from **Settings tab → Transactions → Transaction messages** when there are unrecognised SMS waiting - a row appears at the bottom of that card.
 
 ## How it works
 
@@ -1388,13 +1388,13 @@ Templates never leave your device. No cloud, no shared library, no analytics.
 
 ---
 
-# Transaction Messages → Scan history
+# Transaction messages → Scan history
 
 Section: Tracking spending · https://souravbaid.com/help/sms-scan-runs
 
 Review the history of every SMS scan Arth has run — what was found, what was skipped, and why.
 
-**Transaction Messages → Scan history** (Settings → Transaction messages → Scan history) shows a log of every scan Arth has run on your bank SMS messages — what it found, what it created, and why anything was ignored.
+**Transaction messages → Scan history** (Settings → Transaction messages → Scan history) shows a log of every scan Arth has run on your bank SMS messages — what it found, what it created, and why anything was ignored.
 
 This screen is useful when an expected transaction did not show up after a scan, or when you want to understand exactly how a particular SMS was handled.
 
@@ -1765,7 +1765,7 @@ Banks often send more than one SMS for the same transaction - one from the card 
 ## Where to find duplicates
 
 - **Home → Review Queue → Duplicates filter chip.**
-- **Settings tab → Transactions → Transaction Messages panel** - shows "X groups pending" when there are any.
+- **Settings tab → Transactions → Transaction messages panel** - shows "X groups pending" when there are any.
 - **Settings tab → Backup and data → Duplicates you kept** - groups you previously marked "Keep both" live here and can be restored.
 
 ## How Arth detects duplicates

@@ -32,15 +32,15 @@ phrasings:
 
 Arth ships with parsers for ~30 Indian banks. If your bank isn't in that list - or it sends a format Arth hasn't seen before - you can teach it in a minute.
 
-**On iPhone:** messages come in through the Shortcut, and templates work the same way. Go to **Settings → Transaction Messages → Message templates**, or tap **Teach Arth** on a message Arth couldn't read in **Just arrived**. Messages it couldn't read are also listed under **Needs you** on the Transaction Messages screen.
+**On iPhone:** messages come in through the Shortcut, and templates work the same way. Go to **Settings → Transaction messages → Message templates**, or tap **Teach Arth** on a message Arth couldn't read in **Just arrived**. Messages it couldn't read are also listed under **Needs you** on the Transaction messages screen.
 
 ## Where to find it
 
-**Settings tab → Transactions → Transaction Messages → Message templates.**
+**Settings tab → Transactions → Transaction messages → Message templates.**
 
 The list shows any templates you've built. The **Browse unrecognised SMS** row is always at the top - it tells you how many recent SMS Arth couldn't read (or confirms none are pending). Tap it to teach any of them.
 
-Shortcut: the same browser is also reachable from **Settings tab → Transactions → Transaction Messages** when there are unrecognised SMS waiting - a row appears at the bottom of that card.
+Shortcut: the same browser is also reachable from **Settings tab → Transactions → Transaction messages** when there are unrecognised SMS waiting - a row appears at the bottom of that card.
 
 ## How it works
 

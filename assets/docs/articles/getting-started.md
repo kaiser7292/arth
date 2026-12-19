@@ -65,7 +65,7 @@ My Month keeps money with other people apart from income and spending. On a bill
 
 1. **Onboarding** - set your region and financial year (default: April for India), choose your categories, add your monthly take-home pay, allow SMS reading if you want auto-detection, set a few budgets, and turn on app lock and notifications. Every step can be skipped. Moving phones? Tap **Restore from a backup** on the first screen.
 2. **Add your accounts.** Settings tab → Accounts → **+**. Add savings, credit cards, wallets, loans, demat, pension - everything your money moves through. Add fixed deposits from the Investments card on Home.
-3. **Turn on SMS detection** (if you skipped it). Settings tab → Transactions → Transaction Messages → **Enable**.
+3. **Turn on SMS detection** (if you skipped it). Settings tab → Transactions → Transaction messages → **Enable**.
 4. **Open the Review Queue** after a day - approve what Arth auto-captured. This is the main loop of Arth.
 5. **Set one budget.** Budget tab → tap a category → set a monthly cap. Watch it fill up over the month.
 6. **Create your first backup.** Settings tab → Backup and data → Back up now → **Create encrypted backup**. Save the `.arth` file somewhere safe (Drive, email to yourself, etc.). You can also turn on **Auto backup** on the same screen.
