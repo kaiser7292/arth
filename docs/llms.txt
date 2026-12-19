@@ -42,7 +42,7 @@ Key facts:
 - [Fixing merchant names](https://souravbaid.com/help/merchant-aliases): Rename cryptic SMS merchant strings into friendly names. Renaming once applies to future SMS and optionally to history.
 - [Auto-categorize with smart rules](https://souravbaid.com/help/smart-rules): Define IF/THEN rules that categorize, tag, split, link or auto-approve expenses and credits as they land. Runs before every other categorizer.
 - [Teach Arth to read any bank's SMS](https://souravbaid.com/help/smart-sms-templates): Paste an SMS, tap the amount / merchant / card / date to teach Arth any bank's format. Runs entirely on your device, no cloud.
-- [Transaction Messages → Scan history](https://souravbaid.com/help/sms-scan-runs): Review the history of every SMS scan Arth has run — what was found, what was skipped, and why.
+- [Transaction messages → Scan history](https://souravbaid.com/help/sms-scan-runs): Review the history of every SMS scan Arth has run — what was found, what was skipped, and why.
 - [Payment modes](https://souravbaid.com/help/payment-modes): Track how you pay — UPI, cash, card, net banking — and see which payment methods you use most.
 - [Split-tender purchases](https://souravbaid.com/help/split-tender): One purchase paid across up to three payment methods. Arth keeps all legs linked as one purchase.
 - [Recording refunds](https://souravbaid.com/help/refunds): Log money that came back for a past expense. Refunds reduce the expense in your budget, insights, and totals.

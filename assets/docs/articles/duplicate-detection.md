@@ -22,7 +22,7 @@ Banks often send more than one SMS for the same transaction - one from the card 
 ## Where to find duplicates
 
 - **Home → Review Queue → Duplicates filter chip.**
-- **Settings tab → Transactions → Transaction Messages panel** - shows "X groups pending" when there are any.
+- **Settings tab → Transactions → Transaction messages panel** - shows "X groups pending" when there are any.
 - **Settings tab → Backup and data → Duplicates you kept** - groups you previously marked "Keep both" live here and can be restored.
 
 ## How Arth detects duplicates

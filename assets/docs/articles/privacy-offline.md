@@ -83,7 +83,7 @@ The `.arth` backup file uses **AES-256-GCM** with a key derived from your passwo
 
 ## What you control
 
-- **Turn off SMS** anytime from Settings tab → Transactions → Transaction Messages.
+- **Turn off SMS** anytime from Settings tab → Transactions → Transaction messages.
 - **Disconnect a broker** from its screen under Settings tab → Connections.
 - **Disconnect bank emails** from Settings tab → Transaction messages → Bank emails, then delete the app password in your Google Account.
 - **Delete individual expenses** - from the Transactions tab or the expense screen. They move to the Recycle Bin (Settings tab → Backup and data → Recycle bin).

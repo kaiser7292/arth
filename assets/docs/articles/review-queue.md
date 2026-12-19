@@ -27,7 +27,7 @@ The review queue is the single screen where you clean up anything Arth couldn't 
 
 You can also open it from:
 - **Transactions** → the pending count at the top right, when anything is pending
-- **Settings tab** → "Transaction Messages" section → "Review now"
+- **Settings tab** → "Transaction messages" section → "Review now"
 - **Settings tab** → "Possible Duplicates" panel → opens the queue filtered to Duplicates
 - **Budget tab** → "Uncategorized" card → opens the queue filtered to Uncategorized
 
