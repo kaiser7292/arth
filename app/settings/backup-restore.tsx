@@ -2,7 +2,7 @@ import { LinkRow, RowGroup, RowGroupBody } from "@/components/ui/LinkRow";
 import { Toggle } from "@/components/ui/Toggle";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { View, Pressable, ScrollView, TextInput, Platform } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router";
 import { useAlert } from "@/hooks/use-alert";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -287,6 +287,19 @@ export default function BackupRestoreScreen({
     else resetState();
   }, [openedAt, router, resetState]);
 
+  // The header's back (and the phone's) steps out of Create backup / Restore to the menu, so the
+  // steps need no Back of their own. Opened straight into a step (openedAt), it leaves as usual.
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (openedAt || mode === "menu") return;
+    return navigation.addListener("beforeRemove", (e) => {
+      const type = e.data.action.type;
+      if (type !== "GO_BACK" && type !== "POP") return;
+      e.preventDefault();
+      resetState();
+    });
+  }, [navigation, openedAt, mode, resetState]);
+
   const ownHeader = typeof header === "function";
 
   return (
@@ -468,13 +481,6 @@ export default function BackupRestoreScreen({
         {/* Create backup */}
         {mode === "backup" && !backupResult && (
           <View className="py-4">
-            <Pressable onPress={leaveStep} className="flex-row items-center mb-4">
-              <Ionicons name="arrow-back" size={20} color={theme.data.series[3]} />
-              <Text className="ml-2 font-medium" style={{ color: theme.primary }}>
-                Back
-              </Text>
-            </Pressable>
-
             <Text className="text-title font-bold text-foreground mb-2">
               Create backup
             </Text>
@@ -615,13 +621,6 @@ export default function BackupRestoreScreen({
         {/* Restore */}
         {mode === "restore" && !restoreResult && (
           <View className="py-4">
-            <Pressable onPress={leaveStep} className="flex-row items-center mb-4">
-              <Ionicons name="arrow-back" size={20} color={theme.data.series[3]} />
-              <Text className="ml-2 font-medium" style={{ color: theme.primary }}>
-                Back
-              </Text>
-            </Pressable>
-
             <Text className="text-title font-bold text-foreground mb-2">
               Restore from backup
             </Text>
