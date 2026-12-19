@@ -58,7 +58,7 @@
 | Table | Purpose | Key Columns |
 |-------|---------|-------------|
 | `recurring_expense_rules` | Reminder rules | id, source_expense_id, frequency, next_due_date, is_active |
-| `reminder_fulfillments` | Fulfillment history | id, rule_id, expense_id, cycle_date |
+| `reminder_fulfillments` | Fulfillment history | id, rule_id, expense_id, cycle_date, undo_state (what the link changed, migration 106) |
 | `smart_rules` | Auto-categorization rules | id, name, conditions (JSON), actions (JSON), priority |
 | `merchant_aliases` | Merchant name normalization | id, raw_name, canonical_name |
 

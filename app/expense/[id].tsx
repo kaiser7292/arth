@@ -2734,9 +2734,9 @@ export default function ExpenseDetailScreen() {
                     <Pressable
                       onPress={async () => {
                         try {
-                          await unfulfillReminder(expense.id);
+                          await unfulfillReminder(expense.id, { revert: true });
                           setFulfilledRule(null);
-                          toast("Reminder unlinked");
+                          toast("Reminder unlinked, and what it changed put back");
                         } catch (err) {
                           alert("Couldn't unlink", formatError("Unlink reminder", err));
                         }

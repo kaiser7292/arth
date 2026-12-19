@@ -75,7 +75,7 @@ The next due date advances from the **cycle's due date**, not from today. So if 
 
 ## The "Fulfilled" badge
 
-Open an expense that's already linked to a reminder - it shows a **Reminder** row, with how often it repeats and an **Undo** action. Undo rewinds the reminder's next-due by one cycle.
+Open an expense that's already linked to a reminder - it shows a **Reminder** row, with how often it repeats and an **Undo** action. Undo rewinds the reminder's next-due by one cycle, and puts back what linking changed on the payment: the category and note it copied from the reminder, and the split it added. Anything you've changed yourself since is kept, and the payment stays approved.
 
 ## Suggested-reminder banner
 

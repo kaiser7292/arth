@@ -531,6 +531,7 @@ export const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     "expense_id",
     "cycle_due_date",
     "fulfilled_at",
+    "undo_state",
   ] as const,
 
   smart_rules: [
