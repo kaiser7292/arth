@@ -120,8 +120,14 @@ export default function OnboardingSmsConsent() {
       </ScrollView>
 
       <View className="px-6 pb-6 pt-2">
-        <Button title="Set up bank messages" onPress={() => router.push("/settings/iphone-bank-messages")} className="mb-2" />
-        <Button title="Continue" variant="ghost" onPress={advance} className="mb-2" />
+        <View className="flex-row mb-2" style={{ gap: 8 }}>
+          <View className="flex-1">
+            <Button title="Later" variant="outline" onPress={advance} />
+          </View>
+          <View className="flex-1">
+            <Button title="Set it up" onPress={() => router.push("/settings/iphone-bank-messages")} />
+          </View>
+        </View>
         {skipAllLink}
       </View>
     </ScreenContainer>

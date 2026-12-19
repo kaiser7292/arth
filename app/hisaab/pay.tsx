@@ -173,17 +173,22 @@ export default function UpiPayScreen() {
                 {formatAmount(pending.amount)} to {person.name}
               </Text>
             </View>
-            <Button title="Yes, record it" className="mt-5" loading={saving} onPress={() => void record()} />
-            <Button
-              title="No, it didn't"
-              variant="outline"
-              className="mt-2"
-              disabled={saving}
-              onPress={() => {
-                clearUpiPayment(person.id);
-                setPending(null);
-              }}
-            />
+            <View className="flex-row mt-5" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button
+                  title="No, it didn't"
+                  variant="outline"
+                  disabled={saving}
+                  onPress={() => {
+                    clearUpiPayment(person.id);
+                    setPending(null);
+                  }}
+                />
+              </View>
+              <View className="flex-1">
+                <Button title="Yes, record it" loading={saving} onPress={() => void record()} />
+              </View>
+            </View>
             <Text className="text-label text-muted-foreground text-center mt-3">
               It counts as spending, like any other payment. Your bank&apos;s SMS about it won&apos;t be added twice.
             </Text>

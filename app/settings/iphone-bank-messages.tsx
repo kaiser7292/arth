@@ -82,20 +82,20 @@ export default function IphoneBankMessagesScreen() {
               </Text>
             </View>
           </View>
-          {waiting > 0 && (
-            <Button
-              title={`Read ${waiting} waiting message${waiting === 1 ? "" : "s"} now`}
-              onPress={() => void importNow()}
-              loading={busy}
-              className="mt-3"
-            />
-          )}
-          <Button
-            title="Paste bank message"
-            variant={waiting > 0 ? "outline" : "primary"}
-            onPress={() => router.push("/expense/paste-message")}
-            className="mt-3"
-          />
+          <View className="flex-row mt-3" style={{ gap: 8 }}>
+            <View className="flex-1">
+              <Button
+                title={waiting > 0 ? "Paste message" : "Paste bank message"}
+                variant={waiting > 0 ? "outline" : "primary"}
+                onPress={() => router.push("/expense/paste-message")}
+              />
+            </View>
+            {waiting > 0 && (
+              <View className="flex-1">
+                <Button title={`Read ${waiting} now`} onPress={() => void importNow()} loading={busy} />
+              </View>
+            )}
+          </View>
           <Text className="text-label text-muted-foreground mt-2 leading-4">
             Missed one? Copy it in Messages and paste it here. In Shortcuts, &quot;Review bank message in Arth&quot; does the
             same.

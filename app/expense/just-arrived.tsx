@@ -133,8 +133,16 @@ export default function JustArrivedScreen() {
                   ? `Arth read ${arrival!.read === 1 ? "the message" : `${arrival!.read} messages`} but didn't add a transaction. The scan log shows why.`
                   : "Bank messages appear here as the Shortcut hands them to Arth."}
             </Text>
-            {readButNotAdded && <Button title="See scan log" onPress={() => router.push("/settings/sms-scan-runs")} className="mt-4" />}
-            <Button title="Go to home" variant="outline" onPress={() => router.replace("/(tabs)")} className="mt-5" />
+            <View className="flex-row self-stretch mt-5" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button title="Go to home" variant="outline" onPress={() => router.replace("/(tabs)")} />
+              </View>
+              {readButNotAdded && (
+                <View className="flex-1">
+                  <Button title="See scan log" onPress={() => router.push("/settings/sms-scan-runs")} />
+                </View>
+              )}
+            </View>
           </View>
         ) : (
           <Text className="text-meta text-muted-foreground mb-3 leading-5">
@@ -203,17 +211,22 @@ export default function JustArrivedScreen() {
             <Text className="text-meta text-foreground mt-2 leading-5">
               Show Arth where the amount and shop are, once. Messages like it are read by themselves after that.
             </Text>
-            <Button
-              title="Teach Arth"
-              onPress={() =>
-                router.push({
-                  pathname: "/settings/sms-templates/new",
-                  params: { prefilledBody: m.body, senderAddress: m.sender || undefined },
-                })
-              }
-              className="mt-3"
-            />
-            <Button title="Add by hand" variant="ghost" onPress={() => router.push("/expense/add")} className="mt-1" />
+            <View className="flex-row mt-3" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button title="Add by hand" variant="outline" onPress={() => router.push("/expense/add")} />
+              </View>
+              <View className="flex-1">
+                <Button
+                  title="Teach Arth"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/settings/sms-templates/new",
+                      params: { prefilledBody: m.body, senderAddress: m.sender || undefined },
+                    })
+                  }
+                />
+              </View>
+            </View>
           </Card>
         ))}
 

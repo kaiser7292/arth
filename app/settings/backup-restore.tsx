@@ -589,26 +589,32 @@ export default function BackupRestoreScreen({
               <Text className="text-meta text-danger mt-4">{backupResult.error}</Text>
             )}
 
-            <View className="mt-6 gap-2">
-              {backupResult.success && backupResult.filePath && Platform.OS === "android" && (
-                <Button title="Save to phone" onPress={() => doSaveToPhone(backupResult.filePath!)} />
-              )}
-              {backupResult.success && backupResult.filePath && (
+            <View className="mt-6 flex-row" style={{ gap: 8 }}>
+              <View className="flex-1">
                 <Button
-                  title={Platform.OS === "ios" ? "Save or share" : "Share"}
-                  onPress={() => shareBackup(backupResult.filePath!)}
-                  variant={Platform.OS === "android" ? "outline" : undefined}
+                  title="Done"
+                  onPress={() => {
+                    if (backupResult?.filePath) cleanupBackupFile(backupResult.filePath);
+                    pendingBackupFileRef.current = null;
+                    leaveStep();
+                  }}
+                  variant="outline"
                 />
+              </View>
+              {backupResult.success && backupResult.filePath && (
+                <View className="flex-1">
+                  <Button
+                    title={Platform.OS === "ios" ? "Save or share" : "Share"}
+                    onPress={() => shareBackup(backupResult.filePath!)}
+                    variant={Platform.OS === "android" ? "outline" : undefined}
+                  />
+                </View>
               )}
-              <Button
-                title="Done"
-                onPress={() => {
-                  if (backupResult?.filePath) cleanupBackupFile(backupResult.filePath);
-                  pendingBackupFileRef.current = null;
-                  leaveStep();
-                }}
-                variant="ghost"
-              />
+              {backupResult.success && backupResult.filePath && Platform.OS === "android" && (
+                <View className="flex-1">
+                  <Button title="Save" onPress={() => doSaveToPhone(backupResult.filePath!)} />
+                </View>
+              )}
             </View>
           </View>
         )}

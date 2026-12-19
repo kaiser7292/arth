@@ -139,8 +139,14 @@ export default function StatementPasswordScreen() {
           </View>
         </Card>
         {message ? <Text className="text-meta text-danger leading-5">{message}</Text> : null}
-        <Button title={busy ? "Reading…" : unread && !password.trim() ? "Try again" : "Save and read the statement"} onPress={save} loading={busy} disabled={busy || !accountId || (needsPassword && !password.trim())} />
-        <Button title="Skip this statement" variant="ghost" onPress={() => void skip()} disabled={busy || !email} />
+        <View className="flex-row" style={{ gap: 8 }}>
+          <View className="flex-1">
+            <Button title="Skip" variant="outline" onPress={() => void skip()} disabled={busy || !email} />
+          </View>
+          <View className="flex-1">
+            <Button title={busy ? "Reading…" : unread && !password.trim() ? "Try again" : "Save and read"} onPress={save} loading={busy} disabled={busy || !accountId || (needsPassword && !password.trim())} />
+          </View>
+        </View>
         <Text className="text-label text-muted-foreground text-center leading-5">Not an account statement, or not one you want read? It stays in Scan history.</Text>
       </ScrollView>
     </ScreenContainer>

@@ -325,20 +325,25 @@ export default function OnboardingFirstScan() {
             );
           })}
         </ScrollView>
-        <View className="px-6 pb-6 pt-2">
-          <Button
-            title={
-              history === "use" && summary.toReview > 0
-                ? summary.readByAi > 0
-                  ? "Check what's waiting"
-                  : "Check possible duplicates"
-                : "Continue"
-            }
-            onPress={() => void goOn()}
-            loading={applying}
-            className="mb-3"
-          />
-          {history === "use" && summary.toReview > 0 && <Button title="Later" variant="ghost" onPress={next} />}
+        <View className="px-6 pb-6 pt-2 flex-row" style={{ gap: 8 }}>
+          {history === "use" && summary.toReview > 0 && (
+            <View className="flex-1">
+              <Button title="Later" variant="outline" onPress={next} />
+            </View>
+          )}
+          <View className="flex-1">
+            <Button
+              title={
+                history === "use" && summary.toReview > 0
+                  ? summary.readByAi > 0
+                    ? "Check what's waiting"
+                    : "Check duplicates"
+                  : "Continue"
+              }
+              onPress={() => void goOn()}
+              loading={applying}
+            />
+          </View>
         </View>
       </ScreenContainer>
     );

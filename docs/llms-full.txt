@@ -69,7 +69,7 @@ If your older data is incomplete and skews your figures, go to Settings > Backup
 
 Arth then asks what was in each bank and wallet account on that day, so balances stay right. Loans, investments and Hisaab stay as they are, so a few older transactions linked to a loan or an investment still appear.
 
-Nothing is deleted. Moving the date earlier, or tapping Count everything again, brings those transactions back.
+Nothing is deleted. Moving the date earlier, or tapping Count all again, brings those transactions back.
 
 ## Related
 
@@ -4816,11 +4816,11 @@ A household lets you and up to 4 others (a partner, parents, siblings) see share
 
 ## Start one
 
-Settings → Household → **Start a household**. Give it a name and say how the others will see you. You're the one who invites and approves people.
+Settings → Household → **Start one**. Give it a name and say how the others will see you. You're the one who invites and approves people.
 
 ## Invite someone
 
-On the next screen Arth shows a QR code. On their phone: Settings → Household → **Join a household**, then scan it. Not together? Tap **Send an invite link instead** and send it on WhatsApp; they open it on their phone. An invite works once and for 24 hours.
+On the next screen Arth shows a QR code. On their phone: Settings → Household → **Join one**, then scan it. Not together? Tap **Send an invite link instead** and send it on WhatsApp; they open it on their phone. An invite works once and for 24 hours.
 
 ## Check codes
 

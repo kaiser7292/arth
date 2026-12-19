@@ -29,11 +29,11 @@ A household lets you and up to 4 others (a partner, parents, siblings) see share
 
 ## Start one
 
-Settings → Household → **Start a household**. Give it a name and say how the others will see you. You're the one who invites and approves people.
+Settings → Household → **Start one**. Give it a name and say how the others will see you. You're the one who invites and approves people.
 
 ## Invite someone
 
-On the next screen Arth shows a QR code. On their phone: Settings → Household → **Join a household**, then scan it. Not together? Tap **Send an invite link instead** and send it on WhatsApp; they open it on their phone. An invite works once and for 24 hours.
+On the next screen Arth shows a QR code. On their phone: Settings → Household → **Join one**, then scan it. Not together? Tap **Send an invite link instead** and send it on WhatsApp; they open it on their phone. An invite works once and for 24 hours.
 
 ## Check codes
 

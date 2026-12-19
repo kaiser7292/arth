@@ -205,14 +205,23 @@ export default function OnDeviceAiScreen() {
                         ? "Nothing waiting."
                         : `${queued.toLocaleString("en-IN")} message${queued === 1 ? "" : "s"} waiting. Arth reads them a few at a time while it's open.`}
                   </Text>
-                  {ready && (queued ?? 0) > 0 && <Button title="Read now" onPress={() => void readNow()} className="mt-3" />}
-                  {ready && older > 0 && (
-                    <Button
-                      title={`Read ${older.toLocaleString("en-IN")} older unread message${older === 1 ? "" : "s"} too`}
-                      variant="outline"
-                      onPress={() => void readOlder()}
-                      className="mt-3"
-                    />
+                  {ready && ((queued ?? 0) > 0 || older > 0) && (
+                    <View className="flex-row mt-3" style={{ gap: 8 }}>
+                      {older > 0 && (
+                        <View className="flex-1">
+                          <Button
+                            title={`Read ${older.toLocaleString("en-IN")} older`}
+                            variant="outline"
+                            onPress={() => void readOlder()}
+                          />
+                        </View>
+                      )}
+                      {(queued ?? 0) > 0 && (
+                        <View className="flex-1">
+                          <Button title="Read now" onPress={() => void readNow()} />
+                        </View>
+                      )}
+                    </View>
                   )}
                 </>
               )}

@@ -151,8 +151,16 @@ export default function StartDateScreen() {
           </Text>
           <Text className="text-label text-muted-foreground mt-2">Loans, investments and Hisaab stay as they are.</Text>
         </Card>
-        <Button title="Confirm" onPress={() => void confirm()} loading={saving} className="mb-3" />
-        {current && <Button title="Count everything again" variant="ghost" onPress={countAll} />}
+        <View className="flex-row" style={{ gap: 8 }}>
+          {!!current && (
+            <View className="flex-1">
+              <Button title="Count all again" variant="outline" onPress={countAll} />
+            </View>
+          )}
+          <View className="flex-1">
+            <Button title="Confirm" onPress={() => void confirm()} loading={saving} />
+          </View>
+        </View>
       </ScrollView>
     </ScreenContainer>
   );

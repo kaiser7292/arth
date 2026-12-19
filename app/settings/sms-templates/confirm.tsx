@@ -305,14 +305,21 @@ export default function ConfirmTemplateScreen() {
               </Text>
             </Card>
           )}
-          <View className="mt-4" style={{ gap: 8 }}>
-            {done.created > 0 && <Button title="Review them in Catch Up" onPress={() => router.replace("/expense/catch-up")} />}
-            {next ? (
-              <Button title={`Teach the next one · ${next.sender}`} variant="outline" onPress={() => void open(next, templates)} />
-            ) : (
-              <Button title="Done" variant="outline" onPress={() => router.back()} />
+          <View className="mt-4 flex-row" style={{ gap: 8 }}>
+            <View className="flex-1">
+              {next ? (
+                <Button title="Teach next" variant="outline" onPress={() => void open(next, templates)} />
+              ) : (
+                <Button title="Done" variant="outline" onPress={() => router.back()} />
+              )}
+            </View>
+            {done.created > 0 && (
+              <View className="flex-1">
+                <Button title="Open Catch Up" onPress={() => router.replace("/expense/catch-up")} />
+              </View>
             )}
           </View>
+          {next && <Text className="text-label text-muted-foreground mt-2">Next: messages from {next.sender}</Text>}
         </ScrollView>
       </ScreenContainer>
     );
@@ -360,9 +367,15 @@ export default function ConfirmTemplateScreen() {
               </Text>
             </View>
           </Card>
-          <View className="mt-4" style={{ gap: 8 }}>
-            <Button title="Done" onPress={() => finishFix(false)} />
-            {fixing !== "amount" && <Button title={`Not in this message`} variant="ghost" onPress={() => finishFix(true)} />}
+          <View className="mt-4 flex-row" style={{ gap: 8 }}>
+            {fixing !== "amount" && (
+              <View className="flex-1">
+                <Button title="Not in message" variant="outline" onPress={() => finishFix(true)} />
+              </View>
+            )}
+            <View className="flex-1">
+              <Button title="Done" onPress={() => finishFix(false)} />
+            </View>
           </View>
         </ScrollView>
       </ScreenContainer>

@@ -157,8 +157,14 @@ export default function HouseholdScreen() {
               <Button title="Open" variant="outline" className="mt-3" onPress={() => router.push("/settings/household/join")} />
             </Card>
           )}
-          <Button title="Start a household" onPress={() => router.push("/settings/household/start")} className="mb-3" />
-          <Button title="Join a household" variant="outline" onPress={() => router.push("/settings/household/join")} />
+          <View className="flex-row" style={{ gap: 8 }}>
+            <View className="flex-1">
+              <Button title="Join one" variant="outline" onPress={() => router.push("/settings/household/join")} />
+            </View>
+            <View className="flex-1">
+              <Button title="Start one" onPress={() => router.push("/settings/household/start")} />
+            </View>
+          </View>
           <Card className="mt-6">
             <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground mb-2">How it stays private</Text>
             {[

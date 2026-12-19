@@ -177,8 +177,14 @@ export default function ImportBrokerReportScreen() {
                 </View>
               ))}
             </Card>
-            <Button title="Continue" onPress={useMapping} disabled={FIELDS.some((f) => mapping[f.key] === undefined)} />
-            <Button title="Choose another file" variant="ghost" onPress={() => void pick()} className="mt-1" />
+            <View className="flex-row" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button title="Another file" variant="outline" onPress={() => void pick()} />
+              </View>
+              <View className="flex-1">
+                <Button title="Continue" onPress={useMapping} disabled={FIELDS.some((f) => mapping[f.key] === undefined)} />
+              </View>
+            </View>
             <SelectSheet
               visible={picking !== null}
               title="Which column?"
@@ -252,8 +258,14 @@ export default function ImportBrokerReportScreen() {
                   ? "This overwrites money in and out for this period. Everything else stays."
                   : "This overwrites saved trades for this period. Everything else stays."}
             </Text>
-            <Button title="Upload" onPress={() => void confirm()} loading={saving} />
-            <Button title="Choose another file" variant="ghost" onPress={() => void pick()} className="mt-1" />
+            <View className="flex-row" style={{ gap: 8 }}>
+              <View className="flex-1">
+                <Button title="Another file" variant="outline" onPress={() => void pick()} disabled={saving} />
+              </View>
+              <View className="flex-1">
+                <Button title="Upload" onPress={() => void confirm()} loading={saving} />
+              </View>
+            </View>
           </>
         )}
       </ScrollView>
