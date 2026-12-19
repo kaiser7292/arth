@@ -318,7 +318,7 @@ describe("telling the open screens about a sync", () => {
     on(sourav);
     const h = (await getActiveHousehold())!;
     const aasthaId = (await getMembers(h.id)).find((m) => m.name === "Aastha")!.id;
-    // As when both share their savings rate (savings:<month>): the row is hers, so mine is never stored.
+    // As with three people, two of them owing the third (net:<member>): the row is hers, so mine is never stored.
     const giveTo = (member: string, p = sourav) => {
       on(p);
       return p.db.prepare("UPDATE household_items SET member_id = ? WHERE id = ?").run(member, `net:${aasthaId}`).changes;
@@ -956,6 +956,22 @@ test("a budget starts once the other accepts it; goals add up each person's part
   expect(goal.perMonthNeeded).toBeGreaterThan(0);
 });
 
+test("a savings rate shared by 5.15.8 or earlier is removed from both phones", async () => {
+  on(sourav);
+  const h = (await getActiveHousehold())!;
+  sourav.db.prepare("UPDATE households SET share_savings_rate = 1").run();
+  const add = (p: Phone) =>
+    p.db.prepare("INSERT INTO household_items (household_id, id, member_id, kind, month, payload_json, updated_at) VALUES (?, 'savings:2026-11', ?, 'savings', '2026-11', '{\"rate\":30}', datetime('now'))").run(h.id, h.my_member_id);
+  add(sourav);
+  add(aastha);
+  await sync(sourav);
+  await sync(aastha);
+  for (const p of [sourav, aastha]) {
+    on(p);
+    expect((await getItems(h.id)).filter((i) => i.kind === "savings")).toEqual([]);
+  }
+});
+
 test("the relay only ever holds sealed bytes", () => {
   const blobs = (relayDb.prepare("SELECT blob FROM log").all() as { blob: string }[]).map((r) => Buffer.from(r.blob, "base64").toString("latin1"));
   const everything = JSON.stringify(relayDb.prepare("SELECT * FROM households").all()) + blobs.join("");
@@ -1001,7 +1017,7 @@ test("a split removed by hand stays removed; making one personal takes it back, 
 
 test("turning a choice off takes what it shared back", async () => {
   on(aastha);
-  await setSharingChoices({ householdCategories: false, otherTotals: false, allTransactions: false, savingsRate: false, balances: false });
+  await setSharingChoices({ householdCategories: false, otherTotals: false, allTransactions: false, balances: false });
   const { setShareChoice } = require("../../services/household/shares");
   const { removeSplit } = require("../../services/expense-splits");
   const zepto = (aastha.db.prepare("SELECT id FROM expenses WHERE merchant_name = 'Zepto'").get() as { id: string }).id;
@@ -1051,7 +1067,7 @@ test("leaving: the leaver's data goes from the relay and the other phone", async
   await approveJoin((await getJoinRequests())[0]);
   on(aastha);
   expect((await checkJoin()).status).toBe("joined");
-  await setSharingChoices({ householdCategories: true, otherTotals: false, allTransactions: true, savingsRate: false, balances: false });
+  await setSharingChoices({ householdCategories: true, otherTotals: false, allTransactions: true, balances: false });
   await sync(aastha);
   await sync(sourav);
   expect((await othersItems(sourav)).filter((i) => i.kind === "tx").length).toBeGreaterThan(0);
@@ -1081,7 +1097,7 @@ test("restored on a new phone: it carries on as the same member, and the old pho
   // The old phone sent more after the backup was made (alone in the household now, so only with
   // "every transaction" does a spend go out).
   on(sourav);
-  await setSharingChoices({ householdCategories: true, otherTotals: false, allTransactions: true, savingsRate: false, balances: false });
+  await setSharingChoices({ householdCategories: true, otherTotals: false, allTransactions: true, balances: false });
   addSpend(sourav, "cat-grocery", 450, "Blinkit");
   await sync(sourav);
   const headBefore = (relayDb.prepare("SELECT max_seq FROM heads WHERE member = ?").get((await getActiveHousehold())!.my_member_id) as { max_seq: number }).max_seq;

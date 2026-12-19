@@ -79,3 +79,12 @@ describe("compare heat map", () => {
     expect(p.slots.map((s) => s.header)).toEqual(["W1", "W2", "W3", "W4"]);
   });
 });
+
+describe("ranges that end before they start", () => {
+  it("gives an empty plan when both do, instead of an error", () => {
+    expect(heatPlan("2026-11-30", "2026-11-01", "2026-12-31", "2026-12-01", 4).slots).toEqual([]);
+  });
+  it("shows the other period when only one does", () => {
+    expect(() => heatPlan("2026-11-30", "2026-11-01", "2026-12-01", "2026-12-31", 4)).not.toThrow();
+  });
+});

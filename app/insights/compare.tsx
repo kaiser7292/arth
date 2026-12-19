@@ -5,7 +5,7 @@
  * Full comparison output: total, category, merchant, payment mode breakdowns.
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { View, ScrollView, Pressable } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -19,6 +19,7 @@ import { changePctColor } from "@/constants/semantic-colors";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { useTheme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
+import { LoadFailed } from "@/components/ui/ListToolbar";
 import { CompareHeatMap } from "@/components/insights/CompareHeatMap";
 
 
@@ -49,19 +50,32 @@ export default function PeriodComparisonScreen() {
 
   const [data, setData] = useState<ComparisonResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const runSeq = useRef(0);
   const [showCustom, setShowCustom] = useState(false);
   const [showAllMerchants, setShowAllMerchants] = useState(false);
 
   const runComparison = useCallback(async (s1: string, e1: string, s2: string, e2: string) => {
     if (!s1 || !e1 || !s2 || !e2) return;
+    // Only the latest run may show: a slower earlier one is dropped.
+    const seq = ++runSeq.current;
+    setLoadFailed(false);
+    if (e1 < s1 || e2 < s2) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const result = await getDateRangeComparison(DEFAULT_USER_ID, s1, e1, s2, e2);
-      setData(result);
+      if (seq === runSeq.current) setData(result);
     } catch {
-      setData(null);
+      if (seq === runSeq.current) {
+        setData(null);
+        setLoadFailed(true);
+      }
     } finally {
-      setLoading(false);
+      if (seq === runSeq.current) setLoading(false);
     }
   }, []);
 
@@ -78,6 +92,9 @@ export default function PeriodComparisonScreen() {
   const handleCustom = useCallback(() => {
     setSelectedPreset("Custom");
     setShowCustom(true);
+    runSeq.current++;
+    setLoading(false);
+    setLoadFailed(false);
     setData(null);
   }, []);
 
@@ -112,7 +129,9 @@ export default function PeriodComparisonScreen() {
     }, [r1Start, r1End, r2Start, r2End]),
   );
 
-  const canCompare = r1Start && r1End && r2Start && r2End;
+  const r1Backwards = !!r1Start && !!r1End && r1End < r1Start;
+  const r2Backwards = !!r2Start && !!r2End && r2End < r2Start;
+  const canCompare = r1Start && r1End && r2Start && r2End && !r1Backwards && !r2Backwards;
 
   return (
     <ScreenContainer padTop={false}>
@@ -205,6 +224,11 @@ export default function PeriodComparisonScreen() {
               />
             </View>
 
+            {(r1Backwards || r2Backwards) && (
+              <Text className="text-label text-danger mb-3">
+                {r1Backwards && r2Backwards ? "Both ranges end" : r1Backwards ? "Range 1 ends" : "Range 2 ends"} before {r1Backwards && r2Backwards ? "they start" : "it starts"}.
+              </Text>
+            )}
             <Button
               title="Compare"
               onPress={handleCompare}
@@ -217,6 +241,8 @@ export default function PeriodComparisonScreen() {
         {loading && (
           <LoadingState />
         )}
+
+        {loadFailed && !loading && <LoadFailed onRetry={handleCompare} />}
 
         {/* Results */}
         {data && !loading && (

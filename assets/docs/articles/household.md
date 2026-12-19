@@ -45,7 +45,6 @@ Nothing is shared just by joining. Under **What you share**:
 
 - **Household categories in full** - each approved spend in a household category (Groceries, Rent, Utilities, Household help, Fuel), with the amount, your share and the merchant.
 - **Every transaction** - all approved spends, like a joint account.
-- **Savings rate** - a percentage each month, never your salary.
 - **Account balances** - only the accounts you pick.
 
 The screen shows a preview of what the others will see this month. Pending items, income, message text, account numbers, the Vault, loans and investments are never shared. Notes and payment mode go with each shared transaction while **Notes and payment mode** is on (it is by default); turn it off there.

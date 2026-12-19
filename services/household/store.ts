@@ -60,7 +60,6 @@ type HouseholdPatch = Partial<
     | "share_household_categories"
     | "share_other_totals"
     | "share_all_transactions"
-    | "share_savings_rate"
     | "share_balances"
     | "share_notes_payment"
   >
@@ -81,7 +80,6 @@ export function choicesOf(h: Household): SharingChoices {
     householdCategories: !!h.share_household_categories,
     otherTotals: !!h.share_other_totals,
     allTransactions: !!h.share_all_transactions,
-    savingsRate: !!h.share_savings_rate,
     balances: !!h.share_balances,
     notesAndPaymentMode: h.share_notes_payment == null ? true : !!h.share_notes_payment,
   };

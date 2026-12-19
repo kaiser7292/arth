@@ -3,6 +3,7 @@ import { ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Button, Card, Input, ScreenContainer, Text, useToast } from "@/components/ui";
 import { formatAmount } from "@/utils/format";
+import { amountDigits } from "@/utils/formula";
 import { formatError } from "@/utils/error-message";
 import { getActiveHousehold, getHouseholdCategories } from "@/services/household/store";
 import { acceptBudget, getBudgetState, proposeBudget, suggestBudget, type BudgetProposal } from "@/services/household/plans";
@@ -108,7 +109,7 @@ export default function HouseholdBudgetScreen() {
                   <View style={{ width: 130 }}>
                     <Input
                       value={amounts[c] ?? ""}
-                      onChangeText={(v) => setAmounts((a) => ({ ...a, [c]: v.replace(/[^0-9]/g, "") }))}
+                      onChangeText={(v) => setAmounts((a) => ({ ...a, [c]: amountDigits(v) }))}
                       keyboardType="numeric" formula
                       placeholder="0"
                     />

@@ -9,6 +9,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { getComparisonRows, type ComparisonRow } from "@/services/comparison-insights";
 import { heatPlan, shortDate, slotState, sumInto, type HeatPart } from "@/services/compare-heatmap";
+import { LoadFailed } from "@/components/ui/ListToolbar";
 import { categoryNames } from "@/services/reports/year-review";
 import { getFYStartMonth } from "@/services/settings";
 import { formatAmount, formatShortAmount } from "@/utils/format";
@@ -29,11 +30,13 @@ const todayIso = () => {
 export function CompareHeatMap({ r1Start, r1End, r2Start, r2End }: { r1Start: string; r1End: string; r2Start: string; r2End: string }) {
   const [rows, setRows] = useState<{ prev: ComparisonRow[]; cur: ComparisonRow[] } | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [loadFailed, setLoadFailed] = useState(false);
   const seq = useRef(0);
 
   // A new pair of periods starts clean.
   useEffect(() => {
     setRows(null);
+    setLoadFailed(false);
   }, [r1Start, r1End, r2Start, r2End]);
 
   const load = useCallback(async () => {
@@ -46,13 +49,22 @@ export function CompareHeatMap({ r1Start, r1End, r2Start, r2End }: { r1Start: st
       ]);
       if (s !== seq.current) return;
       setRows({ prev, cur });
+      setLoadFailed(false);
       setNames(new Map([...cats].map(([id, c]) => [id, c.name])));
     } catch (e) {
+      if (s === seq.current) setLoadFailed(true);
       logger.warn("Compare heat map: load failed", e);
     }
   }, [r1Start, r1End, r2Start, r2End]);
   useDataRefresh(load);
 
+  if (!rows && loadFailed) {
+    return (
+      <Card className="mx-4 mt-3">
+        <LoadFailed onRetry={load} />
+      </Card>
+    );
+  }
   if (!rows) return null;
   return <HeatMapView key={`${r1Start}${r1End}${r2Start}${r2End}`} r1Start={r1Start} r1End={r1End} r2Start={r2Start} r2End={r2End} rows={rows} names={names} today={todayIso()} />;
 }
