@@ -19,7 +19,7 @@ import { changePctColor } from "@/constants/semantic-colors";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { useTheme } from "@/hooks/use-theme";
 import { LoadingState } from "@/components/ui";
-import { SpendCalendar } from "@/components/insights/SpendCalendar";
+import { CompareHeatMap } from "@/components/insights/CompareHeatMap";
 
 
 function changeArrow(pct: number): keyof typeof Ionicons.glyphMap {
@@ -290,8 +290,8 @@ export default function PeriodComparisonScreen() {
               </View>
             </Card>
 
-            {/* The period being compared, day by day (or month by month for long ones) */}
-            <SpendCalendar start={data.range2.start} end={data.range2.end} />
+            {/* Both periods, one step finer, as a heat map (services/compare-heatmap.ts) */}
+            <CompareHeatMap r1Start={data.range1.start} r1End={data.range1.end} r2Start={data.range2.start} r2End={data.range2.end} />
 
             {/* Category Comparison */}
             {data.byCategory.length > 0 && (
