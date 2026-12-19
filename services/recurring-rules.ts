@@ -32,8 +32,8 @@ import { bumpDataVersion } from "@/services/settings";
 import { todayIso } from "@/utils/date";
 import { unslidDueDate } from "@/database/reminder-date-repair";
 import { addCycle, cycleDay, firstNextDue } from "@/utils/recurrence";
-import { splitExistingExpense } from "./expense-splits";
-import { applyMultiSplit } from "./expense-multi-split";
+import { removeSplit, splitExistingExpense } from "./expense-splits";
+import { applyMultiSplit, removeMultiSplit } from "./expense-multi-split";
 import type { Expense, SplitConfig, SplitMode } from "./expense-types";
 import type { RecurringFrequency } from "./recurring-detector";
 
@@ -91,6 +91,19 @@ export interface ReminderFulfillment {
   expense_id: string;
   cycle_due_date: string;
   fulfilled_at: string;
+  /** JSON LinkUndoState: what linking changed on the payment (NULL for links made before 5.15.7). */
+  undo_state?: string | null;
+}
+
+/**
+ * What fulfillReminder changed on the payment, so Undo can put it back. Each part is put back only
+ * while the payment still shows what the link set: a later edit of the user's own is kept.
+ */
+interface LinkUndoState {
+  category?: { before: string | null; after: string };
+  description?: { before: string | null; after: string };
+  /** The split the link applied: one person (its Hisaab entry) or several (how many rows). */
+  split?: { kind: "single"; entryId: string } | { kind: "multi"; rows: number };
 }
 
 function assertISODate(date: string, field: string): void {
@@ -567,8 +580,13 @@ export async function fulfillReminder(
   if (!rule.next_due_date) throw new Error("Reminder has no due date set.");
 
   // Make sure the expense isn't already linked to a rule.
-  const existingLink = await db.getFirstAsync<{ fulfills_rule_id: string | null; split_hisaab_entry_id: string | null }>(
-    "SELECT fulfills_rule_id, split_hisaab_entry_id FROM expenses WHERE id = ?;",
+  const existingLink = await db.getFirstAsync<{
+    fulfills_rule_id: string | null;
+    split_hisaab_entry_id: string | null;
+    category_id: string | null;
+    description: string | null;
+  }>(
+    "SELECT fulfills_rule_id, split_hisaab_entry_id, category_id, description FROM expenses WHERE id = ?;",
     expenseId,
   );
   if (existingLink?.fulfills_rule_id) {
@@ -577,6 +595,7 @@ export async function fulfillReminder(
   // If the expense already has a user-configured split, don't clobber it
   // by re-applying the source's split — the user intentionally set it.
   const targetAlreadySplit = !!existingLink?.split_hisaab_entry_id;
+  const undo: LinkUndoState = {};
 
   const cycleDue = rule.next_due_date;
   const fulfillmentId = generateUUID();
@@ -611,8 +630,16 @@ export async function fulfillReminder(
     // source expense — only when the source has a non-null value.
     const sets: string[] = ["fulfills_rule_id = ?"];
     const vals: (string | number | null)[] = [ruleId];
-    if (src?.category_id != null) { sets.push("category_id = ?"); vals.push(src.category_id); }
-    if (src?.description != null) { sets.push("description = ?"); vals.push(src.description); }
+    if (src?.category_id != null) {
+      sets.push("category_id = ?");
+      vals.push(src.category_id);
+      if (src.category_id !== existingLink?.category_id) undo.category = { before: existingLink?.category_id ?? null, after: src.category_id };
+    }
+    if (src?.description != null) {
+      sets.push("description = ?");
+      vals.push(src.description);
+      if (src.description !== existingLink?.description) undo.description = { before: existingLink?.description ?? null, after: src.description };
+    }
     sets.push("updated_at = datetime('now')");
     vals.push(expenseId);
     await db.runAsync(
@@ -662,6 +689,11 @@ export async function fulfillReminder(
         percentage: splitMode === "percentage" ? 100 - src.split_pct : undefined,
       };
       await splitExistingExpense(expenseId, config);
+      const after = await db.getFirstAsync<{ split_hisaab_entry_id: string | null }>(
+        "SELECT split_hisaab_entry_id FROM expenses WHERE id = ?;",
+        expenseId,
+      );
+      if (after?.split_hisaab_entry_id) undo.split = { kind: "single", entryId: after.split_hisaab_entry_id };
     } catch (e) {
       // Non-fatal — split apply failure shouldn't undo the fulfillment.
     }
@@ -685,10 +717,19 @@ export async function fulfillReminder(
           })),
           feeAbsorbed: false,
         });
+        undo.split = { kind: "multi", rows: multiSplits.length };
       }
     } catch (e) {
       // Non-fatal.
     }
+  }
+
+  if (Object.keys(undo).length > 0) {
+    await db.runAsync(
+      "UPDATE reminder_fulfillments SET undo_state = ? WHERE id = ?;",
+      JSON.stringify(undo),
+      fulfillmentId,
+    );
   }
 
   bumpDataVersion();
@@ -710,8 +751,13 @@ export async function fulfillReminder(
  *
  * Re-activates a stopped-because-end_date-reached rule so the user's undo
  * actually brings it back.
+ *
+ * `revert` (the user's own Undo): also put back what the link changed on the payment - its
+ * category and description, and the split it applied - each only while the payment still shows
+ * what the link set. Left off when a link is dropped as a side effect (the payment was edited
+ * or deleted), where the payment keeps what it has. The payment stays approved: it happened.
  */
-export async function unfulfillReminder(expenseId: string): Promise<void> {
+export async function unfulfillReminder(expenseId: string, { revert = false }: { revert?: boolean } = {}): Promise<void> {
   const db = getDatabase();
   const fulfillment = await db.getFirstAsync<ReminderFulfillment>(
     "SELECT * FROM reminder_fulfillments WHERE expense_id = ?;",
@@ -759,7 +805,44 @@ export async function unfulfillReminder(expenseId: string): Promise<void> {
       }
     }
   });
+  if (revert && fulfillment.undo_state) await revertLinkChanges(expenseId, fulfillment.undo_state);
   bumpDataVersion();
+}
+
+async function revertLinkChanges(expenseId: string, raw: string): Promise<void> {
+  let undo: LinkUndoState;
+  try {
+    undo = JSON.parse(raw) as LinkUndoState;
+  } catch {
+    return;
+  }
+  const db = getDatabase();
+  const now = await db.getFirstAsync<{ category_id: string | null; description: string | null; split_hisaab_entry_id: string | null }>(
+    "SELECT category_id, description, split_hisaab_entry_id FROM expenses WHERE id = ?;",
+    expenseId,
+  );
+  if (!now) return;
+
+  if (undo.split?.kind === "single" && now.split_hisaab_entry_id === undo.split.entryId) {
+    await removeSplit(expenseId);
+  } else if (undo.split?.kind === "multi") {
+    const rows = await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM expense_splits WHERE expense_id = ?;", expenseId);
+    if (rows?.n === undo.split.rows) await removeMultiSplit(expenseId);
+  }
+
+  const sets: string[] = [];
+  const vals: (string | null)[] = [];
+  if (undo.category && now.category_id === undo.category.after) {
+    sets.push("category_id = ?");
+    vals.push(undo.category.before);
+  }
+  if (undo.description && now.description === undo.description.after) {
+    sets.push("description = ?");
+    vals.push(undo.description.before);
+  }
+  if (sets.length > 0) {
+    await db.runAsync(`UPDATE expenses SET ${sets.join(", ")}, updated_at = datetime('now') WHERE id = ?;`, ...vals, expenseId);
+  }
 }
 
 /**
