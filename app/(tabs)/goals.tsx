@@ -576,17 +576,18 @@ function PlanTile({
   return (
     <PressableScale className="flex-1" fill onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
       <View className="flex-1 rounded-card bg-card border border-border p-3.5" style={{ gap: 10 }}>
-        <View className="w-8 h-8 rounded-control items-center justify-center" style={{ backgroundColor: tint(color, 0.1) }}>
-          <Ionicons name={icon} size={17} color={color} />
-        </View>
-        <View>
-          <Text className="text-body font-bold text-foreground" numberOfLines={1}>
+        {/* Title beside the icon, so the line under it gets the card's full width and two lines. */}
+        <View className="flex-row items-center" style={{ gap: 8 }}>
+          <View className="w-8 h-8 rounded-control items-center justify-center" style={{ backgroundColor: tint(color, 0.1) }}>
+            <Ionicons name={icon} size={17} color={color} />
+          </View>
+          <Text className="flex-1 text-body font-bold text-foreground" numberOfLines={1}>
             {title}
           </Text>
-          <Text className="text-meta text-muted-foreground" numberOfLines={1}>
-            {sub}
-          </Text>
         </View>
+        <Text className="text-meta text-muted-foreground" numberOfLines={2}>
+          {sub}
+        </Text>
         {done != null && (
           <Text className="text-meta font-semibold text-foreground" style={{ fontVariant: ["tabular-nums"] }} numberOfLines={1}>
             {done}
