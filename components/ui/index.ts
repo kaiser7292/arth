@@ -25,7 +25,7 @@ export { MoneyChip } from "./MoneyChip";
 export { moneyTone, toneForTransaction } from "./money-tone";
 export type { MoneyToneName } from "./money-tone";
 export { FieldRow } from "./FieldRow";
-export { Input, FormulaTextInput, FORMULA_KEYBOARD } from "./Input";
+export { Input, FormulaTextInput, FORMULA_KEYBOARD, useFormulaText } from "./Input";
 export { LearnMoreChip, LearnMoreRow } from "./LearnMoreChip";
 export { ListRow } from "./ListRow";
 export { EntryRow } from "./EntryRow";

@@ -72,7 +72,7 @@ export function FDPartialWithdrawSheet({
         <Text className="text-meta text-muted-foreground">
           {formatAmount(principal)} is in this fixed deposit now. What you take out goes to {toName ?? "the account it was funded from"}.
         </Text>
-        <Input label="Amount to withdraw" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" prefix="₹" />
+        <Input formula label="Amount to withdraw" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" prefix="₹" />
         <DateInput label="Date" value={date} onChange={setDate} />
         <View className="rounded-control px-3 py-2.5" style={{ backgroundColor: theme.alpha("primary", 0.08) }}>
           <Text className="text-meta text-foreground">

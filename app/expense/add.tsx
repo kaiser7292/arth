@@ -1261,7 +1261,7 @@ export default function AddExpenseScreen() {
                             </Pressable>
                           </View>
 
-                          <Input
+                          <Input formula
                             label="Amount"
                             value={leg.amount}
                             onChangeText={(text) =>

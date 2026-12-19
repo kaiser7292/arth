@@ -389,14 +389,14 @@ export function FDFields({ values: v, onChange, locks = {}, rateOptional, keepBu
             <>
               <Text className={sectionLabel}>As on your FD receipt</Text>
               <View className="flex-row gap-2">
-                <Input
+                <Input formula
                   label="Maturity amount"
                   value={v.correctedMaturity}
                   onChangeText={(t) => onChange({ correctedMaturity: t })}
                   keyboardType="numeric"
                   containerClassName="flex-1"
                 />
-                <Input
+                <Input formula
                   label="Interest"
                   value={(() => {
                     const m = parseFloat(v.correctedMaturity);

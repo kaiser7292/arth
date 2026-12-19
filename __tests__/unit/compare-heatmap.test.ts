@@ -49,7 +49,8 @@ describe("compare heat map", () => {
 
   it("picks a step for custom ranges that keeps the grid readable", () => {
     expect(heatGrain("2026-01-01", "2026-01-05", "2026-02-01", "2026-02-05")).toBe("day");
-    expect(heatGrain("2026-01-01", "2026-02-15", "2026-03-01", "2026-04-15")).toBe("week");
+    expect(heatGrain("2026-01-01", "2026-02-04", "2026-03-01", "2026-04-04")).toBe("week");
+    expect(heatGrain("2026-08-15", "2026-10-14", "2026-10-15", "2026-12-14")).toBe("month");
     expect(heatGrain("2026-01-01", "2026-05-31", "2026-06-01", "2026-10-31")).toBe("month");
     expect(heatGrain("2022-01-01", "2023-12-31", "2024-01-01", "2025-12-31")).toBe("quarter");
     expect(heatGrain("2016-01-01", "2020-12-31", "2021-01-01", "2025-12-31")).toBe("year");
@@ -68,5 +69,13 @@ describe("compare heat map", () => {
     expect(fiscalQuarter(2, 4)).toBe("Q4");
     expect(periodName("2026-11-29", "2026-12-05", 4)).toBe("Nov W5");
     expect(periodName("2026-11-29", "2026-12-08", 4)).toBe("29 Nov–8 Dec");
+  });
+
+  it("names custom ranges with their years where needed, and weeks of a custom range W1, W2", () => {
+    expect(periodName("2023-04-01", "2025-03-31", 4)).toBe("FY23-25");
+    expect(periodName("2025-11-15", "2026-01-14", 4)).toBe("15 Nov 25–14 Jan 26");
+    const p = heatPlan("2026-11-10", "2026-12-09", "2026-12-10", "2027-01-08", 4);
+    expect(p.grain).toBe("week");
+    expect(p.slots.map((s) => s.header)).toEqual(["W1", "W2", "W3", "W4"]);
   });
 });

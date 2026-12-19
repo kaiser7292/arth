@@ -28,6 +28,9 @@ phrasings:
   - Where is the sort button?
   - Where are saved views?
   - What do the icons next to search do?
+  - Add up amounts in the amount box
+  - Type a sum like 500+790
+  - Calculator in amount field
   - Group transactions by person
   - Group by month
   - Change the type of many credits
@@ -59,6 +62,10 @@ Tap **+** (bottom-right) and pick **Add Expense**, **Add credit** or **Add trans
 Notes, payment mode, splits, extra payment sources and tags are under **More options**. The form starts on the account you used last time. When editing something you entered yourself, you can switch it between Spent and Received; transactions from bank SMS keep the type the bank sent.
 
 You can also add an expense by talking - see [Voice input](voice-input).
+
+### Sums in an amount box
+
+Any box that takes a rupee amount also takes a sum: type **500+790** and Arth shows **= ₹1,290** under it and saves that. Use + - * / ( ) and % (10000*18% is 1,800); × and ÷ work too. No "=" is needed, though starting with one still works. Save works straight away, with no need to tap the tick on the keyboard first. A plain number such as -500, or a rate such as 8.5%, stays as typed.
 
 ## Search
 

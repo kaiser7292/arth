@@ -140,7 +140,7 @@ export default function UpdateBalancesScreen() {
                     ? "Replace Arth's figure with what your bank app shows."
                     : "Enter what your bank app shows."}
               </Text>
-              <Input
+              <Input formula
                 value={values[l.accountId] ?? ""}
                 onChangeText={(t) => setValues((s) => ({ ...s, [l.accountId]: t }))}
                 keyboardType="numeric"

@@ -365,7 +365,7 @@ export default function ProjectionsScreen() {
                       value={stepKind}
                       onChange={setStepKind}
                     />
-                    <Input
+                    <Input formula={stepKind !== "pct"}
                       label={stepKind === "pct" ? "Percent more each year" : "Rupees more a month, each year"}
                       value={stepText}
                       onChangeText={setStepText}

@@ -223,7 +223,7 @@ export default function OnboardingBalances() {
                   </View>
                   {asksBalance(type) ? (
                     <>
-                      <Input
+                      <Input formula
                         value={balances[a.id] ?? ""}
                         onChangeText={(v) => setBalances((b) => ({ ...b, [a.id]: v }))}
                         keyboardType="numeric"

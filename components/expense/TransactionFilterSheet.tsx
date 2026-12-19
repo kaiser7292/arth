@@ -10,7 +10,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { CheckRow, Chip, ChipWrap, DateInput, RadioRow, SearchField, SectionTitle, Segmented, Sheet, Text } from "@/components/ui";
+import { CheckRow, Chip, ChipWrap, DateInput, FormulaTextInput, RadioRow, SearchField, SectionTitle, Segmented, Sheet, Text } from "@/components/ui";
 import { FilterRailItem, FilterSheetFooter, FilterSheetHeader, applyLabelFor } from "@/components/ui/FilterSheetParts";
 import { useTheme } from "@/hooks/use-theme";
 import type { DatePreset, SavedFilterView } from "@/services/saved-filter-views";
@@ -653,15 +653,14 @@ function AmountBox({ label, placeholder, value, onChange }: { label: string; pla
       <Text className="text-label font-semibold text-muted-foreground mb-1.5">{label}</Text>
       <View className="flex-row items-center rounded-control border border-border px-3" style={{ height: 44 }}>
         <Text className="text-body text-muted-foreground mr-1">₹</Text>
-        <TextInput
+        <FormulaTextInput
           value={value}
           onChangeText={(t) => onChange(t.replace(/[^0-9.]/g, ""))}
           placeholder={placeholder}
           placeholderTextColor={theme.mutedForeground}
-          keyboardType="decimal-pad"
           className="flex-1 text-body text-foreground"
           style={{ paddingVertical: 0 }}
-          maxLength={12}
+          maxLength={40}
           accessibilityLabel={`${label} amount`}
         />
       </View>

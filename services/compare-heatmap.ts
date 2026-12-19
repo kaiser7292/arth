@@ -78,7 +78,8 @@ export function heatGrain(r1Start: string, r1End: string, r2Start: string, r2End
   const days = Math.max(daysBetween(r1Start, r1End), daysBetween(r2Start, r2End));
   const months = Math.max(monthsTouched(r1Start, r1End), monthsTouched(r2Start, r2End));
   if (days <= 8) return "day";
-  if (days <= 62) return "week";
+  // Up to five blocks of days; past that a phone row gets too thin, so months take over.
+  if (days <= 38) return "week";
   if (months <= 6) return "month";
   if (Math.ceil(months / 3) <= 8) return "quarter";
   return "year";
@@ -98,12 +99,22 @@ export function periodName(start: string, end: string, fyStartMonth: number): st
   const months = monthsTouched(start, end);
   // A financial year, from its first day: "FY25-26".
   if (a.getDate() === 1 && a.getMonth() + 1 === fyStartMonth && months > 3 && months <= 12) return fyShort(a.getFullYear());
+  // Whole financial years together: "FY23-25".
+  if (a.getDate() === 1 && a.getMonth() + 1 === fyStartMonth && months > 12 && months % 12 === 0) {
+    const y = a.getFullYear();
+    return fyStartMonth === 1 ? `${y}–${y + months / 12 - 1}` : `FY${String(y).slice(2)}-${String(y + months / 12).slice(2)}`;
+  }
   // A quarter of it: "Q3".
   if (a.getDate() === 1 && (a.getMonth() + 1 - fyStartMonth + 12) % 3 === 0 && months <= 3) return fiscalQuarter(a.getMonth() + 1, fyStartMonth);
   // A week, by the week of the month it starts in: "Dec W2" (days 8–14 start W2), "Nov W5".
   if (daysBetween(start, end) === 7) return `${SHORT[a.getMonth()]} W${Math.ceil(a.getDate() / 7)}`;
   // Anything else by its dates: "7–13 Dec", "29 Nov–5 Dec".
   if (sameMonth) return `${a.getDate()}–${b.getDate()} ${SHORT[b.getMonth()]}`;
+  // Across a new year, the years too: "15 Nov 25–14 Jan 26".
+  if (a.getFullYear() !== b.getFullYear()) {
+    const yy = (d: Date) => String(d.getFullYear()).slice(2);
+    return `${a.getDate()} ${SHORT[a.getMonth()]} ${yy(a)}–${b.getDate()} ${SHORT[b.getMonth()]} ${yy(b)}`;
+  }
   return `${a.getDate()} ${SHORT[a.getMonth()]}–${b.getDate()} ${SHORT[b.getMonth()]}`;
 }
 
@@ -150,6 +161,8 @@ export function heatPlan(r1Start: string, r1End: string, r2Start: string, r2End:
   const prev = cut(r1Start, r1End, grain, blocks, fyStartMonth);
   const cur = cut(r2Start, r2End, grain, blocks, fyStartMonth);
   const sameLength = daysBetween(r1Start, r1End) === daysBetween(r2Start, r2End);
+  // Day numbers over week columns ("8–14") only mean something when both periods start on the 1st.
+  const fromFirst = parse(r1Start).getDate() === 1 && parse(r2Start).getDate() === 1;
   const n = Math.max(prev.length, cur.length);
   const slots: HeatSlot[] = Array.from({ length: n }, (_, k) => {
     const p = prev[k] ?? null;
@@ -159,7 +172,7 @@ export function heatPlan(r1Start: string, r1End: string, r2Start: string, r2End:
     if (grain === "day") header = WEEKDAYS[parse(any.start).getDay()];
     else if (grain === "week") {
       const [s, e] = blocks[k];
-      header = k === blocks.length - 1 && !sameLength ? `${s + 1}–end` : `${s + 1}–${e + 1}`;
+      header = !fromFirst ? `W${k + 1}` : k === blocks.length - 1 && !sameLength ? `${s + 1}–end` : `${s + 1}–${e + 1}`;
     } else if (grain === "quarter" && p && c && p.name === c.name) header = c.name;
     return { header, prev: p, cur: c };
   });

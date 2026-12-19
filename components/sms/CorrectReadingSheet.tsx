@@ -81,7 +81,7 @@ export function CorrectReadingSheet({
           </Text>
         </View>
         <Segmented options={DIRECTION} value={type} onChange={setType} className="mb-4" />
-        <Input label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" prefix="₹" containerClassName="mb-3" />
+        <Input formula label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" prefix="₹" containerClassName="mb-3" />
         <Input label="Merchant or person" value={merchant} onChangeText={setMerchant} placeholder="Who it was paid to or from" containerClassName="mb-3" />
         <Input
           label="Account's last digits (optional)"

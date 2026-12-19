@@ -11,7 +11,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { COMPONENTS } from "@/constants/design-tokens";
 
 /**
- * The keyboard for amounts that can be formulas (=5000+2500*2): the full keyboard, which on iPhone
+ * The keyboard for amounts that can be sums (5000+2500*2): the full keyboard, which on iPhone
  * opens on its number-and-symbols page (digits, + - / ( ) and %), letters a tap away. Android's
  * full keyboard has a number row already.
  */
@@ -22,8 +22,7 @@ interface InputProps extends TextInputProps {
   error?: string;
   containerClassName?: string;
   /**
-   * When true, typing "=" as the first character activates formula mode.
-   * The field accepts a BODMAS expression (e.g. =5000+2500*(1+18%)).
+   * When true, the box takes a sum: 5000+2500*(1+18%), or the older =5000+2500 (see isFormulaMode).
    * A live preview is shown below. See useFormulaText for what the parent receives.
    */
   formula?: boolean;
@@ -36,11 +35,11 @@ interface InputProps extends TextInputProps {
 }
 
 /**
- * Lets an amount box take "=5000+2500*2". The box shows what's typed, while the parent is handed the
+ * Lets an amount box take "5000+2500*2" (or "=5000+2500*2"). The box shows what's typed, while the parent is handed the
  * worked-out number on every keystroke ("" while it doesn't work out), so a Save tapped with the
  * keyboard still up reads the right amount. Leaving the box replaces the expression with the number.
  */
-function useFormulaText({
+export function useFormulaText({
   enabled,
   value,
   onChangeText,
@@ -58,6 +57,8 @@ function useFormulaText({
   const expr = inFormula ? getFormulaExpr(shown as string) : "";
   const hasExpr = expr.trim().length > 0;
   const result = hasExpr ? evaluateFormula(expr) : null;
+  // A sum still being typed ("500+", "(500") shows no preview yet rather than an error.
+  const ready = hasExpr && !/[+\-*/×÷(.]\s*$/.test(expr);
 
   const handleChange = (text: string) => {
     if (enabled && isFormulaMode(text)) {
@@ -87,7 +88,7 @@ function useFormulaText({
     onBlur?.(e);
   };
 
-  return { shown, inFormula, hasExpr, result, handleChange, handleFocus, handleBlur };
+  return { shown, inFormula, hasExpr, ready, result, handleChange, handleFocus, handleBlur };
 }
 
 /** A bare TextInput for amounts in custom layouts: formulas work, with no label or preview line. */
@@ -126,7 +127,7 @@ export function Input({
 }: InputProps) {
   const theme = useTheme();
 
-  const { shown, inFormula, hasExpr, result: formulaResult, handleChange, handleFocus, handleBlur } = useFormulaText({
+  const { shown, inFormula, ready, result: formulaResult, handleChange, handleFocus, handleBlur } = useFormulaText({
     enabled: formula,
     value,
     onChangeText,
@@ -180,14 +181,14 @@ export function Input({
         />
       )}
       {/* Formula preview */}
-      {inFormula && hasExpr && (
+      {inFormula && ready && (
         <Text
           className={COMPONENTS.input.hint}
           style={{ color: formulaValid ? theme.primary : theme.danger }}
         >
           {formulaValid
             ? `= ${formatAmount(formulaResult!)}`
-            : "Invalid expression"}
+            : "Can't work this sum out"}
         </Text>
       )}
       {/* Normal error (suppressed while formula preview is showing) */}
