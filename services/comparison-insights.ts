@@ -10,6 +10,7 @@ import { round2 } from "@/utils/math";
 import { getLastDayOfMonth } from "@/utils/date";
 import { effectiveAmountSql } from "./expense-effective-amount";
 import { cachedByVersion } from "@/services/version-cache";
+import { getFYStartMonth } from "@/services/settings";
 
 const NOT_BUDGET_EXCLUDED = `
   AND (reclassified_as_transfer IS NULL OR reclassified_as_transfer = 0)
@@ -379,6 +380,31 @@ export async function getThisVsLastMonthTotals(
   return { currentMonth: current.totalSpent, previousMonth: previous.totalSpent };
 }
 
+/** One payment in a compared range, for the heat map (components/insights/CompareHeatMap.tsx). */
+export interface ComparisonRow {
+  id: string;
+  date: string;
+  amount: number;
+  category_id: string | null;
+}
+
+/**
+ * Every payment in a range by the very rule of the Total Spending card (queryRangeSummary), so the
+ * heat map's cells add up to it.
+ */
+export async function getComparisonRows(userId: string, startDate: string, endDate: string): Promise<ComparisonRow[]> {
+  return getDatabase().getAllAsync<ComparisonRow>(
+    `SELECT id, substr(date, 1, 10) AS date, ${effectiveAmountSql("expenses")} AS amount, category_id
+     FROM expenses
+     WHERE user_id = ? AND status = 'approved' AND nature = 'realized' AND (expenses.reclassified_as_transfer IS NULL OR expenses.reclassified_as_transfer = 0) AND NOT EXISTS (SELECT 1 FROM expense_investment_links il WHERE il.expense_id = expenses.id) AND COALESCE(expenses.money_event, '') NOT IN ('fd_open', 'sip', 'investment', 'self_transfer') AND deleted_at IS NULL
+       AND date >= ? AND date <= ?
+       ${NOT_BUDGET_EXCLUDED_BARE};`,
+    userId,
+    startDate,
+    endDate,
+  );
+}
+
 /**
  * Compare spending between two arbitrary date ranges.
  */
@@ -414,7 +440,7 @@ async function getDateRangeComparisonUncached(
 /**
  * Get common comparison presets with pre-calculated date ranges.
  */
-export function getComparisonPresets(): ComparisonPreset[] {
+export function getComparisonPresets(fyStartMonth: number = getFYStartMonth()): ComparisonPreset[] {
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth(); // 0-based
@@ -427,9 +453,12 @@ export function getComparisonPresets(): ComparisonPreset[] {
   const lastMonthStart = `${lastMonthYM}-01`;
   const lastMonthEnd = getLastDayOfMonth(lastMonthYM);
 
-  // This Quarter vs Last Quarter
-  const qMonth = Math.floor(month / 3) * 3; // start month of current quarter (0-based)
-  const thisQStart = `${year}-${String(qMonth + 1).padStart(2, "0")}-01`;
+  // This Quarter vs Last Quarter: quarters of the financial year (Settings), so with an April start
+  // Oct–Dec is Q3. qMonth may be negative (a quarter that began last calendar year): Date handles it.
+  const fy0 = fyStartMonth - 1;
+  const qMonth = month - (((month - fy0) % 3) + 3) % 3; // start month of current quarter (0-based)
+  const thisQStartDate = new Date(year, qMonth, 1);
+  const thisQStart = `${thisQStartDate.getFullYear()}-${String(thisQStartDate.getMonth() + 1).padStart(2, "0")}-01`;
   const thisQEndDate = new Date(year, qMonth + 3, 0);
   const thisQEnd = `${thisQEndDate.getFullYear()}-${String(thisQEndDate.getMonth() + 1).padStart(2, "0")}-${String(thisQEndDate.getDate()).padStart(2, "0")}`;
 
@@ -442,6 +471,14 @@ export function getComparisonPresets(): ComparisonPreset[] {
   // a part month is never compared with a whole one (docs/INSIGHTS_STREAMLINE_PROPOSAL.md §2.2).
   const today = `${year}-${String(month + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const lastMonthSameDay = `${lastMonthYM}-${String(Math.min(now.getDate(), Number(lastMonthEnd.slice(8, 10)))).padStart(2, "0")}`;
+
+  // This financial year against the last one.
+  const fyStartYear = month >= fy0 ? year : year - 1;
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const thisFyStart = ymd(new Date(fyStartYear, fy0, 1));
+  const thisFyEnd = ymd(new Date(fyStartYear + 1, fy0, 0));
+  const lastFyStart = ymd(new Date(fyStartYear - 1, fy0, 1));
+  const lastFyEnd = ymd(new Date(fyStartYear, fy0, 0));
 
   // This Week vs Last Week
   const thisWeek = getWeekBounds(0);
@@ -475,6 +512,13 @@ export function getComparisonPresets(): ComparisonPreset[] {
       range1End: lastQEnd,
       range2Start: thisQStart,
       range2End: thisQEnd,
+    },
+    {
+      label: "This Year vs Last Year",
+      range1Start: lastFyStart,
+      range1End: lastFyEnd,
+      range2Start: thisFyStart,
+      range2End: thisFyEnd,
     },
   ];
 }

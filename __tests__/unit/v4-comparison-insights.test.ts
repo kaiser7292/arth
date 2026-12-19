@@ -2,7 +2,7 @@
  * V4 Tests: Comparison Insights Service (Phase 2)
  *
  * Tests the comparison-insights.ts service:
- * - getComparisonPresets: date range calculation for 4 presets
+ * - getComparisonPresets: date range calculation for 5 presets
  * - Helper functions: round2, deltaPct
  */
 
@@ -38,9 +38,9 @@ beforeEach(() => {
 // ══════════════════════════════════════════
 
 describe("getComparisonPresets", () => {
-  it("returns exactly 4 presets", () => {
+  it("returns exactly 5 presets", () => {
     const presets = getComparisonPresets();
-    expect(presets).toHaveLength(4);
+    expect(presets).toHaveLength(5);
   });
 
   it("returns presets with correct labels", () => {
@@ -50,6 +50,7 @@ describe("getComparisonPresets", () => {
     expect(labels).toContain("This Month vs Last Month");
     expect(labels).toContain("This Quarter vs Last Quarter");
     expect(labels).toContain("This Month vs Last Month, same day");
+    expect(labels).toContain("This Year vs Last Year");
     expect(labels).not.toContain("Year-over-Year (This Month)");
   });
 
