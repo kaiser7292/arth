@@ -31,7 +31,9 @@ export function EmptyState({
           {subtitle}
         </Text>
       )}
-      {action && <View className="mt-4">{action}</View>}
+      {/* Stretched, so a full-width action (a side-by-side button pair) gets the width; a
+          single button still sits centred at its own width. */}
+      {action && <View className="mt-4 self-stretch items-center">{action}</View>}
     </View>
   );
 }
