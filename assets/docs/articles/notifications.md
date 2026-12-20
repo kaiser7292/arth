@@ -52,9 +52,9 @@ If you use [app lock](biometric-lock), notifications show **no amount, no mercha
 
 Long-press your home screen → **Widgets** → **Arth** and pick one of three:
 
-- **Arth Catch Up** (small) - how many items are waiting, or **All caught up**, with buttons to add an expense or speak one.
-- **Arth this month** (medium) - what's left of this month's budget, a bar with a line showing where you should be by today, how much a day keeps you on track, and buttons for **Expense**, **Voice**, **Picture** and **Catch up**. Without a budget it shows what you've spent this month. Make it one row high and it shrinks to a single line.
-- **Arth review** (large) - the newest transactions waiting for review, with **Approve** and **Reject** buttons that work without opening Arth, plus payments due in the next 10 days.
+- **Arth Catch Up** (small) - how many items are waiting and what they add up to, or **All caught up**, with **Add** and a microphone button to speak one.
+- **Arth this month** (medium) - what's left of this month's budget, a tag saying whether you're on pace, and a bar with a line at today. The bar turns amber when you're spending faster than the month and red once the budget is gone. Under it, how much a day keeps you in budget, then buttons for **Add**, **Voice**, **Bill** (from a picture) and **Review**, which shows how many are waiting. Without a budget it shows what you've spent this month. Make it one row high and it shrinks to a single line.
+- **Arth review** (large) - the newest transactions waiting for review with their account and category, and **Approve** (✓) and **Reject** (✕) buttons that work without opening Arth. Under them, up to three payments due in the next 10 days, marked late, due within 3 days, or later.
 
 The count includes pending bank transactions and items that need a category; possible duplicates are only shown inside the app. Widgets refresh about every 30 minutes, after a background SMS check, and whenever you leave Arth.
 

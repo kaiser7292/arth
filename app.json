@@ -131,6 +131,7 @@
           "widgets": [
             {
               "name": "ArthCatchUp",
+              "previewImage": "./assets/widget-previews/arthcatchup.png",
               "label": "Arth Catch Up",
               "description": "What's waiting to review, with Add and Voice buttons",
               "minWidth": "110dp",
@@ -142,8 +143,9 @@
             },
             {
               "name": "ArthSummary",
+              "previewImage": "./assets/widget-previews/arthsummary.png",
               "label": "Arth this month",
-              "description": "Budget left against the pace of the month, with quick add",
+              "description": "Budget left and the pace of the month, with quick add",
               "minWidth": "180dp",
               "minHeight": "40dp",
               "targetCellWidth": 4,
@@ -153,6 +155,7 @@
             },
             {
               "name": "ArthReview",
+              "previewImage": "./assets/widget-previews/arthreview.png",
               "label": "Arth review",
               "description": "Approve or reject new transactions, and see payments due soon",
               "minWidth": "250dp",
