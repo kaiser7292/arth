@@ -36,6 +36,8 @@ import { logger } from "@/utils/logger";
 
 export const WIDGET_NAMES = { catchUp: "ArthCatchUp", month: "ArthSummary", review: "ArthReview" } as const;
 
+/** Payments the large widget shows under "Due soon", side by side. */
+export const DUE_CARDS = 3;
 /** Items the large widget lists. */
 export const REVIEW_ROWS = 3;
 /** Payments due within this many days (and overdue ones) show under "Due soon". */
@@ -53,6 +55,8 @@ export interface WidgetDueItem {
   title: string;
   when: string;
   overdue: boolean;
+  /** Within three days: shown in amber. */
+  soon: boolean;
   amount: string;
 }
 
@@ -88,13 +92,13 @@ export function monthPace(spent: number, budget: number, today: string): MonthPa
   return { pace, used, elapsed, daysLeft, perDay };
 }
 
-/** "today", "tomorrow", "in 4 days", "overdue". */
-export function dueLabel(dueDate: string, today: string): { when: string; overdue: boolean } {
+/** "Today", "Tomorrow", "In 4 days", "1 day late", "6 days late": the first line of a due card. */
+export function dueLabel(dueDate: string, today: string): { when: string; overdue: boolean; soon: boolean } {
   const days = Math.round((Date.parse(dueDate) - Date.parse(today)) / 86_400_000);
-  if (days < 0) return { when: "overdue", overdue: true };
-  if (days === 0) return { when: "today", overdue: false };
-  if (days === 1) return { when: "tomorrow", overdue: false };
-  return { when: `in ${days} days`, overdue: false };
+  if (days < 0) return { when: `${-days} day${days === -1 ? "" : "s"} late`, overdue: true, soon: true };
+  if (days === 0) return { when: "Today", overdue: false, soon: true };
+  if (days === 1) return { when: "Tomorrow", overdue: false, soon: true };
+  return { when: `In ${days} days`, overdue: false, soon: days <= 3 };
 }
 
 /** "HDFC ••4417", "SBI", or "" - the account an item came through. */
@@ -121,7 +125,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
     const masked = isAmountsHidden();
     const dueUntil = new Date(Date.parse(today) + DUE_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
 
-    const [pending, uncategorized, spent, budgetRow, reviewRows, dueRows] = await Promise.all([
+    const [pending, uncategorized, spent, budgetRow, waitingRow, reviewRows, dueRows] = await Promise.all([
       getPendingExpenseCount(DEFAULT_USER_ID),
       getUncategorizedCount(DEFAULT_USER_ID),
       getExpenseTotal(DEFAULT_USER_ID, startDate, endDate),
@@ -132,6 +136,13 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
           WHERE b.user_id = ? AND b.month = ?;`,
         DEFAULT_USER_ID,
         month,
+      ),
+      // What the items waiting for review add up to (money out only), for "7 to review · ₹4,320".
+      db.getFirstAsync<{ total: number | null }>(
+        `SELECT SUM(amount) AS total FROM expenses
+          WHERE user_id = ? AND status = 'pending_review' AND nature = 'realized' AND deleted_at IS NULL
+            AND (reclassified_as_transfer IS NULL OR reclassified_as_transfer = 0);`,
+        DEFAULT_USER_ID,
       ),
       db.getAllAsync<{
         id: string;
@@ -164,9 +175,10 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
           WHERE user_id = ? AND nature = 'forecast' AND status != 'rejected' AND deleted_at IS NULL
             AND due_date IS NOT NULL AND due_date <= ?
           ORDER BY due_date ASC
-          LIMIT 2;`,
+          LIMIT ?;`,
         DEFAULT_USER_ID,
         dueUntil,
+        DUE_CARDS,
       ),
     ]);
 
@@ -176,6 +188,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
       masked,
       locked,
       toCatchUp: pending + uncategorized,
+      waiting: (waitingRow?.total ?? 0) > 0 ? money(waitingRow?.total ?? 0, masked) : null,
       spent: money(spent, masked),
       budget: money(budget, masked),
       left: money(Math.abs(budget - spent), masked),
@@ -185,7 +198,7 @@ export async function loadWidgetData(): Promise<WidgetData | null> {
       review: reviewRows.map((r) => ({
         id: r.id,
         title: r.merchant_name?.trim() || r.description?.trim() || (r.nature === "credit" ? "Money in" : "Payment"),
-        detail: [accountShort(r.bank_name, r.account_identifier), r.category].filter(Boolean).join(" · "),
+        detail: [accountShort(r.bank_name, r.account_identifier), r.category?.trim() || "No category yet"].filter(Boolean).join(" · "),
         amount: (r.nature === "credit" ? "+" : "") + money(r.amount, masked),
         isCredit: r.nature === "credit",
       })),

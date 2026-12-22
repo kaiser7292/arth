@@ -88,10 +88,12 @@ describe("monthPace", () => {
 
 describe("dueLabel", () => {
   it("names the day", () => {
-    expect(dueLabel("2026-10-28", "2026-10-28")).toEqual({ when: "today", overdue: false });
-    expect(dueLabel("2026-10-29", "2026-10-28")).toEqual({ when: "tomorrow", overdue: false });
-    expect(dueLabel("2026-11-01", "2026-10-28")).toEqual({ when: "in 4 days", overdue: false });
-    expect(dueLabel("2026-10-20", "2026-10-28")).toEqual({ when: "overdue", overdue: true });
+    expect(dueLabel("2026-10-28", "2026-10-28")).toEqual({ when: "Today", overdue: false, soon: true });
+    expect(dueLabel("2026-10-29", "2026-10-28")).toEqual({ when: "Tomorrow", overdue: false, soon: true });
+    expect(dueLabel("2026-10-31", "2026-10-28")).toEqual({ when: "In 3 days", overdue: false, soon: true });
+    expect(dueLabel("2026-11-01", "2026-10-28")).toEqual({ when: "In 4 days", overdue: false, soon: false });
+    expect(dueLabel("2026-10-27", "2026-10-28")).toEqual({ when: "1 day late", overdue: true, soon: true });
+    expect(dueLabel("2026-10-20", "2026-10-28")).toEqual({ when: "8 days late", overdue: true, soon: true });
   });
 });
 
