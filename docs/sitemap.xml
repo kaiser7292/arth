@@ -8,6 +8,8 @@
   <url><loc>https://souravbaid.com/gmail-filters</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://souravbaid.com/legal</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
   <url><loc>https://souravbaid.com/contact</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://souravbaid.com/blog</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://souravbaid.com/blog/why-arth</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://souravbaid.com/help/accounts</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://souravbaid.com/help/ai-in-arth</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://souravbaid.com/help/angel-one</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>

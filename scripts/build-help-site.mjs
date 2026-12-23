@@ -7,7 +7,7 @@
  *   docs/help/index.html    the list of articles, grouped (souravbaid.com/help)
  *   docs/llms.txt           a short guide to Arth and its pages for AI assistants (llmstxt.org)
  *   docs/llms-full.txt      every help article as plain markdown, in one file
- *   docs/sitemap.xml        the site's pages plus every help page
+ *   docs/sitemap.xml        the site's pages, the blog (BLOG_PAGES) and every help page
  *
  * Reads assets/docs/index.json (run scripts/build-docs-index.mjs first). The pages reuse the nav and
  * footer of docs/faq.html, so the site's look and links stay in one place. Run it after changing a
@@ -288,6 +288,7 @@ Key facts:
 - [Features](${SITE}/features): everything Arth does
 - [FAQ](${SITE}/faq): free?, where data lives, why SMS permission, supported banks, backups
 - [What's new](${SITE}/whats-new): every release
+- [Blog](${SITE}/blog): why Arth works the way it does, and notes on Indian money
 - [Help](${SITE}/help): every in-app guide, as web pages
 - [Privacy policy and terms](${SITE}/legal)
 - [Get Arth on Google Play](${PLAY})
@@ -319,11 +320,17 @@ const STATIC_PAGES = [
   ["/contact", "yearly", "0.4"],
 ];
 
+/** The blog, hand-written in docs/blog/. Add each new post here (and to docs/blog/index.html). */
+const BLOG_PAGES = [
+  ["/blog", "weekly", "0.7"],
+  ["/blog/why-arth", "monthly", "0.6"],
+];
+
 function sitemap(articles) {
   const url = ([loc, freq, pri]) => `  <url><loc>${SITE}${loc}</loc><changefreq>${freq}</changefreq><priority>${pri}</priority></url>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...STATIC_PAGES, ...articles.map((a) => [`/help/${a.slug}`, "monthly", "0.6"])].map(url).join("\n")}
+${[...STATIC_PAGES, ...BLOG_PAGES, ...articles.map((a) => [`/help/${a.slug}`, "monthly", "0.6"])].map(url).join("\n")}
 </urlset>
 `;
 }
