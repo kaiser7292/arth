@@ -6,6 +6,12 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
+import {
+  MonaSans_400Regular,
+  MonaSans_500Medium,
+  MonaSans_600SemiBold,
+  MonaSans_700Bold,
+} from "@expo-google-fonts/mona-sans";
 import { Slot } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -27,13 +33,19 @@ export default function PreviewLayout() {
    * which made every width measurement optimistic - columns that fit here wrapped on the
    * device, and I sized the Compare table against them twice.
    *
-   * The family name has to be "Inter" because that is what tailwind.config maps font-sans to.
+   * The family names have to be "MonaSans" and "Inter": the names Text sets from Settings → Font
+   * (services/font-preference.ts). Mona Sans is the default, so a shot renders in it unless the
+   * setting says Inter.
    */
   const [loaded, error] = useFonts({
     Inter: Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    MonaSans: MonaSans_400Regular,
+    MonaSans_500Medium,
+    MonaSans_600SemiBold,
+    MonaSans_700Bold,
   });
 
   // Hold the first paint until Inter is in, so nothing is ever measured against a fallback.
@@ -43,7 +55,7 @@ export default function PreviewLayout() {
   if (!loaded && !error) return null;
   if (error) {
     console.warn(
-      "[preview] Inter failed to load - widths below are NOT what the device renders:",
+      "[preview] Fonts failed to load - widths below are NOT what the device renders:",
       error,
     );
   }

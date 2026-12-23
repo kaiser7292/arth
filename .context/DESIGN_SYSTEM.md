@@ -73,8 +73,11 @@ Which way the money went, not whether it is "bad". Resolve with `moneyTone(theme
 `label` was 11px until Nov 2026. Uppercase section labels: `text-label font-semibold uppercase
 tracking-wider text-muted-foreground` (what `SectionHeader` and `Card`'s title render).
 
-Inter, registered natively at 400/500/600/700. `Text` turns tabular figures on by default so money
-columns line up.
+Mona Sans by default, or Inter (Settings → Font, `services/font-preference.ts`). Both are registered
+natively at 400/500/600/700 (the expo-font block in app.json) and `Text` sets the chosen family
+inline (`useFontFamily`), keeping a caller's own family and `font-mono`. `Text` turns tabular figures
+on by default so money columns line up; in Mona Sans the tabular zero has a dot inside, kept on
+purpose (Dec 2026). Text inputs still use the phone's font.
 
 ## Radius (`RADIUS`)
 

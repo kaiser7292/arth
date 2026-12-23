@@ -44,6 +44,7 @@ const REVIEW = DEVICE("when to ask for a Play rating; Play limits the prompt per
 export const SETTINGS_REGISTRY: SettingSpec[] = [
   // ── Preferences & decisions (backed up) ──
   S("theme", "string"),
+  S("app_font", "string"),
   S("fix_my_data_ignored", "string"),
   S("fiscal_year_start_month", "number"),
   S("budget_category_sort", "string"),

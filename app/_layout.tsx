@@ -5,6 +5,7 @@ import { ALLOWED_DEEP_LINK_SCREENS } from "@/constants/routes";
 import { initDatabase } from "@/database";
 import { useHouseholdSync } from "@/hooks/use-household-sync";
 import { AlertProvider } from "@/hooks/use-alert";
+import { AppFontProvider } from "@/hooks/use-app-font";
 import { ToastProvider } from "@/components/ui";
 import { onLockScreenShown, setAppStartTime, setAwaitingUnlock, setPendingDeepLink, shouldShowLock } from "@/services/biometric-lock";
 import { seedDefaultCategories } from "@/services/category";
@@ -682,6 +683,7 @@ export default function RootLayout(): React.JSX.Element {
 
   return (
     <ErrorBoundary>
+    <AppFontProvider>
     <AlertProvider>
     <GestureHandlerRootView style={{ flex: 1 }}>
     <ToastProvider>
@@ -771,6 +773,7 @@ export default function RootLayout(): React.JSX.Element {
     </ToastProvider>
     </GestureHandlerRootView>
     </AlertProvider>
+    </AppFontProvider>
     </ErrorBoundary>
   );
 }

@@ -265,18 +265,21 @@ describe("typeface routing", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("registers Inter as one Android family with real weights", () => {
+  it("registers each Settings → Font choice as one Android family with real weights", () => {
     // The flat `fonts` array would create four separate families and font-semibold would fall
-    // back to the system font instead of resolving to Inter SemiBold.
+    // back to the system font instead of resolving to the real SemiBold.
+    const { FONT_FAMILY } = require("@/services/font-preference");
     const appJson = JSON.parse(fs.readFileSync(path.join(root, "app.json"), "utf8"));
     const font = appJson.expo.plugins.find(
       (p: unknown) => Array.isArray(p) && p[0] === "expo-font",
     );
     expect(font).toBeDefined();
-    const family = font[1].android.fonts[0];
-    expect(family.fontFamily).toBe("Inter");
-    expect(family.fontDefinitions.map((d: { weight: number }) => d.weight)).toEqual([
-      400, 500, 600, 700,
-    ]);
+    const families = font[1].android.fonts as { fontFamily: string; fontDefinitions: { weight: number; path: string }[] }[];
+    for (const name of Object.values(FONT_FAMILY) as string[]) {
+      const family = families.find((f) => f.fontFamily === name);
+      expect(family).toBeDefined();
+      expect(family!.fontDefinitions.map((d) => d.weight)).toEqual([400, 500, 600, 700]);
+      for (const d of family!.fontDefinitions) expect(fs.existsSync(path.join(root, d.path))).toBe(true);
+    }
   });
 });

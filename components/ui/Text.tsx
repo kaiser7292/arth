@@ -1,6 +1,7 @@
 import { Text as RNText, type TextProps as RNTextProps, type StyleProp, type TextStyle } from "react-native";
 import { formatAmount, formatExactAmount } from "@/utils/format";
 import { isAmountsHidden } from "@/services/privacy-mode";
+import { useFontFamily } from "@/hooks/use-app-font";
 
 export interface TextProps extends RNTextProps {
   className?: string;
@@ -16,13 +17,14 @@ const TABULAR: StyleProp<TextStyle> = { fontVariant: ["tabular-nums"] };
 /**
  * The app's base text component.
  *
- * Applies Inter, registered natively as a single Android family with 400/500/600/700 definitions
- * (see the expo-font block in app.json), so font-medium / font-semibold / font-bold resolve to
- * real weights rather than a synthesised fake bold. `font-sans` is emitted first so any className
- * the caller passes still wins.
+ * Applies the font chosen in Settings → Font (Mona Sans by default, or Inter), each registered
+ * natively as a single Android family with 400/500/600/700 definitions (see the expo-font block in
+ * app.json), so font-medium / font-semibold / font-bold resolve to real weights rather than a
+ * synthesised fake bold. The family goes in `style` before the caller's, so a caller that sets its
+ * own (monospace for raw SMS) still wins.
  *
  * TABULAR FIGURES ARE ON BY DEFAULT, and that is the single change that makes money columns line
- * up. Inter's default figures are proportional — a 1 is narrower than a 0 — so a column of rupee
+ * up. Both fonts' default figures are proportional — a 1 is narrower than a 0 — so a column of rupee
  * amounts never aligns no matter how it is laid out. There are 665 formatAmount call sites in the
  * app; converting each one individually would be a large, risky diff for the same result. Setting
  * it once here fixes every ledger, balance sheet and amortisation table at once.
@@ -35,10 +37,13 @@ const TABULAR: StyleProp<TextStyle> = { fontVariant: ["tabular-nums"] };
  * regression ambiguous.
  */
 export function Text({ className = "", proportional, style, ...rest }: TextProps) {
+  const family = useFontFamily();
+  // A `font-mono` class (codes, vault passwords) keeps its monospace: an inline family would beat it.
+  const font = /\bfont-mono\b/.test(className) ? null : { fontFamily: family };
   return (
     <RNText
       className={`font-sans ${className}`}
-      style={proportional ? style : [TABULAR, style]}
+      style={proportional ? [font, style] : [TABULAR, font, style]}
       {...rest}
     />
   );
