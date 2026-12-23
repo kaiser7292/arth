@@ -61,7 +61,8 @@ module.exports = {
       fontSize: { ...TYPE, ...SCALE_OVERRIDES },
 
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        // Mona Sans is the default; Text sets the family chosen in Settings → Font inline.
+        sans: ["MonaSans", "system-ui", "sans-serif"],
         mono: ["monospace"],
       },
 

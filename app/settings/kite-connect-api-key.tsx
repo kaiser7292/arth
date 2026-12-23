@@ -24,11 +24,13 @@ import { loadBrokerSecretsFromVault, saveBrokerSecretsToVault } from '@/services
 import { setKiteVaultEntryId } from '@/services/kite-login-autofill';
 import { isValidTotpSecret } from '@/utils/totp';
 import { LoadingState } from "@/components/ui";
+import { useFontFamily } from "@/hooks/use-app-font";
 
 export default function KiteConnectApiKeyScreen() {
   const alert = useAlert();
   const { colors } = useColorScheme();
   const theme = useTheme();
+  const fontFamily = useFontFamily();
 
   const [apiKey, setApiKey] = useState('');
   const [apiSecret, setApiSecret] = useState('');
@@ -133,7 +135,7 @@ export default function KiteConnectApiKeyScreen() {
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: FONT_SIZE.body,
-    fontFamily: 'Inter',
+    fontFamily,
   } as const;
 
   if (isLoading) {

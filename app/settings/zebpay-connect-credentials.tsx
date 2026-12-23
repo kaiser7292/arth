@@ -19,11 +19,13 @@ import {
   getZebpayCredentials,
   clearZebpayCredentials,
 } from '@/services/zebpay-connect';
+import { useFontFamily } from "@/hooks/use-app-font";
 
 export default function ZebpayConnectCredentialsScreen() {
   const alert = useAlert();
   const { colors } = useColorScheme();
   const theme = useTheme();
+  const fontFamily = useFontFamily();
 
   const [apiKey, setApiKey]       = useState('');
   const [secretKey, setSecretKey] = useState('');
@@ -98,7 +100,7 @@ export default function ZebpayConnectCredentialsScreen() {
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: FONT_SIZE.body,
-    fontFamily: 'Inter',
+    fontFamily,
   } as const;
 
   if (isLoading) {

@@ -27,6 +27,7 @@ import { isDemoBuild, seedDemoData } from "@/services/demo-data";
 import { useTheme } from "@/hooks/use-theme";
 import { AppUpdateRow } from "@/components/settings/AppUpdateRow";
 import { FocusScope, FocusTarget } from "@/components/ui/FocusTarget";
+import { FONT_OPTIONS, fontFamilyFor, getAppFont, setAppFont, type AppFont } from "@/services/font-preference";
 
 const THEME_OPTIONS: { value: "system" | "light" | "dark"; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { value: "system", label: "System", icon: "phone-portrait-outline" },
@@ -123,6 +124,12 @@ export default function SettingsScreen() {
     },
     [setColorScheme],
   );
+
+  const [font, setFont] = useState<AppFont>(getAppFont);
+  const handleFontChange = useCallback((value: AppFont) => {
+    setAppFont(value);
+    setFont(value);
+  }, []);
 
   const activeThemeLabel =
     theme === "system" ? `System (${colorScheme === "dark" ? "Dark" : "Light"})` : theme === "dark" ? "Dark" : "Light";
@@ -313,6 +320,41 @@ export default function SettingsScreen() {
     </FocusTarget>
   );
 
+  // Font: each choice is drawn in its own typeface, and the whole app switches the moment you tap.
+  const fontRow = (
+    <FocusTarget id="font">
+      <View className="flex-row items-center px-3.5 py-2.5 border-t border-border" style={{ minHeight: 56, gap: 12 }}>
+        <View className="w-8 h-8 rounded-control items-center justify-center" style={{ backgroundColor: uiTheme.alpha("foreground", 0.06) }}>
+          <Ionicons name="text-outline" size={17} color={uiTheme.mutedForeground} />
+        </View>
+        <View className="flex-1" style={{ minWidth: 0 }}>
+          <Text className="text-body font-semibold text-foreground" numberOfLines={1}>Font</Text>
+          <Text className="text-meta text-muted-foreground mt-0.5" numberOfLines={1}>
+            {FONT_OPTIONS.find((o) => o.value === font)?.label} · ₹1,42,500
+          </Text>
+        </View>
+        <View className="flex-row rounded-control p-0.5" style={{ backgroundColor: uiTheme.alpha("foreground", 0.06), gap: 2 }} accessibilityRole="radiogroup">
+          {FONT_OPTIONS.map((o) => {
+            const on = font === o.value;
+            return (
+              <Pressable
+                key={o.value}
+                onPress={() => handleFontChange(o.value)}
+                className="items-center justify-center rounded-control"
+                style={{ width: 44, height: 34, backgroundColor: on ? uiTheme.card : "transparent", elevation: on ? 1 : 0 }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${o.label} font`}
+              >
+                <Text className="text-body font-semibold" style={{ fontFamily: fontFamilyFor(o.value), color: on ? uiTheme.primary : uiTheme.mutedForeground }}>Aa</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </FocusTarget>
+  );
+
   const version = (() => {
     const v = require("expo-constants").default.expoConfig?.version ?? "-";
     const sha = require("@/constants/build-info").COMMIT_SHA;
@@ -349,7 +391,7 @@ export default function SettingsScreen() {
               {groups.map((g) => (
                 <View key={g.title}>
                   <GroupLabel>{g.title}</GroupLabel>
-                  {g.title === "App" && card(g.items, g.color, themeRow)}
+                  {g.title === "App" && card(g.items, g.color, <>{themeRow}{fontRow}</>)}
                   {g.title !== "App" && g.items.length > 0 && card(g.items, g.color)}
                   {g.title === "Help and about" && (
                     <View className={`rounded-card bg-card border border-border px-4 ${g.items.length > 0 ? "mt-3" : ""}`}>

@@ -1,5 +1,6 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { useTheme } from "@/hooks/use-theme";
+import { useFontFamily } from "@/hooks/use-app-font";
 import { HeaderBackHome } from "./HeaderBackHome";
 import { HeaderGlobalActions } from "./HeaderGlobalActions";
 
@@ -15,11 +16,12 @@ import { HeaderGlobalActions } from "./HeaderGlobalActions";
  */
 export function useStackScreenOptions(): NativeStackNavigationOptions {
   const theme = useTheme();
+  const fontFamily = useFontFamily();
 
   return {
     headerStyle: { backgroundColor: theme.background },
     headerTitleStyle: {
-      fontFamily: "Inter",
+      fontFamily,
       fontWeight: "600",
       fontSize: 17,
       color: theme.foreground,

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Arth",
     "slug": "artha",
-    "version": "5.15.9",
+    "version": "5.16.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "artha",
@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "android": {
       "package": "com.souravbaid.arth",
-      "versionCode": 51509,
+      "versionCode": 51600,
       "adaptiveIcon": {
         "backgroundColor": "#134E4A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -214,6 +214,27 @@
                     "weight": 700
                   }
                 ]
+              },
+              {
+                "fontFamily": "MonaSans",
+                "fontDefinitions": [
+                  {
+                    "path": "node_modules/@expo-google-fonts/mona-sans/400Regular/MonaSans_400Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "node_modules/@expo-google-fonts/mona-sans/500Medium/MonaSans_500Medium.ttf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "node_modules/@expo-google-fonts/mona-sans/600SemiBold/MonaSans_600SemiBold.ttf",
+                    "weight": 600
+                  },
+                  {
+                    "path": "node_modules/@expo-google-fonts/mona-sans/700Bold/MonaSans_700Bold.ttf",
+                    "weight": 700
+                  }
+                ]
               }
             ]
           },
@@ -222,7 +243,11 @@
               "node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
               "node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
               "node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
-              "node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf"
+              "node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf",
+              "node_modules/@expo-google-fonts/mona-sans/400Regular/MonaSans_400Regular.ttf",
+              "node_modules/@expo-google-fonts/mona-sans/500Medium/MonaSans_500Medium.ttf",
+              "node_modules/@expo-google-fonts/mona-sans/600SemiBold/MonaSans_600SemiBold.ttf",
+              "node_modules/@expo-google-fonts/mona-sans/700Bold/MonaSans_700Bold.ttf"
             ]
           }
         }
@@ -276,7 +301,7 @@
     "owner": "kaiser7292",
     "ios": {
       "bundleIdentifier": "com.souravbaid.arth",
-      "buildNumber": "51509",
+      "buildNumber": "51600",
       "supportsTablet": false,
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Arth reads a payment screenshot you choose, on this phone, to fill in a transaction.",

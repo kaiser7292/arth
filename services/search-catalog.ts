@@ -249,6 +249,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   set("email-disconnect", "Disconnect bank email", "log-out-outline", "/settings/email", "disconnect", "email remove stop gmail", "email-reading"),
   go("gmail-filters", "Gmail filters", "funnel-outline", "/settings/email/connect", "email forwarding forward filter", { step: "filters" }, "email-reading"),
   set("theme-row", "Theme", "contrast-outline", SET, "theme", "dark light mode night appearance"),
+  set("font-row", "Font", "text-outline", SET, "font", "typeface letters text mona sans inter appearance"),
   { id: "privacy", kind: "go", title: "Privacy policy", icon: "shield-checkmark-outline", words: "data what arth reads stores", url: "https://souravbaid.com/legal.html#privacy" },
   { id: "terms", kind: "go", title: "Terms of use", icon: "reader-outline", words: "conditions legal", url: "https://souravbaid.com/legal.html#terms" },
   // ── Check-ins ──

@@ -1,7 +1,7 @@
 {
   "name": "artha",
   "main": "index.js",
-  "version": "5.15.9",
+  "version": "5.16.0",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/mona-sans": "^0.4.1",
     "@expo/vector-icons": "^15.0.3",
     "@react-navigation/bottom-tabs": "^7.4.0",
     "@react-navigation/elements": "^2.6.3",

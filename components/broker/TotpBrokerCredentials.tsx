@@ -13,6 +13,7 @@ import { isValidTotpSecret } from "@/utils/totp";
 import { useTheme } from "@/hooks/use-theme";
 import { useAlert } from "@/hooks/use-alert";
 import { logger } from "@/utils/logger";
+import { useFontFamily } from "@/hooks/use-app-font";
 
 /**
  * The details screen for a broker that logs in with an ID or key, a PIN and a TOTP secret (Upstox,
@@ -40,6 +41,7 @@ function Field({ label, value, onChange, placeholder, hint, secure, numeric }: {
   numeric?: boolean;
 }) {
   const theme = useTheme();
+  const fontFamily = useFontFamily();
   return (
     <View className="mb-4">
       <Text className="text-label font-semibold text-muted-foreground uppercase tracking-wider mb-2">{label}</Text>
@@ -62,7 +64,7 @@ function Field({ label, value, onChange, placeholder, hint, secure, numeric }: {
           paddingHorizontal: 12,
           paddingVertical: 10,
           fontSize: FONT_SIZE.body,
-          fontFamily: "Inter",
+          fontFamily,
         }}
       />
       {hint ? <Text className="text-label text-muted-foreground mt-1.5">{hint}</Text> : null}

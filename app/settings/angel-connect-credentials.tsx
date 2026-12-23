@@ -15,6 +15,7 @@ import { logger } from '@/utils/logger';
 import { connectAngel, getAngelCredentials, clearAngelCredentials } from '@/services/angel-connect';
 import { BrokerVaultActions } from '@/components/broker/BrokerVaultActions';
 import { LoadingState } from "@/components/ui";
+import { useFontFamily } from "@/hooks/use-app-font";
 
 function CredentialField({
   label,
@@ -34,6 +35,7 @@ function CredentialField({
   colors: ReturnType<typeof useColorScheme>['colors'];
 }) {
   const theme = useTheme();
+  const fontFamily = useFontFamily();
   return (
     <View className="mb-4">
       <Text className="text-label font-semibold text-muted-foreground uppercase tracking-wider mb-2">
@@ -56,7 +58,7 @@ function CredentialField({
           paddingHorizontal: 12,
           paddingVertical: 10,
           fontSize: FONT_SIZE.body,
-          fontFamily: 'Inter',
+          fontFamily,
         }}
       />
       {hint && <Text className="text-label text-muted-foreground mt-1.5">{hint}</Text>}
