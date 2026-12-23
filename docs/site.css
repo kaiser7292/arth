@@ -731,6 +731,7 @@ footer{background:var(--dark-bg);padding-block:24px}
 .doc th,.doc td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
 .doc th{background:var(--surface2);font-weight:600}
 .doc-q{color:var(--muted)}
+.doc-meta{color:var(--muted);font-size:.92rem;margin:0 0 18px}
 .doc-back{margin-top:32px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted)}
 .doc-idx>*{max-width:860px}
 .doc-idx ul{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:2px}

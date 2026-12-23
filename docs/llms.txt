@@ -18,6 +18,7 @@ Key facts:
 - [Features](https://souravbaid.com/features): everything Arth does
 - [FAQ](https://souravbaid.com/faq): free?, where data lives, why SMS permission, supported banks, backups
 - [What's new](https://souravbaid.com/whats-new): every release
+- [Blog](https://souravbaid.com/blog): why Arth works the way it does, and notes on Indian money
 - [Help](https://souravbaid.com/help): every in-app guide, as web pages
 - [Privacy policy and terms](https://souravbaid.com/legal)
 - [Get Arth on Google Play](https://play.google.com/store/apps/details?id=com.souravbaid.arth)
