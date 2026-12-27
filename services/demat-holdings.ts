@@ -18,7 +18,7 @@ import {
 import { getZebpayCache, getZebpayLastSynced } from "@/services/zebpay-connect";
 import { getCachedUpstoxHoldings, getUpstoxLastSynced, upstoxInvested } from "@/services/upstox-connect";
 import { dhanInvested, getCachedDhanHoldings, getDhanLastSynced } from "@/services/dhan-connect";
-import { getCachedGrowwHoldings, getGrowwLastSynced, growwInvested } from "@/services/viveka-link";
+import { getCachedGrowwHoldings, getGrowwLastSynced, growwInvested, vivekaStatus } from "@/services/viveka-link";
 
 export interface AccountHoldings {
   broker: Broker;
@@ -48,13 +48,18 @@ function holdings(broker: Broker, rows: PortfolioRow[], invested: number | null,
 }
 
 /** Where to link each broker, for an account with no holdings yet. */
-export const BROKER_SCREENS: { broker: Broker; label: string; route: Href }[] = [
+const BROKER_SCREENS: { broker: Broker; label: string; route: Href }[] = [
   { broker: "kite", label: brokerName("kite"), route: "/settings/kite-connect" },
   { broker: "angel", label: brokerName("angel"), route: "/settings/angel-connect" },
   { broker: "upstox", label: brokerName("upstox"), route: "/settings/upstox-connect" },
   { broker: "dhan", label: brokerName("dhan"), route: "/settings/dhan-connect" },
   { broker: "zebpay", label: brokerName("zebpay"), route: "/settings/zebpay-connect" },
 ];
+
+/** Groww too, on a phone where Viveka can answer for it. */
+export function brokerScreens(): typeof BROKER_SCREENS {
+  return vivekaStatus() === "none" ? BROKER_SCREENS : [...BROKER_SCREENS, { broker: "groww", label: brokerName("groww"), route: "/investments/viveka-check" }];
+}
 
 /**
  * What the brokers linked to this account held at their last sync. Read from the saved sync data,

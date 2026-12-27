@@ -104,7 +104,7 @@ export async function syncBroker(broker: SyncBroker): Promise<BrokerSyncResult> 
 }
 
 /** The link outlives a disconnect, so the account may have been closed or deleted since. */
-async function isLiveAccount(id: string): Promise<boolean> {
+export async function isLiveAccount(id: string): Promise<boolean> {
   const a = await getAccountById(id).catch(() => null);
   return !!a && a.is_active === 1 && !a.closed_at;
 }

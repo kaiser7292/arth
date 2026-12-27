@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import { PortfolioNoMatches, PortfolioSearchSort, usePortfolioView } from "@/components/portfolio/PortfolioList";
 import { Card, Chip, Text } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
-import { BROKER_SCREENS, type AccountHoldings } from "@/services/demat-holdings";
+import { brokerScreens, type AccountHoldings } from "@/services/demat-holdings";
 import type { PortfolioRow } from "@/services/portfolio-rows";
 import { formatClockTime, formatDisplayDate } from "@/utils/date";
 import { formatAmount } from "@/utils/format";
@@ -59,7 +59,7 @@ export function HoldingTab({ holdings }: { holdings: AccountHoldings[] }) {
         <Text className="text-body font-semibold text-foreground">No holdings for this account</Text>
         <Text className="text-meta text-muted-foreground text-center mt-1">Holdings come from your broker. Link one to see them here.</Text>
         <View className="flex-row flex-wrap justify-center mt-4" style={{ gap: 8 }}>
-          {BROKER_SCREENS.map((b) => (
+          {brokerScreens().map((b) => (
             <Chip key={b.broker} label={b.label} onPress={() => router.push(b.route)} />
           ))}
         </View>

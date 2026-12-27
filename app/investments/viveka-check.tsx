@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Button, Card, LoadingState, ScreenContainer, Text } from "@/components/ui";
+import { Button, Card, EmptyState, LoadingState, ScreenContainer, Text } from "@/components/ui";
 import { LinkRow } from "@/components/ui/LinkRow";
 import { useAlert } from "@/hooks/use-alert";
 import { useTheme } from "@/hooks/use-theme";
@@ -13,11 +13,11 @@ import {
   checkWithViveka,
   dismissCheck,
   ERROR_TEXT,
+  filledByOthers,
   getGrowwLastSynced,
   lastCheck,
   linkGroww,
   openViveka,
-  otherBrokerOf,
   stopViveka,
   totalOf,
   vivekaStatus,
@@ -41,6 +41,9 @@ export default function VivekaCheckScreen() {
   const alert = useAlert();
   const theme = useTheme();
   const [accounts, setAccounts] = useState<{ id: string; label: string }[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [others, setOthers] = useState<Record<string, string>>({});
+  const [reload, setReload] = useState(0);
   const [linked, setLinked] = useState<string | null>(() => getBrokerLinkedAccount("groww"));
   const [choosing, setChoosing] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(() => lastCheck(getBrokerLinkedAccount("groww")));
@@ -53,6 +56,8 @@ export default function VivekaCheckScreen() {
     };
   }, []);
 
+  const failedCheck = useCallback((e: unknown) => alert("Couldn't check", e instanceof Error ? e.message : "Try again."), [alert]);
+
   const check = useCallback(
     async (accountId: string) => {
       setBusy(true);
@@ -60,12 +65,12 @@ export default function VivekaCheckScreen() {
         const r = await checkWithViveka(accountId);
         if (live.current) setResult(r);
       } catch (e) {
-        if (live.current) alert("Couldn't check", e instanceof Error ? e.message : "Try again.");
+        if (live.current) failedCheck(e);
       } finally {
         if (live.current) setBusy(false);
       }
     },
-    [alert],
+    [failedCheck],
   );
 
   // Asked for once: coming back from the companion app, or from the app lock, mustn't ask again.
@@ -74,13 +79,17 @@ export default function VivekaCheckScreen() {
     useCallback(() => {
       let on = true;
       const id = getBrokerLinkedAccount("groww");
-      getDematAccountsForPicker()
+      Promise.all([getDematAccountsForPicker(), filledByOthers()])
         .catch(() => null)
-        .then((list) => {
+        .then((got) => {
           if (!on) return;
-          setAccounts(list ?? []);
+          setFailed(!got);
+          if (!got) return;
+          const [list, taken] = got;
+          setAccounts(list);
+          setOthers(taken);
           // An account that has since been closed can't be filled: choose again.
-          const there = id && (list == null || list.some((a) => a.id === id)) ? id : null;
+          const there = id && list.some((a) => a.id === id) ? id : null;
           setLinked(there);
           const kept = lastCheck(there);
           if (kept) setResult(kept);
@@ -91,19 +100,21 @@ export default function VivekaCheckScreen() {
       const under = checkUnderWay();
       if (under) {
         setBusy(true);
-        under.then((r) => on && setResult(r)).catch(() => {}).finally(() => on && setBusy(false));
+        under.then((r) => on && setResult(r)).catch((e) => on && failedCheck(e)).finally(() => on && setBusy(false));
       }
       return () => {
         on = false;
       };
-    }, [check, go]),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- reload: Try again
+    }, [check, failedCheck, go, reload]),
   );
 
-  const choose = (id: string) => {
+  const choose = async (id: string) => {
     try {
-      linkGroww(id);
+      await linkGroww(id);
     } catch (e) {
       alert("Already in use", e instanceof Error ? e.message : "Choose another account.");
+      setBusy(false);
       return;
     }
     setLinked(id);
@@ -117,7 +128,7 @@ export default function VivekaCheckScreen() {
     try {
       const id = await createBrokerAccount("groww", null);
       setAccounts(await getDematAccountsForPicker());
-      choose(id);
+      await choose(id);
     } catch (e) {
       setBusy(false);
       alert("Couldn't create the account", e instanceof Error ? e.message : "Try again.");
@@ -136,6 +147,13 @@ export default function VivekaCheckScreen() {
     }
   };
 
+  /** Whatever you change there makes the figures on screen old, so the next step here is a new check. */
+  const visit = () => {
+    dismissCheck();
+    setResult(null);
+    openViveka();
+  };
+
   const stop = () =>
     alert("Stop using Viveka?", "Arth forgets the Groww share list and stops asking Viveka. Values already saved in the account stay.", [
       { text: "Cancel", style: "cancel" },
@@ -151,6 +169,13 @@ export default function VivekaCheckScreen() {
       },
     ]);
 
+  if (failed && accounts == null) {
+    return (
+      <ScreenContainer padTop={false}>
+        <EmptyState icon="alert-circle-outline" title="Couldn't load your accounts" subtitle="Nothing was changed." action={<Button title="Try again" variant="outline" onPress={() => setReload((n) => n + 1)} />} />
+      </ScreenContainer>
+    );
+  }
   if (accounts == null) return <LoadingState />;
   const status = vivekaStatus();
   const name = accounts.find((a) => a.id === linked)?.label ?? "your Groww account";
@@ -177,9 +202,9 @@ export default function VivekaCheckScreen() {
             {accounts.length > 0 ? (
               <View className="rounded-card bg-card border border-border overflow-hidden">
                 {accounts.map((a, i) => {
-                  const other = otherBrokerOf(a.id);
+                  const other = others[a.id];
                   return (
-                    <LinkRow key={a.id} divider={i > 0} icon="briefcase-outline" title={a.label} sub={other ? `Filled by ${other}` : undefined} onPress={other ? undefined : () => choose(a.id)} />
+                    <LinkRow key={a.id} divider={i > 0} icon="briefcase-outline" title={a.label} sub={other ? `Filled by ${other}` : undefined} onPress={other ? undefined : () => void choose(a.id)} />
                   );
                 })}
               </View>
@@ -284,7 +309,7 @@ export default function VivekaCheckScreen() {
 
           <View className="rounded-card bg-card border border-border overflow-hidden">
             <LinkRow divider={false} icon="briefcase-outline" title="Account" sub={name} onPress={busy ? undefined : () => setChoosing(true)} />
-            {status !== "none" ? <LinkRow icon="open-outline" title="Open Viveka" onPress={() => void openViveka()} /> : null}
+            {status !== "none" ? <LinkRow icon="open-outline" title="Open Viveka" onPress={busy ? undefined : visit} /> : null}
             <LinkRow icon="close-circle-outline" title="Stop using Viveka" danger onPress={busy ? undefined : stop} />
           </View>
           <Text className="text-label text-muted-foreground">Arth asks Viveka only when you tap Check. It goes from one app to the other on this phone, never over the internet.</Text>

@@ -14,6 +14,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAlert } from '@/hooks/use-alert';
 import { useTheme } from '@/hooks/use-theme';
 import { createBrokerAccount } from '@/services/broker-link';
+import { GROWW_FILLS, growwFills } from '@/services/viveka-link';
 import { formatAmount } from '@/utils/format';
 import { generateTOTP, totpSecondsRemaining } from '@/utils/totp';
 import { logger } from '@/utils/logger';
@@ -438,6 +439,7 @@ export default function KiteConnectScreen() {
   };
 
   const handlePickAccount = async (id: string) => {
+    if (growwFills(id)) return alert(...GROWW_FILLS);
     setLinkedAccountId(id);
     setLinkedAccountIdState(id);
     setShowAccountPicker(false);

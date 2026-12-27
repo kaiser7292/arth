@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native"
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, EmptyState, Input, LoadingState, ScreenContainer, SelectSheet, Text, type SelectOption } from "@/components/ui";
+import { growwFills } from "@/services/viveka-link";
 import { createBrokerAccount, linkBrokerAccount } from "@/services/broker-link";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { useTheme } from "@/hooks/use-theme";
@@ -168,7 +169,7 @@ export default function SyncReviewScreen() {
     if (r.status === "needs_account") {
       const list = await getDematAccountsForPicker().catch(() => []);
       setLinkOptions([
-        ...list.map((a) => ({ value: a.id, label: a.label, icon: "briefcase-outline" as const })),
+        ...list.filter((a) => !growwFills(a.id)).map((a) => ({ value: a.id, label: a.label, icon: "briefcase-outline" as const })),
         { value: NEW_ACCOUNT, label: `New ${SYNC_BROKER_NAMES[r.broker]} account`, icon: "add-circle-outline" as const },
       ]);
       setLinkFor(r.broker);

@@ -324,7 +324,7 @@ export async function findLinkedAccountByKiteUserId(kiteUserId: string): Promise
   return row?.id ?? null;
 }
 
-/** All active demat/investment accounts — used for the manual link picker. */
+/** All open demat/investment accounts — used for the manual link picker. Closing an account leaves is_active at 1. */
 export async function getDematAccountsForPicker(): Promise<{ id: string; label: string }[]> {
   const db = getDatabase();
   const rows = await db.getAllAsync<{
@@ -337,7 +337,7 @@ export async function getDematAccountsForPicker(): Promise<{ id: string; label: 
      FROM financial_accounts
      WHERE user_id = ?
        AND (account_type = 'demat' OR account_type = 'investment')
-       AND is_active = 1
+       AND is_active = 1 AND closed_at IS NULL
      ORDER BY bank_name ASC;`,
     DEFAULT_USER_ID,
   );

@@ -14,6 +14,7 @@ import { useAlert } from '@/hooks/use-alert';
 import { logger } from '@/utils/logger';
 import { formatAmount } from '@/utils/format';
 import { saveBrokerSnapshot } from '@/services/financial-account';
+import { GROWW_FILLS, growwFills } from '@/services/viveka-link';
 import { createBrokerAccount, getBrokerLinkedAccount, setBrokerLinkedAccount } from '@/services/broker-link';
 import { getDematAccountsForPicker } from '@/services/kite-connect';
 import {
@@ -157,6 +158,7 @@ export default function AngelConnectScreen() {
   };
 
   const handlePickAccount = (id: string) => {
+    if (growwFills(id)) return alert(...GROWW_FILLS);
     setLinkedAccountId(id);
     setBrokerLinkedAccount('angel', id);
     setShowAccountPicker(false);

@@ -14,6 +14,7 @@ import { useAlert } from '@/hooks/use-alert';
 import { logger } from '@/utils/logger';
 import { formatAmount } from '@/utils/format';
 import { saveBrokerSnapshot } from '@/services/financial-account';
+import { GROWW_FILLS, growwFills } from '@/services/viveka-link';
 import { createBrokerAccount, getBrokerLinkedAccount, setBrokerLinkedAccount } from '@/services/broker-link';
 import { markAccountCrypto } from '@/services/investment-accounts';
 import { getDematAccountsForPicker } from '@/services/kite-connect';
@@ -119,6 +120,7 @@ export default function ZebpayConnectScreen() {
   };
 
   const handlePickAccount = (id: string) => {
+    if (growwFills(id)) return alert(...GROWW_FILLS);
     setLinkedAccountId(id);
     setBrokerLinkedAccount('zebpay', id);
     // Crypto gains are taxed differently (flat 30%) - mark the account so withdrawals are taxed right.

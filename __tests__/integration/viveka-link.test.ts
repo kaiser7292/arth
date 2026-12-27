@@ -28,13 +28,16 @@ jest.mock("react-native-mmkv", () => ({
   })),
 }));
 
+let mockSyncing: string[] = [];
+jest.mock("../../services/broker-sync", () => ({ ...jest.requireActual("../../services/broker-sync"), getConnectedBrokers: async () => mockSyncing }));
 let mockReply: (request: string) => Promise<string | null>;
 jest.mock("../../modules/arth-viveka", () => ({ askHoldings: (r: string) => mockReply(r), openViveka: jest.fn(), vivekaStatus: () => "ready" }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => require("node:crypto").randomUUID() }));
 
 import { runMigrations } from "../../database/migrations";
+import { getDematAccountsForPicker } from "../../services/kite-connect";
 import { getHoldingsForAccount } from "../../services/demat-holdings";
-import { applyCheck, checkUnderWay, checkWithViveka, getCachedGrowwHoldings, lastCheck, linkGroww, stopViveka } from "../../services/viveka-link";
+import { applyCheck, checkUnderWay, checkWithViveka, getCachedGrowwHoldings, growwFills, lastCheck, linkGroww, stopViveka } from "../../services/viveka-link";
 
 const U = "default-user";
 const share = (k: Record<string, unknown> = {}) => ({ symbol: "AAA", name: "Aaa Ltd", qty: 50, avg: 50, price: 81, prev: 80, price_date: "2026-07-01", ...k });
@@ -58,7 +61,8 @@ beforeEach(async () => {
     INSERT INTO demat_fund_snapshots (id, account_id, snapshot_date, fund_value) VALUES ('f', 'g', '2026-01-01', 700);
   `);
   stopViveka();
-  linkGroww("g");
+  mockSyncing = ["kite"];
+  await linkGroww("g");
   says();
 });
 
@@ -129,16 +133,36 @@ it("keeps the answer when the screen is rebuilt behind the app lock", async () =
   later.mockRestore();
   mockReply = async () => JSON.stringify({ error: "busy" });
   await checkWithViveka("g");
-  expect(lastCheck("g")).toBeNull(); // and a failed check is retried, not shown again
+  expect(lastCheck("g")?.error).toBe("busy"); // a rebuilt screen says so, rather than asking in a loop
 });
 
 it("won't fill an account another broker fills, or save after the link moved or stopped", async () => {
   mockStore.set("kite_linked_account_id", "z");
-  expect(() => linkGroww("z")).toThrow("Zerodha already fills");
+  await expect(linkGroww("z")).rejects.toThrow("Zerodha already fills");
+  expect([growwFills("g"), growwFills("z")]).toEqual([true, false]);
   const r = await checkWithViveka("g");
   stopViveka();
   const before = values();
   await expect(applyCheck(r)).rejects.toThrow("Check again");
   expect(values()).toEqual(before);
   expect(before).toEqual(expect.objectContaining({ shares: [expect.objectContaining({ v: 4000 })] }));
+});
+
+it("can take the account of a broker that is no longer connected", async () => {
+  mockStore.set("kite_linked_account_id", "z");
+  mockSyncing = [];
+  await linkGroww("z");
+  expect(growwFills("z")).toBe(true);
+});
+
+it("never saves into a closed account, or offers one", async () => {
+  await applyCheck(await checkWithViveka("g"));
+  const open = await checkWithViveka("g");
+  mockDb.exec("UPDATE financial_accounts SET closed_at = '2026-07-02' WHERE id = 'g'"); // is_active stays 1
+  const before = values();
+  says({ holdings: [share({ price: 95 })] });
+  await expect(checkWithViveka("g")).rejects.toThrow("closed or deleted");
+  await expect(applyCheck(open)).rejects.toThrow("closed or deleted");
+  expect(values()).toEqual(before);
+  expect((await getDematAccountsForPicker()).map((a) => a.id)).toEqual(["z"]);
 });

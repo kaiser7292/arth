@@ -1,7 +1,7 @@
 import * as Crypto from "expo-crypto";
 
 import { askHoldings, openViveka, vivekaStatus, type VivekaStatus } from "../modules/arth-viveka";
-import { getAllLinkedAccounts, getBrokerLinkedAccount, setBrokerLinkedAccount, brokerName } from "@/services/broker-link";
+import { getAllLinkedAccounts, getBrokerLinkedAccount, setBrokerLinkedAccount, brokerName, type Broker } from "@/services/broker-link";
 import { addOrUpdateFundSnapshot, addOrUpdateSnapshot, getLatestFundSnapshot, getLatestSnapshot, saveBrokerSnapshot } from "@/services/financial-account";
 import { bumpDataVersion } from "@/services/settings";
 import { settingsStorage } from "@/services/storage";
@@ -172,14 +172,25 @@ export function growwInvested(holdings: GrowwHolding[]): number {
   return holdings.reduce((sum, h) => sum + h.qty * h.avg, 0);
 }
 
-/** Another broker already filling this account, by name. Two sources writing one account would overwrite each other each day. */
-export function otherBrokerOf(accountId: string): string | null {
-  const other = getAllLinkedAccounts().find((l) => l.accountId === accountId && l.broker !== "groww");
-  return other ? brokerName(other.broker) : null;
+/**
+ * Accounts another broker fills, with its name. Two sources writing one account would overwrite each other each day.
+ * A broker keeps its account after a disconnect, so only the ones Arth still syncs count.
+ */
+export async function filledByOthers(): Promise<Record<string, string>> {
+  const { getConnectedBrokers } = await import("@/services/broker-sync");
+  const syncing: Broker[] = await getConnectedBrokers();
+  return Object.fromEntries(getAllLinkedAccounts().filter((l) => syncing.includes(l.broker)).map((l) => [l.accountId, brokerName(l.broker)]));
 }
 
-export function linkGroww(accountId: string): void {
-  const other = otherBrokerOf(accountId);
+/** The same rule from the other side: a broker's own account picker mustn't take the account Viveka fills. */
+export function growwFills(accountId: string): boolean {
+  return getBrokerLinkedAccount("groww") === accountId && vivekaStatus() !== "none";
+}
+
+export const GROWW_FILLS = ["Already in use", "Groww's shares from Viveka fill this account. Choose another one."] as const;
+
+export async function linkGroww(accountId: string): Promise<void> {
+  const other = (await filledByOthers())[accountId];
   if (other) throw new Error(`${other} already fills this account. Choose another one, or create one for Groww.`);
   if (getBrokerLinkedAccount("groww") !== accountId) forgetShares();
   setBrokerLinkedAccount("groww", accountId);
@@ -216,9 +227,9 @@ export interface CheckResult {
 let held: CheckResult | null = null;
 let asking: Promise<CheckResult> | null = null;
 
-/** The answer just received, if the screen has to be opened again to see it. A failed check isn't kept: checking again retries. */
+/** The answer just received, failed or not, if the screen is rebuilt before it was seen. A tap on Check asks again. */
 export function lastCheck(accountId: string | null): CheckResult | null {
-  return held && !held.error && held.accountId === accountId && Date.now() - held.at < KEEP_MS ? held : null;
+  return held && held.accountId === accountId && Date.now() - held.at < KEEP_MS ? held : null;
 }
 
 export function dismissCheck(): void {
@@ -230,6 +241,8 @@ export function checkUnderWay(): Promise<CheckResult> | null {
 }
 
 async function save(accountId: string, v: VivekaAnswer): Promise<void> {
+  const { isLiveAccount } = await import("@/services/broker-sync");
+  if (!(await isLiveAccount(accountId))) throw new Error("Your Groww account is closed or deleted in Arth. Choose another account.");
   const total = totalOf(v.holdings);
   // Whatever Viveka doesn't know keeps Arth's own last figure, rather than becoming 0.
   if (total != null && v.cash) await saveBrokerSnapshot(accountId, total, v.cash.amount);

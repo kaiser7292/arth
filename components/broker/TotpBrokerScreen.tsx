@@ -10,6 +10,7 @@ import { PortfolioNoMatches, PortfolioSearchSort, PortfolioSection, PortfolioSum
 import { useTheme } from "@/hooks/use-theme";
 import { useAlert } from "@/hooks/use-alert";
 import { saveBrokerSnapshot } from "@/services/financial-account";
+import { GROWW_FILLS, growwFills } from "@/services/viveka-link";
 import { createBrokerAccount, getBrokerLinkedAccount, setBrokerLinkedAccount } from "@/services/broker-link";
 import { getDematAccountsForPicker } from "@/services/kite-connect";
 import type { PortfolioRow } from "@/services/portfolio-rows";
@@ -112,6 +113,7 @@ export function TotpBrokerScreen({ driver }: { driver: TotpBrokerDriver }) {
   };
 
   const handlePickAccount = (id: string) => {
+    if (growwFills(id)) return alert(...GROWW_FILLS);
     setLinkedAccountId(id);
     setBrokerLinkedAccount(broker, id);
     setShowAccountPicker(false);

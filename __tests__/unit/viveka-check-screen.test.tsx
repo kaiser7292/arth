@@ -5,12 +5,15 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 let mockGo: string | undefined = "1";
 let mockLinked: string | null = "g";
 const mockAlert = jest.fn();
+const mockAccounts = jest.fn();
+let mockUnder: Promise<unknown> | null = null;
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ go: mockGo }),
   useFocusEffect: (cb: () => void) => require("react").useEffect(cb, [cb]),
 }));
+jest.mock("@/hooks/use-color-scheme", () => ({ useColorScheme: () => ({ colorScheme: "light", colors: {} }) }));
 jest.mock("@/hooks/use-alert", () => ({ useAlert: () => mockAlert }));
-jest.mock("@/services/kite-connect", () => ({ getDematAccountsForPicker: async () => [{ id: "g", label: "Groww" }, { id: "z", label: "Zerodha" }] }));
+jest.mock("@/services/kite-connect", () => ({ getDematAccountsForPicker: () => mockAccounts() }));
 const mockCreate = jest.fn(async () => "g");
 jest.mock("@/services/broker-link", () => ({ getBrokerLinkedAccount: () => mockLinked, createBrokerAccount: () => mockCreate() }));
 const mockCheck = jest.fn();
@@ -20,13 +23,13 @@ jest.mock("@/services/viveka-link", () => ({
   ERROR_TEXT: { busy: "Viveka is still busy. Try again in a minute." },
   checkWithViveka: (id: string) => mockCheck(id),
   applyCheck: (r: unknown) => mockApply(r),
-  checkUnderWay: () => null,
+  checkUnderWay: () => mockUnder,
   dismissCheck: () => { mockHeld = null; },
   getGrowwLastSynced: () => null,
   lastCheck: () => mockHeld,
-  linkGroww: (id: string) => { mockLinked = id; },
+  linkGroww: async (id: string) => { mockLinked = id; },
   openViveka: jest.fn(),
-  otherBrokerOf: (id: string) => (id === "z" ? "Zerodha" : null),
+  filledByOthers: async () => ({ z: "Zerodha" }),
   stopViveka: () => { mockLinked = null; },
   totalOf: (h: { qty: number; price: number | null }[]) => (h.some((x) => x.price == null) ? null : h.reduce((s, x) => s + x.qty * (x.price ?? 0), 0)),
   vivekaStatus: () => "ready",
@@ -41,7 +44,9 @@ beforeEach(() => {
   mockGo = "1";
   mockLinked = "g";
   mockHeld = null;
+  mockUnder = null;
   jest.clearAllMocks();
+  mockAccounts.mockImplementation(async () => [{ id: "g", label: "Groww" }, { id: "z", label: "Zerodha" }]);
   mockApply.mockImplementation(async (r: object) => ({ ...r, saved: true }));
 });
 
@@ -97,4 +102,29 @@ it("first use: picks an account no other broker fills, then checks", async () =>
   await act(async () => { fireEvent.press(screen.getByText("Groww")); });
   await waitFor(() => expect(mockCheck).toHaveBeenCalledWith("g"));
   await screen.findByText("First check");
+});
+
+it("says when the accounts couldn't load, instead of offering to create one", async () => {
+  mockLinked = null;
+  mockAccounts.mockRejectedValueOnce(new Error("locked"));
+  render(<VivekaCheckScreen />);
+  await screen.findByText("Couldn't load your accounts");
+  expect(screen.queryByText("Create a Groww account")).toBeNull();
+  fireEvent.press(screen.getByText("Try again"));
+  await screen.findByText("Create a Groww account");
+});
+
+it("a rebuilt screen still says why the check it joined failed", async () => {
+  mockUnder = Promise.reject(new Error("The account is closed"));
+  render(<VivekaCheckScreen />);
+  await waitFor(() => expect(mockAlert).toHaveBeenCalledWith("Couldn't check", "The account is closed"));
+});
+
+it("opening Viveka drops the old answer, so it can't be saved after a correction there", async () => {
+  mockCheck.mockResolvedValue(result());
+  render(<VivekaCheckScreen />);
+  await screen.findByText("Update Arth");
+  fireEvent.press(screen.getByText("Open Viveka"));
+  await waitFor(() => expect(screen.queryByText("Update Arth")).toBeNull());
+  expect(screen.getByText("Check now")).toBeTruthy();
 });
