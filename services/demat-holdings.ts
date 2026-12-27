@@ -89,7 +89,9 @@ export function getHoldingsForAccount(accountId: string): AccountHoldings[] {
   }
   if (getBrokerLinkedAccount("groww") === accountId) {
     const stocks = getCachedGrowwHoldings() ?? [];
-    out.push(holdings("groww", stocks.map(growwHoldingRow), growwInvested(stocks), getGrowwLastSynced(), "/investments/viveka-check"));
+    // A share without a price is in the cost but not the value: showing both would read as a loss.
+    const invested = stocks.some((h) => h.price == null) ? null : growwInvested(stocks);
+    out.push(holdings("groww", stocks.map(growwHoldingRow), invested, getGrowwLastSynced(), "/investments/viveka-check"));
   }
   if (getBrokerLinkedAccount("zebpay") === accountId) {
     out.push(holdings("zebpay", getZebpayCache().balances.map(zebpayBalanceRow), null, getZebpayLastSynced(), "/settings/zebpay-connect"));

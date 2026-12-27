@@ -105,7 +105,8 @@ it("keeps Arth's own cash when Viveka doesn't know it, and saves no value withou
   says({ holdings: [share(), share({ symbol: "BBB", price: null, price_date: null })] });
   await applyCheck(await checkWithViveka("g"));
   expect([values().shares, values().cash.at(-1)!.v, getCachedGrowwHoldings()!.length]).toEqual([shares, 820, 2]);
-  expect(getHoldingsForAccount("g")[0].rows).toHaveLength(2);
+  const shown = getHoldingsForAccount("g")[0];
+  expect([shown.rows.length, shown.invested]).toEqual([2, null]); // no false loss from the share without a price
 });
 
 it("keeps the answer when the screen is rebuilt behind the app lock", async () => {
