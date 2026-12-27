@@ -1,7 +1,7 @@
 import * as Crypto from "expo-crypto";
 
 import { askHoldings, openViveka, vivekaStatus, type VivekaStatus } from "../modules/arth-viveka";
-import { getAllLinkedAccounts, getBrokerLinkedAccount, setBrokerLinkedAccount, brokerName, type Broker } from "@/services/broker-link";
+import { getAllLinkedAccounts, getBrokerLinkedAccount, setBrokerLinkedAccount, brokerName, unlinkBroker, type Broker } from "@/services/broker-link";
 import { addOrUpdateFundSnapshot, addOrUpdateSnapshot, getLatestFundSnapshot, getLatestSnapshot, saveBrokerSnapshot } from "@/services/financial-account";
 import { bumpDataVersion } from "@/services/settings";
 import { settingsStorage } from "@/services/storage";
@@ -192,6 +192,8 @@ export const GROWW_FILLS = ["Already in use", "Groww's shares from Viveka fill t
 export async function linkGroww(accountId: string): Promise<void> {
   const other = (await filledByOthers())[accountId];
   if (other) throw new Error(`${other} already fills this account. Choose another one, or create one for Groww.`);
+  // A disconnected broker's old link would fill this account again the day it is reconnected.
+  for (const l of getAllLinkedAccounts()) if (l.accountId === accountId && l.broker !== "groww") unlinkBroker(l.broker);
   if (getBrokerLinkedAccount("groww") !== accountId) forgetShares();
   setBrokerLinkedAccount("groww", accountId);
 }
@@ -226,6 +228,7 @@ export interface CheckResult {
 /** Kept here, not on the screen: coming back from Viveka can put the app lock in front and rebuild the screen. */
 let held: CheckResult | null = null;
 let asking: Promise<CheckResult> | null = null;
+let seen: CheckResult | null = null;
 
 /** The answer just received, failed or not, if the screen is rebuilt before it was seen. A tap on Check asks again. */
 export function lastCheck(accountId: string | null): CheckResult | null {
@@ -234,6 +237,16 @@ export function lastCheck(accountId: string | null): CheckResult | null {
 
 export function dismissCheck(): void {
   held = null;
+}
+
+/** The screen is showing this answer. */
+export function markSeen(result: CheckResult): void {
+  seen = result;
+}
+
+/** A tap on Check elsewhere asks afresh, unless an answer came in behind the app lock and was never seen. */
+export function dismissSeen(): void {
+  if (!asking && held === seen) held = null;
 }
 
 export function checkUnderWay(): Promise<CheckResult> | null {

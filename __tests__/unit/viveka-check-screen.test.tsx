@@ -28,6 +28,7 @@ jest.mock("@/services/viveka-link", () => ({
   getGrowwLastSynced: () => null,
   lastCheck: () => mockHeld,
   linkGroww: async (id: string) => { mockLinked = id; },
+  markSeen: jest.fn(),
   openViveka: jest.fn(),
   filledByOthers: async () => ({ z: "Zerodha" }),
   stopViveka: () => { mockLinked = null; },

@@ -17,6 +17,7 @@ import {
   getGrowwLastSynced,
   lastCheck,
   linkGroww,
+  markSeen,
   openViveka,
   stopViveka,
   totalOf,
@@ -55,6 +56,10 @@ export default function VivekaCheckScreen() {
       live.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (result && accounts) markSeen(result);
+  }, [result, accounts]);
 
   const failedCheck = useCallback((e: unknown) => alert("Couldn't check", e instanceof Error ? e.message : "Try again."), [alert]);
 

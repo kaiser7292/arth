@@ -35,9 +35,10 @@ jest.mock("../../modules/arth-viveka", () => ({ askHoldings: (r: string) => mock
 jest.mock("expo-crypto", () => ({ randomUUID: () => require("node:crypto").randomUUID() }));
 
 import { runMigrations } from "../../database/migrations";
-import { getDematAccountsForPicker } from "../../services/kite-connect";
+import { getAllLinkedAccounts } from "../../services/broker-link";
+import { findLinkedAccountByKiteUserId, getDematAccountsForPicker } from "../../services/kite-connect";
 import { getHoldingsForAccount } from "../../services/demat-holdings";
-import { applyCheck, checkUnderWay, checkWithViveka, getCachedGrowwHoldings, growwFills, lastCheck, linkGroww, stopViveka } from "../../services/viveka-link";
+import { applyCheck, checkUnderWay, checkWithViveka, getCachedGrowwHoldings, dismissSeen, growwFills, lastCheck, markSeen, linkGroww, stopViveka } from "../../services/viveka-link";
 
 const U = "default-user";
 const share = (k: Record<string, unknown> = {}) => ({ symbol: "AAA", name: "Aaa Ltd", qty: 50, avg: 50, price: 81, prev: 80, price_date: "2026-07-01", ...k });
@@ -153,6 +154,9 @@ it("can take the account of a broker that is no longer connected", async () => {
   mockSyncing = [];
   await linkGroww("z");
   expect(growwFills("z")).toBe(true);
+  // Reconnected later, it asks for an account instead of writing into Groww's.
+  expect(getAllLinkedAccounts()).toEqual([{ broker: "groww", accountId: "z" }]);
+  expect(await findLinkedAccountByKiteUserId("Z1")).toBeNull();
 });
 
 it("never saves into a closed account, or offers one", async () => {
@@ -165,4 +169,13 @@ it("never saves into a closed account, or offers one", async () => {
   await expect(applyCheck(open)).rejects.toThrow("closed or deleted");
   expect(values()).toEqual(before);
   expect((await getDematAccountsForPicker()).map((a) => a.id)).toEqual(["z"]);
+});
+
+it("a new tap on Check drops an answer you saw, but not one you never did", async () => {
+  const r = await checkWithViveka("g");
+  dismissSeen();
+  expect(lastCheck("g")).toBe(r);
+  markSeen(r);
+  dismissSeen();
+  expect(lastCheck("g")).toBeNull();
 });

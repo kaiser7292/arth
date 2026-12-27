@@ -40,6 +40,13 @@ export function getAllLinkedAccounts(): { broker: Broker; accountId: string }[] 
   return [...(kite ? [{ broker: "kite" as const, accountId: kite }] : []), ...linkedAccounts()];
 }
 
+/** Forget which account a broker filled: its next sync asks again. */
+export function unlinkBroker(broker: Broker): void {
+  if (broker !== "kite") return setBrokerLinkedAccount(broker, null);
+  const { clearLinkedAccountId } = require("@/services/kite-connect") as typeof import("@/services/kite-connect");
+  clearLinkedAccountId();
+}
+
 /** Groww has no connection of its own: its shares come from the companion app (services/viveka-link.ts). */
 export type Broker = "kite" | LinkedBroker;
 

@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Button, Card, Text } from "@/components/ui";
-import { checkUnderWay, dismissCheck, getGrowwLastSynced, openViveka, vivekaStatus } from "@/services/viveka-link";
+import { dismissSeen, getGrowwLastSynced, openViveka, vivekaStatus } from "@/services/viveka-link";
 import { formatRelativeDateTime } from "@/utils/date";
 
 /** Groww's shares, asked from the companion app. Draws nothing unless that app is on this phone. */
@@ -20,7 +20,7 @@ export function VivekaCard() {
 
   const check = () => {
     // A tap always asks afresh: an answer from a minute ago may be from before you corrected Viveka.
-    if (!checkUnderWay()) dismissCheck();
+    dismissSeen();
     router.push({ pathname: "/investments/viveka-check", params: { go: "1" } });
   };
 

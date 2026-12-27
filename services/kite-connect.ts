@@ -2,6 +2,7 @@ import { NO_DAY_ORDERS, tallyDayOrders, type DayOrderTally } from '@/services/ki
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { settingsStorage } from '@/services/storage';
+import { getBrokerLinkedAccount } from '@/services/broker-link';
 import { getDatabase } from '@/database';
 import { DEFAULT_USER_ID } from '@/constants/app';
 import { logger } from '@/utils/logger';
@@ -300,6 +301,10 @@ export function setLinkedAccountId(id: string): void {
   settingsStorage.set(MMKV_LINKED_ACCOUNT, id);
 }
 
+export function clearLinkedAccountId(): void {
+  settingsStorage.delete(MMKV_LINKED_ACCOUNT);
+}
+
 /**
  * Auto-match: find a demat account whose account_number or account_identifier
  * contains the Kite user_id (e.g. "ZA1234"). Returns null if no match.
@@ -321,7 +326,8 @@ export async function findLinkedAccountByKiteUserId(kiteUserId: string): Promise
     pattern,
     pattern,
   );
-  return row?.id ?? null;
+  // Never the account Groww was given: that one is filled from Viveka.
+  return row && row.id !== getBrokerLinkedAccount('groww') ? row.id : null;
 }
 
 /** All open demat/investment accounts — used for the manual link picker. Closing an account leaves is_active at 1. */
