@@ -26,6 +26,7 @@ import {
   PortfolioSummary,
   usePortfolioView,
 } from "../../components/portfolio/PortfolioList";
+import { ListToolbar } from "../../components/ui/ListToolbar";
 import type { PortfolioRow } from "../../services/portfolio-rows";
 
 const rows: PortfolioRow[] = [
@@ -75,6 +76,34 @@ describe("PortfolioList", () => {
     fireEvent.press(getByText("P&L % (lowest first)"));
     expect(titles(getAllByText)).toEqual(["HDFC Nifty 50", "ICICI ELSS", "Mirae ELSS"]);
     expect(JSON.parse(mockStorage.get("portfolio_sort:test")!)).toEqual({ key: "pnlPct", dir: "asc" });
+  });
+
+  it("one sort on shows its own × and no Clear all", () => {
+    const { getByLabelText, getByText, queryByText } = render(<Harness />);
+    fireEvent.press(getByLabelText("Sort"));
+    fireEvent.press(getByText("P&L (highest first)"));
+    expect(getByText("Sorted: P&L (highest first)")).toBeTruthy();
+    expect(queryByText("Clear all")).toBeNull();
+    fireEvent.press(getByText("Sorted: P&L (highest first)"));
+    expect(queryByText("Sorted: P&L (highest first)")).toBeNull();
+  });
+
+  it("Clear all shows once two things are on", () => {
+    const chips = [{ key: "a", label: "Food", onRemove: jest.fn() }, { key: "b", label: "Travel", onRemove: jest.fn() }];
+    const { getByText, queryByText, rerender } = render(<ListToolbar chips={chips} />);
+    expect(getByText("Clear all")).toBeTruthy();
+    rerender(<ListToolbar chips={chips.slice(0, 1)} />);
+    expect(queryByText("Clear all")).toBeNull();
+  });
+
+  it("shows a sync button beside sort only when the list can sync", () => {
+    const onPress = jest.fn();
+    const props = { query: "", onQuery: jest.fn(), sort: { key: "value" as const, dir: "desc" as const }, onSort: jest.fn() };
+    const { getByLabelText, queryByLabelText, rerender } = render(<PortfolioSearchSort {...props} sync={{ label: "Open Groww to sync", onPress }} />);
+    fireEvent.press(getByLabelText("Open Groww to sync"));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    rerender(<PortfolioSearchSort {...props} />);
+    expect(queryByLabelText("Open Groww to sync")).toBeNull();
   });
 
   it("summary shows current, invested, P&L and funds, and hides what is missing", () => {

@@ -847,7 +847,7 @@ Split expenses don't offer Undo (restoring one wouldn't bring back its Hisaab en
 
 ## The toolbar: search, filter, sort, group by
 
-Long lists all have the same bar: a search box, then icons for **Filter**, **Sort** and **Group by**. An icon turns coloured with a dot when it's in use, and the line under the bar says what's on. Tap × on anything there to undo just that, or **Clear all**. A list leaves out a tool it has no use for, and the others stay in the same order.
+Long lists all have the same bar: a search box, then icons for **Filter**, **Sort** and **Group by**. An icon turns coloured with a dot when it's in use, and the line under the bar says what's on. Tap × on anything there to undo just that, or **Clear all** when two or more are on. A list leaves out a tool it has no use for, and the others stay in the same order.
 
 **Group by** puts rows under headings, each with how many there are and what they add up to. Transactions can group by date, month, category, merchant, account, payment mode or person. On the Credits tab, category becomes **Type**. Transfers group by date, month, from account or to account. Each list remembers how you sorted and grouped it.
 

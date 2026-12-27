@@ -89,11 +89,13 @@ export function PortfolioSearchSort({
   onQuery,
   sort,
   onSort,
+  sync,
 }: {
   query: string;
   onQuery: (q: string) => void;
   sort: SortState;
   onSort: (sort: SortState) => void;
+  sync?: { label: string; onPress: () => void };
 }) {
   return (
     <ListToolbar
@@ -112,6 +114,7 @@ export function PortfolioSearchSort({
           onSort({ key: key as SortKey, dir: dir as SortState['dir'] });
         },
       }}
+      sync={sync}
     />
   );
 }

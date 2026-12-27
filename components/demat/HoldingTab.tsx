@@ -73,6 +73,8 @@ export function HoldingTab({ holdings }: { holdings: AccountHoldings[] }) {
   const ofKind = (rows: PortfolioRow[]) => (!mixed || kind === "all" ? rows : rows.filter((r) => (kind === "funds" ? !!r.fund : !r.fund)));
   const shown = holdings.map((h) => ({ ...h, rows: view(ofKind(h.rows)) })).filter((h) => h.rows.length > 0);
   const several = holdings.length > 1;
+  const only = several ? null : holdings[0];
+  const onlySynced = only ? syncedAt(only.lastSynced) : "";
 
   return (
     <View style={{ paddingTop: 16 }}>
@@ -83,7 +85,7 @@ export function HoldingTab({ holdings }: { holdings: AccountHoldings[] }) {
         return (
           <Card key={h.broker} className="mx-4 mb-3">
             {several ? (
-              // Two brokers: each card carries its own sync time, so the row under search stays short.
+              // Two brokers: each card carries its own sync time, so search has no sync button.
               <View className="flex-row items-center justify-between mb-2">
                 <Text className="text-label font-semibold uppercase tracking-wider text-muted-foreground">{h.brokerLabel}</Text>
                 <SyncLink holdings={h} />
@@ -125,19 +127,25 @@ export function HoldingTab({ holdings }: { holdings: AccountHoldings[] }) {
         );
       })}
 
-      <PortfolioSearchSort query={query} onQuery={setQuery} sort={sort} onSort={chooseSort} />
+      <PortfolioSearchSort
+        query={query}
+        onQuery={setQuery}
+        sort={sort}
+        onSort={chooseSort}
+        // When it last synced is on the card at the top of the screen, so this is only the button.
+        sync={only ? { label: `Open ${only.brokerLabel} to sync${onlySynced ? `, last synced ${onlySynced}` : ""}`, onPress: () => router.push(only.route) } : undefined}
+      />
 
-      {/* Stocks / Funds, and when the broker last synced (tap to open it and sync). */}
       {/* Chips, not underlined words: right under the page tabs, those read as a second row of tabs. */}
-      <View className="flex-row items-center pl-4 pr-2 py-1 border-b border-border" style={{ gap: 8, minHeight: 44 }}>
-        {mixed
-          ? (["all", "stocks", "funds"] as Kind[]).map((k) => (
-              <Chip key={k} label={KIND_LABEL[k]} on={kind === k} onPress={() => setKind(k)} />
-            ))
-          : null}
-        <View className="flex-1" />
-        {several ? null : <SyncLink holdings={holdings[0]} />}
-      </View>
+      {mixed ? (
+        <View className="flex-row items-center px-4 py-1 border-b border-border" style={{ gap: 8, minHeight: 44 }}>
+          {(["all", "stocks", "funds"] as Kind[]).map((k) => (
+            <Chip key={k} label={KIND_LABEL[k]} on={kind === k} onPress={() => setKind(k)} />
+          ))}
+        </View>
+      ) : (
+        <View className="border-b border-border pt-1" />
+      )}
 
       {shown.length === 0 ? <PortfolioNoMatches query={query} /> : null}
       {shown.map((h) => (

@@ -43,6 +43,8 @@ export interface ListToolbarProps<S extends string = string, G extends string = 
   filter?: { onPress: () => void; activeCount: number; showCount?: boolean };
   sort?: ToolbarChoice<S>;
   group?: ToolbarChoice<G>;
+  /** A list that comes from a broker: fetches it again. Last in the row, beside sort. */
+  sync?: { label: string; onPress: () => void };
   /** What's on, each with its own ×. A changed sort and group are added to these. */
   chips?: ToolbarChip[];
   onClearAll?: () => void;
@@ -112,6 +114,7 @@ export function ListToolbar<S extends string = string, G extends string = string
   filter,
   sort,
   group,
+  sync,
   chips = [],
   onClearAll,
   action,
@@ -193,6 +196,7 @@ export function ListToolbar<S extends string = string, G extends string = string
         )}
         {sort && !(filter && sort.inSheet) && <ToolButton icon="swap-vertical-outline" label="Sort" active={sortOn} onPress={() => setSheet("sort")} />}
         {group && !(filter && group.inSheet) && <ToolButton icon="layers-outline" label="Group by" active={groupOn} onPress={() => setSheet("group")} />}
+        {sync && <ToolButton icon="sync-outline" label={sync.label} active={false} onPress={sync.onPress} />}
       </View>
 
       {(all.length > 0 || action) &&
@@ -249,7 +253,8 @@ export function ListToolbar<S extends string = string, G extends string = string
                 <Chip variant="removable" label={chip.label} onPress={chip.onRemove} />
               </View>
             ))}
-            {all.length > 0 && (
+            {/* One thing on: its own × already clears it. */}
+            {all.length > 1 && (
               <Pressable onPress={clearAll} hitSlop={8} className="mr-3 mb-2 justify-center" style={{ minHeight: 36 }} accessibilityRole="button">
                 <Text className="text-meta font-semibold" style={{ color: theme.primary }}>Clear all</Text>
               </Pressable>
