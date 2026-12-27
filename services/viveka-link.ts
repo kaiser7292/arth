@@ -9,7 +9,7 @@ import { todayIso } from "@/utils/local-date";
 
 /**
  * Groww has no connection of its own in Arth. The companion app Viveka, on the same phone, knows those shares, so Arth asks it
- * when you tap Check: it compares the answer with what Arth has, saves by itself when they match, and asks first when they don't.
+ * when you tap Sync or Check: it compares the answer with what Arth has, saves by itself when they match, and asks first when they don't.
  */
 
 const HOLDINGS_CACHE = "groww_holdings_cache";
@@ -298,6 +298,20 @@ export async function applyCheck(result: CheckResult): Promise<CheckResult> {
   if (getBrokerLinkedAccount("groww") !== result.accountId) throw new Error("The account changed. Check again.");
   await save(result.accountId, result.answer);
   return (held = { ...result, saved: true });
+}
+
+/** Groww is brought in by Sync: linked, and Viveka is on this phone. Without Viveka its value is typed in again. */
+export function growwSyncs(): boolean {
+  return !!getBrokerLinkedAccount("groww") && vivekaStatus() !== "none";
+}
+
+/**
+ * Sync's turn for Groww. An answer that came in behind the app lock and was never seen is used rather than asking twice;
+ * otherwise it asks afresh.
+ */
+export async function checkForSync(accountId: string): Promise<CheckResult> {
+  dismissSeen();
+  return lastCheck(accountId) ?? checkWithViveka(accountId);
 }
 
 export { openViveka, vivekaStatus, type VivekaStatus };

@@ -54,7 +54,7 @@ Fixed deposits that have matured or been closed drop off this screen and out of 
 
 ## Sync, and see how it moved
 
-Tap **Sync** next to your total on the Investments screen. Zerodha, Angel One and Zebpay fetch on their own. For anything else, like an account you track by hand, Arth asks for its holdings value and idle funds, filled in from the last time. Change what's changed or carry on; clear both boxes to skip one. You can sync as often as you like: a new sync the same day replaces that day's values.
+Tap **Sync** next to your total on the Investments screen. Zerodha, Angel One, Upstox, Dhan and Zebpay fetch on their own, and Groww comes from Viveka once you link it. For anything else, like an account you track by hand, Arth asks for its holdings value and idle funds, filled in from the last time. Change what's changed or carry on; clear both boxes to skip one. You can sync as often as you like: a new sync the same day replaces that day's values.
 
 You then see how much your investments went up or down since their last value, all together and one by one. Money you moved in or out in that time isn't counted as a gain or a loss. Anything you skipped is left out and says so. Fixed deposits and pension aren't included, because they don't change with the market each day.
 
@@ -78,13 +78,13 @@ When you tap **+** (Add investment) on the Investments screen, you pick one of t
 
 ### Groww, through Viveka
 
-If the companion app **Viveka** is on the same Android phone, Investments shows **Groww from Viveka**. Tap **Check now**, pick your Groww account, and Arth asks Viveka for your Groww shares and cash.
+If the companion app **Viveka** is on the same Android phone, Investments can bring in your Groww shares and cash from it. Link it once in **Settings → Connections → Groww** and pick your Groww account. From then on **Sync** asks Viveka too, after your other brokers, and no longer asks you to type Groww's value. Viveka opens for a moment while it answers.
 
 - **First check:** Arth shows its own total beside Viveka's. Nothing is saved until you tap **Update Arth**.
-- **After that:** when the shares, average cost and cash match, today's value is saved by itself. When something differs, you see each difference first.
+- **After that:** when the shares, average cost and cash match, today's value is saved by itself. When something differs, the sync says so and saves nothing for Groww: tap **See** to look at each difference, then **Update Arth**.
 - **If Viveka can't answer,** nothing in Arth changes.
 
-The answer goes from one app to the other on your phone, never over the internet. To end it, open the same screen and tap **Stop using Viveka**. Values already saved stay.
+The answer goes from one app to the other on your phone, never over the internet. To end it, open Groww in Connections and tap **Stop using Viveka**. Values already saved stay.
 
 ## Add a fixed deposit
 

@@ -30,13 +30,16 @@ jest.mock("react-native-mmkv", () => ({
 
 let mockSyncing: string[] = [];
 jest.mock("../../services/broker-sync", () => ({ ...jest.requireActual("../../services/broker-sync"), getConnectedBrokers: async () => mockSyncing }));
+let mockStatus = "ready";
 let mockReply: (request: string) => Promise<string | null>;
-jest.mock("../../modules/arth-viveka", () => ({ askHoldings: (r: string) => mockReply(r), openViveka: jest.fn(), vivekaStatus: () => "ready" }));
+jest.mock("../../modules/arth-viveka", () => ({ askHoldings: (r: string) => mockReply(r), openViveka: jest.fn(), vivekaStatus: () => mockStatus }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => require("node:crypto").randomUUID() }));
 
 import { runMigrations } from "../../database/migrations";
 import { getAllLinkedAccounts } from "../../services/broker-link";
 import { findLinkedAccountByKiteUserId, getDematAccountsForPicker } from "../../services/kite-connect";
+import { getLastSyncRun, syncAllBrokers } from "../../services/broker-sync";
+import { getSyncAccounts } from "../../services/investment-sync-review";
 import { getHoldingsForAccount } from "../../services/demat-holdings";
 import { applyCheck, checkUnderWay, checkWithViveka, getCachedGrowwHoldings, dismissSeen, growwFills, lastCheck, markSeen, linkGroww, stopViveka } from "../../services/viveka-link";
 
@@ -63,6 +66,7 @@ beforeEach(async () => {
   `);
   stopViveka();
   mockSyncing = ["kite"];
+  mockStatus = "ready";
   await linkGroww("g");
   says();
 });
@@ -178,4 +182,71 @@ it("a new tap on Check drops an answer you saw, but not one you never did", asyn
   markSeen(r);
   dismissSeen();
   expect(lastCheck("g")).toBeNull();
+});
+
+describe("Sync", () => {
+  const growwAsked = async () => (await getSyncAccounts(U)).find((a) => a.id === "g")!.broker === null;
+
+  it("brings in Groww by itself when it matches, and never asks for its value", async () => {
+    await applyCheck(await checkWithViveka("g"));
+    markSeen(lastCheck("g")!);
+    says({ holdings: [share({ price: 90 })] });
+    expect(await syncAllBrokers()).toEqual([{ broker: "groww", status: "saved", portfolio: 4500, fund: 820 }]);
+    expect(values().shares.at(-1)!.v).toBe(4500);
+    expect(await growwAsked()).toBe(false);
+    expect((await getLastSyncRun())!.brokers).toEqual(["groww"]);
+  });
+
+  it("says what differs and saves nothing until Update Arth", async () => {
+    await applyCheck(await checkWithViveka("g"));
+    markSeen(lastCheck("g")!);
+    const before = values();
+    says({ holdings: [share({ qty: 10 })] });
+    expect(await syncAllBrokers()).toEqual([{ broker: "groww", status: "differs", count: 1 }]);
+    expect(values()).toEqual(before);
+    expect(lastCheck("g")!.differences).toHaveLength(1); // "See" shows this answer without asking again
+  });
+
+  it("uses an answer the app lock hid instead of opening Viveka twice", async () => {
+    await applyCheck(await checkWithViveka("g"));
+    markSeen(lastCheck("g")!);
+    const asks = jest.fn(mockReply);
+    mockReply = asks;
+    await syncAllBrokers();
+    await syncAllBrokers(); // the screen was rebuilt before showing it
+    expect(asks).toHaveBeenCalledTimes(1);
+    markSeen(lastCheck("g")!);
+    await syncAllBrokers(); // Sync again
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't open Viveka once the screen is left, or when Groww isn't linked", async () => {
+    const asks = jest.fn(mockReply);
+    mockReply = asks;
+    expect(await syncAllBrokers(() => false)).toEqual([]);
+    stopViveka();
+    expect(await syncAllBrokers()).toEqual([]);
+    expect(asks).not.toHaveBeenCalled();
+    expect(await growwAsked()).toBe(true);
+  });
+
+  it("asks for the value again without Viveka, and says why when it fails", async () => {
+    mockStatus = "none";
+    expect(await syncAllBrokers()).toEqual([]);
+    expect(await growwAsked()).toBe(true);
+    mockStatus = "old";
+    expect((await syncAllBrokers())[0]).toMatchObject({ status: "failed", message: expect.stringContaining("Update Viveka") });
+    mockStatus = "ready";
+    mockReply = async () => JSON.stringify({ error: "busy" });
+    expect((await syncAllBrokers())[0]).toMatchObject({ status: "failed", message: expect.stringContaining("busy") });
+    mockDb.exec("UPDATE financial_accounts SET closed_at = '2026-07-02' WHERE id = 'g'");
+    expect(await syncAllBrokers()).toEqual([{ broker: "groww", status: "needs_account" }]);
+  });
+
+  it("a share without a price isn't called synced", async () => {
+    says({ holdings: [share(), share({ symbol: "BBB", price: null, price_date: null })] });
+    await applyCheck(await checkWithViveka("g"));
+    markSeen(lastCheck("g")!);
+    expect((await syncAllBrokers())[0]).toMatchObject({ status: "failed", message: expect.stringContaining("no price") });
+  });
 });

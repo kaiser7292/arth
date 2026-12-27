@@ -317,7 +317,7 @@ export default function VivekaCheckScreen() {
             {status !== "none" ? <LinkRow icon="open-outline" title="Open Viveka" onPress={busy ? undefined : visit} /> : null}
             <LinkRow icon="close-circle-outline" title="Stop using Viveka" danger onPress={busy ? undefined : stop} />
           </View>
-          <Text className="text-label text-muted-foreground">Arth asks Viveka only when you tap Check. It goes from one app to the other on this phone, never over the internet.</Text>
+          <Text className="text-label text-muted-foreground">Arth asks Viveka only when you tap Sync or Check. It goes from one app to the other on this phone, never over the internet.</Text>
         </View>
       </ScrollView>
     </ScreenContainer>

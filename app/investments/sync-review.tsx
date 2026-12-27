@@ -3,16 +3,18 @@ import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native"
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, EmptyState, Input, LoadingState, ScreenContainer, SelectSheet, Text, type SelectOption } from "@/components/ui";
-import { growwFills } from "@/services/viveka-link";
-import { createBrokerAccount, linkBrokerAccount } from "@/services/broker-link";
+import { getGrowwLastSynced, growwFills, lastCheck, markSeen } from "@/services/viveka-link";
+import { createBrokerAccount, getBrokerLinkedAccount, linkBrokerAccount } from "@/services/broker-link";
 import { DEFAULT_USER_ID } from "@/constants/app";
 import { useTheme } from "@/hooks/use-theme";
 import {
   SYNC_BROKER_NAMES,
   SYNC_BROKER_ROUTES,
+  growwResult,
   syncAllBrokers,
   syncBroker,
   type BrokerSyncResult,
+  type SyncBroker,
 } from "@/services/broker-sync";
 import {
   getSyncAccounts,
@@ -49,7 +51,7 @@ function sincePhrase(date: string | null, today: string): string {
 }
 
 /**
- * Fetches every connected broker, asks for the value of anything that can't sync, then shows how much
+ * Fetches every connected broker and asks Viveka for Groww, asks for the value of anything that can't sync, then shows how much
  * it all moved. A value left blank is left out of the review, and says so.
  */
 export default function SyncReviewScreen() {
@@ -81,7 +83,7 @@ export default function SyncReviewScreen() {
     setPhase("fetching");
     setFailed(false);
     try {
-      const synced = await syncAllBrokers();
+      const synced = await syncAllBrokers(() => id === run.current);
       // After the sync, because a first Zerodha sync is what finds its linked account.
       const list = await getSyncAccounts(DEFAULT_USER_ID);
       const read = new Map(await Promise.all(list.map(async (a) => [a.id, await readAccountMove(a.id, today)] as const)));
@@ -136,6 +138,33 @@ export default function SyncReviewScreen() {
     }, [showReview]),
   );
 
+  // The review shows Groww's answer, so the next Sync asks afresh. Until then it's kept: the app lock can rebuild this screen.
+  useEffect(() => {
+    if (phase !== "review") return;
+    const shown = lastCheck(getBrokerLinkedAccount("groww"));
+    if (shown) markSeen(shown);
+  }, [phase, results]);
+
+  // Back from Groww's differences: if Arth was updated there, the review counts it.
+  const growwBefore = useRef<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const now = latest.current;
+      if (now.phase !== "review" || !now.results.some((r) => r.broker === "groww" && r.status !== "saved")) return;
+      const accountId = getBrokerLinkedAccount("groww");
+      const kept = lastCheck(accountId);
+      if (!kept?.saved || getGrowwLastSynced() === growwBefore.current) return;
+      const next = now.results.map((r) => (r.broker === "groww" ? growwResult(kept) : r));
+      getSyncAccounts(DEFAULT_USER_ID)
+        .then(async (list) => {
+          setResults(next);
+          setAccounts(list);
+          await showReview(list, next, now.typed);
+        })
+        .catch(() => {});
+    }, [showReview]),
+  );
+
   const manual = accounts.filter((a) => !a.broker);
 
   const saveValues = async () => {
@@ -161,11 +190,17 @@ export default function SyncReviewScreen() {
   // "Link" picks the account right here, then syncs that broker again, instead of sending you to
   // the broker's own screen.
   const NEW_ACCOUNT = "__new__";
-  const [linkFor, setLinkFor] = useState<BrokerSyncResult["broker"] | null>(null);
+  const [linkFor, setLinkFor] = useState<SyncBroker | null>(null);
   const [linkOptions, setLinkOptions] = useState<SelectOption<string>[]>([]);
   const [linking, setLinking] = useState(false);
 
   const fix = async (r: BrokerSyncResult) => {
+    if (r.broker === "groww") {
+      // The check screen has the differences, and choosing the account.
+      growwBefore.current = getGrowwLastSynced();
+      router.push({ pathname: "/investments/viveka-check", params: { go: "1" } });
+      return;
+    }
     if (r.status === "needs_account") {
       const list = await getDematAccountsForPicker().catch(() => []);
       setLinkOptions([
@@ -325,15 +360,17 @@ export default function SyncReviewScreen() {
                       ? "Its login ends every day, so this one needs you"
                       : r.status === "needs_account"
                         ? "Link it to an account to save its value"
-                        : r.status === "failed"
+                        : r.status === "differs"
+                          ? `${r.count} ${r.count === 1 ? "difference" : "differences"} between Arth and Viveka. Nothing is saved until you check.`
+                          : r.status === "failed"
                           ? r.message
                           : ""}
                   </Text>
                 </View>
-                {(r.status === "needs_login" || r.status === "needs_account") && (
+                {(r.status === "needs_login" || r.status === "needs_account" || r.status === "differs") && (
                   <Pressable onPress={() => void fix(r)} disabled={linking} hitSlop={8} accessibilityRole="button">
                     <Text className="text-label font-semibold" style={{ color: theme.primary }}>
-                      {r.status === "needs_login" ? "Log in" : "Link"}
+                      {r.status === "needs_login" ? "Log in" : r.status === "differs" ? "See" : "Link"}
                     </Text>
                   </Pressable>
                 )}

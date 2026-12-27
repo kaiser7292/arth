@@ -1,6 +1,6 @@
 import { getDatabase } from "@/database";
 import { getBrokerLinkedAccount } from "@/services/broker-link";
-import { getConnectedBrokers, type BrokerSyncResult, type SyncBroker } from "@/services/broker-sync";
+import { getConnectedBrokers, type BrokerSyncResult, type SyncSource } from "@/services/broker-sync";
 import { addOrUpdateFundSnapshot, addOrUpdateSnapshot, getActiveAccounts, getLatestFundSnapshot } from "@/services/financial-account";
 import {
   batchInvestmentProducts,
@@ -8,6 +8,7 @@ import {
   withoutFinishedInvestments,
 } from "@/services/investment-accounts";
 import { getLinkedAccountId } from "@/services/kite-connect";
+import { growwSyncs } from "@/services/viveka-link";
 
 /**
  * After a sync: how much each market investment moved since its last value, and all of them together.
@@ -17,8 +18,8 @@ import { getLinkedAccountId } from "@/services/kite-connect";
 export interface SyncAccount {
   id: string;
   name: string;
-  /** The connected broker that fills this account. Null means its value has to be typed in. */
-  broker: SyncBroker | null;
+  /** The connected broker that fills this account, or Groww through Viveka. Null means its value has to be typed in. */
+  broker: SyncSource | null;
   /** Whether to ask for idle funds. A mutual fund or gold holding has none, unless some were recorded. */
   asksFunds: boolean;
 }
@@ -73,11 +74,13 @@ export async function getSyncAccounts(userId: string): Promise<SyncAccount[]> {
   const accounts = withoutFinishedInvestments(like, products).filter((a) => isDematLikeAccount(a, products.get(a.id)));
 
   const connected = await getConnectedBrokers();
-  const linked = new Map<string, SyncBroker>();
+  const linked = new Map<string, SyncSource>();
   for (const broker of connected) {
     const id = broker === "kite" ? getLinkedAccountId() : getBrokerLinkedAccount(broker);
     if (id) linked.set(id, broker);
   }
+  const groww = growwSyncs() ? getBrokerLinkedAccount("groww") : null;
+  if (groww) linked.set(groww, "groww");
   return Promise.all(
     accounts.map(async (a) => {
       const instrument = products.get(a.id)?.instrument;

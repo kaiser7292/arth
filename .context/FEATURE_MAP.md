@@ -77,7 +77,7 @@
 
 ### Groww through Viveka (Android only)
 
-**Where:** `components/investments/VivekaCard.tsx` (the Investments card, drawn only when Viveka is installed and genuine), `app/investments/viveka-check.tsx` (the check: account, differences, Update Arth, Stop).
+**Where:** Investments → Sync (`syncAllBrokers` asks Viveka last, after the direct brokers; never from the background sync), Settings → Connections to link it, `app/investments/viveka-check.tsx` (the check: account, differences, Update Arth, Stop).
 
 **Technical:** `services/viveka-link.ts`, `modules/arth-viveka`. Arth opens Viveka's answer screen with a one-time request number and gets JSON back; both apps check the other's signing certificate. Price moves are never a difference. The first check always asks. A share without a price means no value is saved; unknown cash keeps Arth's own. The pending answer lives in the service, not the screen, because the app lock can rebuild the screen on return.
 

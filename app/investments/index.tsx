@@ -31,7 +31,6 @@ import { Money } from "@/components/ui/Text";
 import { getPeriodTrend, TREND_PERIODS, type PeriodTrend, type TrendPeriod } from "@/services/investment-trend";
 import { averageRate, fdLadder, getIdleCash, type IdleCash } from "@/services/investments-view";
 import { FdLadderCard, GlanceTiles, IdleCashCard } from "@/components/investments/InvestmentCards";
-import { VivekaCard } from "@/components/investments/VivekaCard";
 
 const preloaded = consumeInvestmentsPreload();
 
@@ -410,7 +409,6 @@ export default function InvestmentsListScreen() {
                 ]}
               />
             )}
-            {(view == null || view === "market") && <VivekaCard />}
             {(view == null || view === "market") && (
               <IdleCashCard
                 items={idle}

@@ -5,6 +5,7 @@ import { getKiteCredentials, getLastSynced as getKiteLastSynced, isKiteTokenExpi
 import { getZebpayLastSynced, isZebpayConnected, syncZebpayData } from "@/services/zebpay-connect";
 import { getUpstoxLastSynced, isUpstoxConnected, syncUpstoxData } from "@/services/upstox-connect";
 import { getDhanLastSynced, isDhanConnected, syncDhanData } from "@/services/dhan-connect";
+import { checkForSync, ERROR_TEXT, getGrowwLastSynced, growwSyncs, totalOf, vivekaStatus, type CheckResult } from "@/services/viveka-link";
 
 /**
  * One tap in Investments: fetch each connected broker and save today's snapshot. A broker's trouble
@@ -13,24 +14,31 @@ import { getDhanLastSynced, isDhanConnected, syncDhanData } from "@/services/dha
  */
 export type SyncBroker = "kite" | "angel" | "zebpay" | "upstox" | "dhan";
 
-export const SYNC_BROKER_NAMES: Record<SyncBroker, string> = { kite: "Zerodha", angel: "Angel One", zebpay: "Zebpay", upstox: "Upstox", dhan: "Dhan" };
+/** What Sync brings in: the brokers Arth connects to itself, and Groww, which it asks Viveka for. */
+export type SyncSource = SyncBroker | "groww";
 
-export const SYNC_BROKER_ROUTES: Record<SyncBroker, string> = {
+export const SYNC_BROKER_NAMES: Record<SyncSource, string> = { kite: "Zerodha", angel: "Angel One", zebpay: "Zebpay", upstox: "Upstox", dhan: "Dhan", groww: "Groww" };
+
+export const SYNC_BROKER_ROUTES: Record<SyncSource, string> = {
   kite: "/settings/kite-connect",
   angel: "/settings/angel-connect",
   zebpay: "/settings/zebpay-connect",
   upstox: "/settings/upstox-connect",
   dhan: "/settings/dhan-connect",
+  groww: "/investments/viveka-check",
 };
 
 export type BrokerSyncResult =
-  | { broker: SyncBroker; status: "saved"; portfolio: number; fund: number }
-  | { broker: SyncBroker; status: "needs_login" }
-  | { broker: SyncBroker; status: "needs_account" }
-  | { broker: SyncBroker; status: "failed"; message: string };
+  | { broker: SyncSource; status: "saved"; portfolio: number; fund: number }
+  | { broker: SyncSource; status: "needs_login" }
+  | { broker: SyncSource; status: "needs_account" }
+  /** Groww only: shares or cash don't match Arth, so nothing is saved until you say so. */
+  | { broker: "groww"; status: "differs"; count: number }
+  | { broker: SyncSource; status: "failed"; message: string };
 
 const money = (v: string | number | null | undefined) => (typeof v === "number" ? v : parseFloat(v ?? "") || 0);
 
+/** The brokers Arth reaches by itself, so without Groww: background syncs run from this list, and Viveka must never open unasked. */
 export async function getConnectedBrokers(): Promise<SyncBroker[]> {
   const [kite, angel] = await Promise.all([
     getKiteCredentials().catch(() => null),
@@ -121,20 +129,45 @@ async function alsoSaveTrades(broker: SyncBroker): Promise<void> {
   }
 }
 
-export async function syncAllBrokers(): Promise<BrokerSyncResult[]> {
+export function growwResult(r: CheckResult): BrokerSyncResult {
+  const broker = "groww" as const;
+  if (r.error || !r.answer) return { broker, status: "failed", message: ERROR_TEXT[r.error ?? "failed"] };
+  if (!r.saved) return { broker, status: "differs", count: r.differences.length };
+  const portfolio = totalOf(r.answer.holdings);
+  if (portfolio == null) return { broker, status: "failed", message: "Viveka has no price for one of your shares, so today's value wasn't saved." };
+  return { broker, status: "saved", portfolio, fund: r.answer.cash?.amount ?? 0 };
+}
+
+/** Opens Viveka for a moment to ask it, so only ever from a tap on Sync. */
+async function syncGroww(): Promise<BrokerSyncResult> {
+  try {
+    const accountId = getBrokerLinkedAccount("groww");
+    if (!accountId || !(await isLiveAccount(accountId))) return { broker: "groww", status: "needs_account" };
+    if (vivekaStatus() === "old") return { broker: "groww", status: "failed", message: "Update Viveka on this phone, then sync again." };
+    return growwResult(await checkForSync(accountId));
+  } catch (e) {
+    const message = e instanceof Error && e.message && !e.message.includes("NativeDatabase") ? e.message : "Couldn't save it. Sync again.";
+    return { broker: "groww", status: "failed", message };
+  }
+}
+
+/** `wanted` turns false when the screen has been left: Viveka then isn't opened over whatever you went to. */
+export async function syncAllBrokers(wanted: () => boolean = () => true): Promise<BrokerSyncResult[]> {
   const brokers = await getConnectedBrokers();
   // One at a time: each save is a database transaction, and two at once fail each other.
   const results: BrokerSyncResult[] = [];
   for (const broker of brokers) results.push(await syncBroker(broker));
+  // Last, because it leaves Arth for a moment.
+  if (growwSyncs() && wanted()) results.push(await syncGroww());
   return results;
 }
 
 export interface LastSyncRun {
   /** The newest sync of any connected broker, ISO. */
   at: string;
-  brokers: SyncBroker[];
+  brokers: SyncSource[];
   /** Connected brokers that didn't sync on the day of the newest one, and why (as far as Arth can tell). */
-  behind: { broker: SyncBroker; reason: "needs_login" | "older" }[];
+  behind: { broker: SyncSource; reason: "needs_login" | "older" }[];
 }
 
 const localDay = (iso: string) => {
@@ -144,13 +177,14 @@ const localDay = (iso: string) => {
 
 /** When the brokers last synced, for Investments' value card. Null if none is connected or none has synced. */
 export async function getLastSyncRun(): Promise<LastSyncRun | null> {
-  const brokers = await getConnectedBrokers();
-  const last: Record<SyncBroker, () => string | null> = {
+  const brokers: SyncSource[] = [...(await getConnectedBrokers()), ...(growwSyncs() ? ["groww" as const] : [])];
+  const last: Record<SyncSource, () => string | null> = {
     kite: getKiteLastSynced,
     angel: getAngelLastSynced,
     zebpay: getZebpayLastSynced,
     upstox: getUpstoxLastSynced,
     dhan: getDhanLastSynced,
+    groww: getGrowwLastSynced,
   };
   const times = new Map(brokers.map((b) => [b, last[b]()] as const));
   const at = [...times.values()].filter((t): t is string => !!t && !isNaN(new Date(t).getTime()))
