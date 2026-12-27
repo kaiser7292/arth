@@ -5,6 +5,7 @@ import { getDhanLastSynced, isDhanConnected } from "@/services/dhan-connect";
 import { emailReadingAvailable, getConnectedAddress, getLastCheckAt, isAuthBroken } from "@/services/email/settings";
 import { getKiteCredentials, getLastSynced as getKiteLastSynced, getLinkedAccountId, isKiteTokenExpired } from "@/services/kite-connect";
 import { getUpstoxLastSynced, isUpstoxConnected } from "@/services/upstox-connect";
+import { getGrowwLastSynced, vivekaStatus } from "@/services/viveka-link";
 import { getZebpayLastSynced, isZebpayConnected } from "@/services/zebpay-connect";
 import { formatRelativeDateTime } from "@/utils/date";
 
@@ -13,7 +14,7 @@ import { formatRelativeDateTime } from "@/utils/date";
  * from what's saved on the phone, so opening the screen never calls a broker or an inbox.
  */
 
-export type ConnectionId = "kite" | "angel" | "upstox" | "dhan" | "zebpay" | "email";
+export type ConnectionId = "kite" | "angel" | "upstox" | "dhan" | "zebpay" | "groww" | "email";
 
 /** connected: fine. attention: connected, but something needs the person. off: not set up. */
 export type ConnectionState = "connected" | "attention" | "off";
@@ -51,6 +52,7 @@ const BROKERS: Record<BrokerFacts["id"], { name: string; icon: string; route: st
   upstox: { name: "Upstox", icon: "stats-chart-outline", route: "/settings/upstox-connect", offDetail: "Holdings and funds" },
   dhan: { name: "Dhan", icon: "pulse-outline", route: "/settings/dhan-connect", offDetail: "Holdings and funds" },
   zebpay: { name: "Zebpay", icon: "logo-bitcoin", route: "/settings/zebpay-connect", offDetail: "Crypto balances" },
+  groww: { name: "Groww", icon: "leaf-outline", route: "/investments/viveka-check", offDetail: "Shares and cash, from Viveka on this phone" },
 };
 
 const synced = (iso: string | null, now: Date) => (iso ? `Synced ${formatRelativeDateTime(iso, now)}` : "Not synced yet");
@@ -92,6 +94,9 @@ export async function getConnections(now: Date = new Date()): Promise<Connection
       { id: "dhan", connected: isDhanConnected(), needsLogin: false, linked: !!getBrokerLinkedAccount("dhan"), lastSynced: getDhanLastSynced() },
       { id: "zebpay", connected: isZebpayConnected(), needsLogin: false, linked: !!getBrokerLinkedAccount("zebpay"), lastSynced: getZebpayLastSynced() },
     ];
+    // Only when the companion app is on this phone, or was linked before.
+    const growwLinked = !!getBrokerLinkedAccount("groww");
+    if (growwLinked || vivekaStatus() !== "none") facts.push({ id: "groww", connected: growwLinked, needsLogin: false, linked: growwLinked, lastSynced: getGrowwLastSynced() });
     brokers = facts.map((f) => brokerConnection(f, now));
   }
   const email = emailReadingAvailable()

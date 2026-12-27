@@ -6,13 +6,14 @@ import { settingsStorage } from "@/services/storage";
  * Kite keeps its own (services/kite-connect.ts); Angel One and Zebpay held theirs only in screen
  * state, so the link was forgotten on every visit and each snapshot asked for the account again.
  */
-export type LinkedBroker = "angel" | "zebpay" | "upstox" | "dhan";
+export type LinkedBroker = "angel" | "zebpay" | "upstox" | "dhan" | "groww";
 
 const KEY: Record<LinkedBroker, string> = {
   angel: "angel_linked_account_id",
   zebpay: "zebpay_linked_account_id",
   upstox: "upstox_linked_account_id",
   dhan: "dhan_linked_account_id",
+  groww: "groww_linked_account_id",
 };
 
 export function getBrokerLinkedAccount(broker: LinkedBroker): string | null {
@@ -24,9 +25,25 @@ export function setBrokerLinkedAccount(broker: LinkedBroker, accountId: string |
   else settingsStorage.delete(KEY[broker]);
 }
 
-export type Broker = "kite" | "angel" | "zebpay" | "upstox" | "dhan";
+/** Every account a broker other than Zerodha (which keeps its own key) fills. */
+function linkedAccounts(): { broker: Broker; accountId: string }[] {
+  return (Object.keys(KEY) as LinkedBroker[]).flatMap((broker) => {
+    const accountId = getBrokerLinkedAccount(broker);
+    return accountId ? [{ broker, accountId }] : [];
+  });
+}
 
-const BROKER_NAME: Record<Broker, string> = { kite: "Zerodha", angel: "Angel One", zebpay: "Zebpay", upstox: "Upstox", dhan: "Dhan" };
+/** Every account any broker fills, with who fills it. */
+export function getAllLinkedAccounts(): { broker: Broker; accountId: string }[] {
+  const { getLinkedAccountId } = require("@/services/kite-connect") as typeof import("@/services/kite-connect");
+  const kite = getLinkedAccountId();
+  return [...(kite ? [{ broker: "kite" as const, accountId: kite }] : []), ...linkedAccounts()];
+}
+
+/** Groww has no connection of its own: its shares come from the companion app (services/viveka-link.ts). */
+export type Broker = "kite" | LinkedBroker;
+
+const BROKER_NAME: Record<Broker, string> = { kite: "Zerodha", angel: "Angel One", zebpay: "Zebpay", upstox: "Upstox", dhan: "Dhan", groww: "Groww" };
 
 export function brokerName(broker: Broker): string {
   return BROKER_NAME[broker];

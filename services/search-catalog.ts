@@ -347,7 +347,7 @@ export const SEARCH_CATALOG: CatalogEntry[] = [
   go("dup-dismissed", "Dismissed duplicates", "copy-outline", "/settings/dismissed-duplicates", "kept"),
   go("ai-go", "Ask your AI assistant", "sparkles-outline", "/settings/ai-request", "ai setup chatgpt"),
   // ── Connections: brokers and bank emails ──
-  go("connections", "Connections", "git-network-outline", "/settings/connections", "brokers integrations linked accounts connected sync bank emails zerodha angel upstox dhan zebpay"),
+  go("connections", "Connections", "git-network-outline", "/settings/connections", "brokers integrations linked accounts connected sync bank emails zerodha angel upstox dhan zebpay groww viveka"),
   go("kite", "Zerodha", "trending-up-outline", "/settings/kite-connect", "kite"),
   go("angel", "Angel One", "bar-chart-outline", "/settings/angel-connect"),
   go("zebpay", "Zebpay", "logo-bitcoin", "/settings/zebpay-connect", "crypto"),

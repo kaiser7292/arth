@@ -6,6 +6,7 @@ import type { AngelHolding, AngelOrder, AngelPosition } from '@/services/angel-c
 import type { ZebpayBalance, ZebpayOrder } from '@/services/zebpay-connect';
 import type { UpstoxHolding } from '@/services/upstox-connect';
 import type { DhanHolding } from '@/services/dhan-connect';
+import type { GrowwHolding } from '@/services/viveka-link';
 import { matchesSearch } from '@/utils/amount-search';
 
 // One row shape for every broker list: holdings, funds, crypto, positions, SIPs and orders.
@@ -276,6 +277,21 @@ export function dhanHoldingRow(h: DhanHolding): PortfolioRow {
     `dhan-eq-${str(h.isin) || str(h.tradingSymbol)}`, str(h.tradingSymbol), qty, 'shares', avg, 'LTP', ltp, '',
     avg > 0 && ltp > 0 ? qty * (ltp - avg) : null, undefined, t1 > 0 ? `${formatQty(t1)} pending` : undefined,
   );
+}
+
+// ─── Groww (through the companion app) ──────────────────────────────────────
+
+export function growwHoldingRow(h: GrowwHolding): PortfolioRow {
+  const price = h.price == null ? null : num(h.price);
+  const row = holdingRow(
+    `groww-eq-${str(h.symbol)}`, str(h.symbol), h.qty, 'shares', h.avg, 'LTP', price ?? 0, '',
+    price != null && num(h.avg) > 0 ? num(h.qty) * (price - num(h.avg)) : null,
+  );
+  // No price is not a price of zero.
+  if (price == null) return { ...row, value: null };
+  const prev = num(h.prev);
+  row.dayChangePct = prev > 0 ? ((price - prev) / prev) * 100 : null;
+  return row;
 }
 
 // ─── Zebpay ─────────────────────────────────────────────────────────────────

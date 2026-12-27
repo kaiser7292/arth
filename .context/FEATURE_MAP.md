@@ -75,6 +75,12 @@
 
 **The one thing to know:** if the balance number at the top looks correct but the transaction list below it is empty, that is *always* a crash partway through loading the screen — not a data problem. Tell Claude exactly which account, which month, and whether it's a savings/CC/wallet/demat/pension account.
 
+### Groww through Viveka (Android only)
+
+**Where:** `components/investments/VivekaCard.tsx` (the Investments card, drawn only when Viveka is installed and genuine), `app/investments/viveka-check.tsx` (the check: account, differences, Update Arth, Stop).
+
+**Technical:** `services/viveka-link.ts`, `modules/arth-viveka`. Arth opens Viveka's answer screen with a one-time request number and gets JSON back; both apps check the other's signing certificate. Price moves are never a difference. The first check always asks. A share without a price means no value is saved; unknown cash keeps Arth's own. The pending answer lives in the service, not the screen, because the app lock can rebuild the screen on return.
+
 ### Statement reconciliation (matching a bank statement against Arth)
 
 **Where:** `app/settings/reconciliation/` — `index.tsx` (the list: Under way / Reconciled), `new.tsx` (import; shows an unfinished one first and asks before a new file overlaps it), `[sessionId].tsx` (Matched / Missing / Extra / Excluded tabs, long-press to pick several, "These add up" suggestions), `manual-link.tsx` and `link-extra.tsx` (pickers; long-press ticks several with a running total). The ledger's Reconcile button shows the viewed month's state (`getReconStateFor`).

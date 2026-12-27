@@ -159,6 +159,7 @@ All business logic lives in `services/`. UI components call services; services c
 | `docs/articles.ts` | Article content loading |
 | `audit-log.ts` | Cross-entity audit trail |
 | `kite-connect.ts` | Zerodha Kite Connect integration |
+| `viveka-link.ts` | Groww shares and cash asked from the companion app Viveka on the same phone (Android, `modules/arth-viveka`): reads the answer, compares, saves on a match or after Update Arth |
 
 ---
 

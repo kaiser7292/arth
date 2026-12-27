@@ -1,0 +1,8 @@
+{
+  "name": "arth-viveka",
+  "version": "1.0.0",
+  "description": "Asks an optional companion app on the same phone for Groww shares and cash (Android only).",
+  "main": "index.ts",
+  "license": "UNLICENSED",
+  "private": true
+}

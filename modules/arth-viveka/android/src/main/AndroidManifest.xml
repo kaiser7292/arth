@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The one app this looks for, named. Arth can't see what else is installed. -->
+  <queries>
+    <package android:name="app.viveka.tablet" />
+  </queries>
+</manifest>

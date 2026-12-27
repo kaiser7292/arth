@@ -129,6 +129,7 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("zebpay_linked_account_id", "string"),
   S("upstox_linked_account_id", "string"),
   S("dhan_linked_account_id", "string"),
+  S("groww_linked_account_id", "string"),
   S("broker_terms_accepted_kite", "string"),
   S("broker_terms_accepted_angel", "string"),
   S("broker_terms_accepted_zebpay", "string"),
@@ -247,6 +248,8 @@ export const SETTINGS_REGISTRY: SettingSpec[] = [
   S("dhan_last_synced", "string", SESSION),
   S("dhan_holdings_cache", "string", SESSION),
   S("dhan_funds_cache", "string", SESSION),
+  S("groww_holdings_cache", "string", SESSION),
+  S("groww_last_synced", "string", SESSION),
 ];
 
 type Store = {

@@ -17,6 +17,8 @@ phrasings:
   - TDS on FD interest
   - FD still showing after maturity
   - Rate and maturity not set
+  - Bring in my Groww shares
+  - Check with Viveka
   - Undo fixed deposit
   - FD auto renewal
   - Renew FD principal and interest
@@ -73,6 +75,16 @@ When you tap **+** (Add investment) on the Investments screen, you pick one of t
 - **Equity / Mutual Fund / Gold** (demat or broker account) - the value comes from **snapshots** you record, or that a broker connection saves for you. See [Zerodha Kite](kite-connect), [Angel One](angel-one), [Upstox](upstox), [Dhan](dhan) or [Zebpay](zebpay).
 - **EPF / NPS / PPF** (pension or retirement account) - the value is your **running contributions**, worked out just like a savings balance from the credits that land in it.
 - **Fixed Deposit** - principal, interest rate and maturity date. The value is **computed** from those.
+
+### Groww, through Viveka
+
+If the companion app **Viveka** is on the same Android phone, Investments shows **Groww from Viveka**. Tap **Check now**, pick your Groww account, and Arth asks Viveka for your Groww shares and cash.
+
+- **First check:** Arth shows its own total beside Viveka's. Nothing is saved until you tap **Update Arth**.
+- **After that:** when the shares, average cost and cash match, today's value is saved by itself. When something differs, you see each difference first.
+- **If Viveka can't answer,** nothing in Arth changes.
+
+The answer goes from one app to the other on your phone, never over the internet. To end it, open the same screen and tap **Stop using Viveka**. Values already saved stay.
 
 ## Add a fixed deposit
 

@@ -7,6 +7,7 @@ import {
   DEFAULT_SORT,
   angelHoldingRow,
   dhanHoldingRow,
+  growwHoldingRow,
   kiteHoldingRow,
   kiteMFRow,
   sortRows,
@@ -17,6 +18,7 @@ import {
 import { getZebpayCache, getZebpayLastSynced } from "@/services/zebpay-connect";
 import { getCachedUpstoxHoldings, getUpstoxLastSynced, upstoxInvested } from "@/services/upstox-connect";
 import { dhanInvested, getCachedDhanHoldings, getDhanLastSynced } from "@/services/dhan-connect";
+import { getCachedGrowwHoldings, getGrowwLastSynced, growwInvested } from "@/services/viveka-link";
 
 export interface AccountHoldings {
   broker: Broker;
@@ -84,6 +86,10 @@ export function getHoldingsForAccount(accountId: string): AccountHoldings[] {
   if (getBrokerLinkedAccount("dhan") === accountId) {
     const stocks = getCachedDhanHoldings();
     out.push(holdings("dhan", stocks.map(dhanHoldingRow), dhanInvested(stocks), getDhanLastSynced(), "/settings/dhan-connect"));
+  }
+  if (getBrokerLinkedAccount("groww") === accountId) {
+    const stocks = getCachedGrowwHoldings() ?? [];
+    out.push(holdings("groww", stocks.map(growwHoldingRow), growwInvested(stocks), getGrowwLastSynced(), "/investments/viveka-check"));
   }
   if (getBrokerLinkedAccount("zebpay") === accountId) {
     out.push(holdings("zebpay", getZebpayCache().balances.map(zebpayBalanceRow), null, getZebpayLastSynced(), "/settings/zebpay-connect"));
